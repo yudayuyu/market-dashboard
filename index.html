@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>台股市場廣度儀表板</title>
+<meta name="claude:search" content="台股市場廣度與融資維持率儀表板。顯示加權指數日 K 線、融資維持率低於門檻的個股檔數、站上 20 日與 60 日均線的比例，以及大盤整體維持率。可切換期間與門檻，支援滾輪縮放與拖曳。目前使用隨機生成的示範資料。">
+<style>
+:root{color-scheme:dark;--bg:#060b14;--card:#0b1626;--tx:#dbe7f5;--mut:#7a8ba3;--grid:#15243a;--bd:#1b3150;--up:#ff4d5e;--dn:#19e08a;--cy:#22d3ee;--pu:#b794ff;--or:#ffb020;--bl:#4da3ff;--acc:#22d3ee;--acct:#04121c;--glow:rgba(34,211,238,.35);--mono:ui-monospace,"SF Mono","JetBrains Mono",Consolas,monospace}
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:radial-gradient(1200px 500px at 15% -10%,rgba(34,211,238,.10),transparent 60%),radial-gradient(900px 500px at 100% 0%,rgba(77,163,255,.09),transparent 60%),linear-gradient(rgba(34,211,238,.035) 1px,transparent 1px) 0 0/100% 32px,linear-gradient(90deg,rgba(34,211,238,.035) 1px,transparent 1px) 0 0/32px 100%,var(--bg);background-attachment:fixed;color:var(--tx);font:15px/1.6 system-ui,-apple-system,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif}
+main{max-width:1200px;margin:0 auto;padding:16px 12px 32px}
+h1{font-size:1.45rem;margin:0;background:linear-gradient(90deg,#e6fbff,var(--cy) 55%,var(--bl));-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:.02em}
+.sub{font-family:var(--mono)}
+.sub{color:var(--mut);font-size:.85rem;margin:2px 0 12px}
+.demo{display:inline-block;-webkit-text-fill-color:#1a1000;background:var(--or);color:#1a1000;border-radius:4px;padding:0 6px;font-size:.75rem;margin-left:6px;vertical-align:middle}
+.bar{display:flex;flex-wrap:wrap;gap:6px 18px;margin-bottom:10px;align-items:center}
+.grp{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.grp>span{color:var(--mut);font-size:.8rem}
+button{font:inherit;font-size:.85rem;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:6px;padding:3px 11px;cursor:pointer}
+button:hover{border-color:var(--cy);color:var(--cy)}
+button.on{background:var(--acc);color:var(--acct);border-color:var(--acc);box-shadow:0 0 10px var(--glow);font-weight:600}
+.hint{color:var(--mut);font-size:.75rem;margin:0 0 8px}
+.wrap{position:relative;background:linear-gradient(180deg,#0a1424,#070f1c);border:1px solid var(--bd);border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px rgba(34,211,238,.04),0 8px 30px rgba(0,0,0,.45)}
+canvas{display:block;width:100%;height:920px;touch-action:pan-y;cursor:crosshair}
+#tip{position:absolute;top:8px;pointer-events:none;background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:7px 10px;font-size:.78rem;line-height:1.55;box-shadow:0 2px 10px rgba(0,0,0,.18);display:none;white-space:nowrap}
+#tip b{font-weight:600}
+details{margin-top:14px;background:rgba(11,22,38,.8);border:1px solid var(--bd);border-radius:10px;padding:10px 14px}
+summary{cursor:pointer;font-weight:600}
+details p,details li{color:var(--mut);font-size:.88rem;margin:.5em 0}
+code{background:var(--grid);padding:1px 5px;border-radius:4px;font-size:.82rem;word-break:break-all}
+.note{border:1px solid rgba(255,176,32,.55);background:rgba(255,176,32,.07);border-radius:8px;padding:8px 14px;font-size:.85rem;margin-bottom:12px;color:var(--or)}
+.note b{color:var(--or)}.note i{font-style:normal;margin:0 10px;opacity:.6}
+.head{background:linear-gradient(90deg,rgba(34,211,238,.08),rgba(11,22,38,.7) 40%);border:1px solid var(--bd);border-left:3px solid var(--cy);box-shadow:-6px 0 18px -8px var(--glow);border-radius:8px;padding:14px 16px;margin-bottom:12px}
+.head p{margin:0;font-size:.92rem}
+.head b{color:var(--cy)}
+.head p.big{font-size:2.6rem;font-weight:600;color:var(--or);line-height:1.3;margin:6px 0;font-family:var(--mono);text-shadow:0 0 18px rgba(255,176,32,.45)}
+.cards{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:14px}
+.card{background:linear-gradient(180deg,#0d1b30,#08121f);border:1px solid var(--bd);border-radius:8px;padding:10px 14px;min-width:0;box-shadow:inset 0 1px 0 rgba(34,211,238,.10)}
+.card small{display:block;color:var(--cy);font-size:.7rem;letter-spacing:.04em;border-bottom:1px dashed var(--bd);padding-bottom:6px;margin-bottom:6px}
+.card .v{font-size:1.65rem;font-weight:500;line-height:1.3;font-family:var(--mono);text-shadow:0 0 14px currentColor}
+.card .s{color:var(--mut);font-size:.72rem}
+@media (max-width:900px){.cards{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:640px){canvas{height:820px}}
+#mas button.on{background:var(--card);color:var(--mc);border-color:var(--mc);box-shadow:0 0 10px -2px var(--mc);font-weight:600}
+#mas button:hover{border-color:var(--mc);color:var(--mc)}
+</style>
+</head>
+<body>
+<main>
+<h1>台股市場廣度儀表板<span class="demo">示範資料</span></h1>
+<p class="sub">Market Breadth &amp; Margin Maintenance｜目前畫面使用隨機生成的假資料，只用來確認外觀與操作</p>
+<div id="sum"></div>
+<div class="bar">
+  <div class="grp"><span>期間</span><span id="per" class="grp"></span></div>
+  <div class="grp"><span>維持率門檻</span><span id="thr" class="grp"></span></div>
+</div>
+<div class="bar">
+  <div class="grp"><span>移動平均線</span><span id="mas" class="grp"></span></div>
+</div>
+<p class="hint">滾輪縮放｜按住拖曳平移｜手機雙指縮放、單指拖曳、輕點看當日數字</p>
+<div class="wrap"><canvas id="c"></canvas><div id="tip"></div></div>
+
+<details><summary>這張圖怎麼看</summary>
+<p>第一格是加權指數日 K 線，紅漲綠跌。第二格是重點：當天融資維持率低於所選門檻的個股有幾檔，柱子越高越紅，代表越多融資戶面臨追繳與斷頭壓力。</p>
+<p>第三格是市場廣度，也就是有多少比例的股票站在 20 日與 60 日均線之上。指數創高但比例持續下滑，通常代表只剩少數權值股在撐盤。</p>
+<p>第四格是大盤整體維持率：青色實線為證交所公布值，紫色虛線為由個股推算的值，兩線貼合代表推算正確。圖中標出 130% 追繳線與 150% 警戒線。</p>
+</details>
+<details><summary>算法（之後接真實資料時使用）</summary>
+<ul>
+<li>個股融資成本 <code>(昨日成本 × (融資餘額 − 融資買進) + 收盤價 × 融資買進) ÷ 融資餘額</code></li>
+<li>個股融資維持率 <code>收盤價 ÷ (融資成本 × 0.6) × 100%</code></li>
+<li>大盤融資維持率 <code>所有融資股票市值 ÷ 大盤融資餘額 × 100%</code></li>
+</ul>
+<p>統計範圍為上市加上櫃普通股，排除 ETF 與 ETN。成本線需從更早的年份開始暖機，才能洗掉初始化誤差。</p>
+</details>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const R=rng(20261209),gauss=()=>{let u=0;for(let i=0;i<6;i++)u+=R();return(u-3)*1.414};
+
+/* ---------- 示範資料（階段 2 會換成真實資料 JSON） ---------- */
+const D=[],TH=[130,140,150,160],OFF=[.07,.05,.03,.012],SC=[5200,6800,8200,9800];
+{let d=new Date(Date.UTC(2021,6,1)),p=16800,i=0;const end=Date.UTC(2026,11,9);
+while(d<=end){const w=d.getUTCDay();
+ if(w>0&&w<6&&R()>.04){const v=.0095*(1+.9*Math.pow(Math.sin(i/110),2));
+  const o=p*(1+gauss()*.003),c=o*(1+.0003+gauss()*v);
+  D.push({t:d.toISOString().slice(0,10),o,c,h:Math.max(o,c)*(1+R()*.005),l:Math.min(o,c)*(1-R()*.005)});p=c;i++}
+ d=new Date(d.getTime()+864e5)}}
+const n=D.length,cl=v=>clamp(v,2,98);
+D.forEach((x,i)=>{
+ let m=0;for(let j=Math.max(0,i-249);j<=i;j++)m=Math.max(m,D[j].h);
+ const dd=1-x.c/m,ma=k=>{if(i<k-1)return x.c;let s=0;for(let j=i-k+1;j<=i;j++)s+=D[j].c;return s/k};
+ x.p20=cl(50+900*(x.c/ma(20)-1)+gauss()*7);
+ x.p60=cl(50+520*(x.c/ma(60)-1)+gauss()*5);
+ x.cnt=TH.map((t,k)=>Math.round(clamp((dd-OFF[k])*SC[k]+(dd>OFF[k]?gauss()*15:0),0,1700)));
+ x.off=Math.max(119,172-dd*230+Math.sin(i/37)*3);
+ x.est=x.off+Math.sin(i/5)*.6+gauss()*.5;
+ x.up=Math.round(1657*clamp(.5+(x.c/(i?D[i-1].c:x.o)-1)*30+gauss()*.07,.04,.96));x.dn=1657-x.up;
+});
+
+/* 櫃買指數（示範資料）與移動平均線 */
+const MAS=[20,60,200,400,600,1000],MC=['#ffb020','#4da3ff','#b794ff','#19e08a','#ff7ad9','#e6e9ed'];
+{let bp=190;D.forEach((x,i)=>{const pv=i?D[i-1].c:x.o,r=(x.c/pv-1)*1.15+gauss()*.004;
+  x.bo=bp*(1+gauss()*.002);x.bc=x.bo*(1+r);x.bh=Math.max(x.bo,x.bc)*(1+R()*.006);x.bl=Math.min(x.bo,x.bc)*(1-R()*.006);bp=x.bc});
+ MAS.forEach(k=>{let sm=0,sb=0;D.forEach((x,i)=>{sm+=x.c;sb+=x.bc;if(i>=k){sm-=D[i-k].c;sb-=D[i-k].bc}
+  x['m'+k]=i>=k-1?sm/k:null;x['b'+k]=i>=k-1?sb/k:null})})}
+const on={20:1,60:1,200:0,400:0,600:0,1000:0};
+const maTip=s=>MAS.filter(k=>on[k]&&s['m'+k]!=null).map(k=>'<span style="color:'+MC[MAS.indexOf(k)]+'">●</span>'+k+'MA '+Math.round(s['m'+k])).join('　');
+
+/* ---------- 狀態與控制 ---------- */
+const cv=$('#c'),cx=cv.getContext('2d'),tip=$('#tip');
+let V={a:n-252,b:n},hover=-1,thr=0,W=0,H=0,dpr=1;
+const PR=46,PB=22,PT=4,GAP=6,FR=[.25,.15,.16,.15,.14,.15];
+function setView(a,b){const len=clamp(b-a,20,n);a=clamp(a,0,n-len);V.a=a;V.b=a+len;
+ document.querySelectorAll('#per button').forEach(x=>x.classList.toggle('on',Math.abs(+x.dataset.d-len)<.5&&V.b===n))}
+[['3 個月',63],['半年',126],['1 年',252],['2 年',504],['5 年',1260]].forEach(([t,d])=>{
+ const b=document.createElement('button');b.textContent=t;b.dataset.d=d;
+ b.onclick=()=>{setView(n-d,n);hover=-1;draw()};$('#per').append(b)});
+TH.forEach((t,k)=>{const b=document.createElement('button');b.textContent='< '+t+'%';
+ b.onclick=()=>{thr=k;summary();document.querySelectorAll('#thr button').forEach((x,j)=>x.classList.toggle('on',j==k));draw()};
+ if(!k)b.classList.add('on');$('#thr').append(b)});
+
+MAS.forEach((k,m)=>{const b=document.createElement('button');b.textContent=k+' 日';
+ b.style.setProperty('--mc',MC[m]);if(on[k])b.classList.add('on');
+ b.onclick=()=>{on[k]=on[k]?0:1;b.classList.toggle('on',!!on[k]);draw()};$('#mas').append(b)});
+
+/* ---------- 繪圖 ---------- */
+function size(){const r=cv.getBoundingClientRect();dpr=window.devicePixelRatio||1;W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;draw()}
+function draw(){
+ if(!W)return;
+ const C={};['bd','grid','tx','mut','up','dn','cy','pu','or','bl'].forEach(k=>C[k]=css('--'+k));
+ cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,W,H);cx.translate(PR,0);cx.font='11px system-ui,sans-serif';
+ const cw=W-PR,len=V.b-V.a,X=i=>(i-V.a+.5)/len*cw;
+ const i0=Math.max(0,Math.floor(V.a)),i1=Math.min(n-1,Math.ceil(V.b)-1),S=D.slice(i0,i1+1);
+ const ph=(H-PB-PT-GAP*5);let y=PT;const P=FR.map(f=>{const p={y,h:ph*f};y+=ph*f+GAP;return p});
+ const mm=(k,f)=>f(...S.map(k));
+ const scale=(p,lo,hi)=>v=>p.y+p.h-(v-lo)/(hi-lo)*p.h;
+ const frame=(p,lo,hi,fmt,title,tc)=>{
+  cx.strokeStyle=C.bd;cx.lineWidth=1;cx.strokeRect(.5,p.y+.5,cw,p.h);
+  cx.fillStyle=C.mut;cx.textAlign='right';cx.textBaseline='middle';
+  for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4,yy=p.y+p.h-(p.h*k/4);
+   if(k&&k<4){cx.strokeStyle=C.grid;cx.beginPath();cx.moveTo(1,yy);cx.lineTo(cw,yy);cx.stroke()}
+   cx.fillText(fmt(v),-6,clamp(yy,p.y+6,p.y+p.h-6))}
+  cx.textAlign='left';cx.textBaseline='top';cx.fillStyle=tc||C.tx;cx.fillText(title,6,p.y+4)};
+ const clip=p=>{cx.save();cx.beginPath();cx.rect(1,p.y+1,cw-1,p.h-2);cx.clip()};
+ const line=(key,Y,col,dash)=>{cx.strokeStyle=col;cx.lineWidth=1.6;cx.setLineDash(dash||[]);cx.beginPath();
+  S.forEach((s,j)=>{const xx=X(i0+j),yy=Y(s[key]);j?cx.lineTo(xx,yy):cx.moveTo(xx,yy)});cx.stroke();cx.setLineDash([])};
+ const hl=(Y,v,col,txt)=>{cx.strokeStyle=col;cx.setLineDash([5,4]);cx.beginPath();cx.moveTo(1,Y(v));cx.lineTo(cw,Y(v));cx.stroke();cx.setLineDash([]);
+  cx.fillStyle=col;cx.textAlign='right';cx.textBaseline='bottom';cx.fillText(txt,cw-4,Y(v)-2);cx.textAlign='left'};
+
+ // 1 指數 K 線
+ let p,lo,hi,Y;
+ const bw=Math.max(1,cw/len*.7);
+ const candle=(pp,K,title,mp)=>{
+  let l0=Infinity,h0=-Infinity;S.forEach(s=>{l0=Math.min(l0,s[K.l]);h0=Math.max(h0,s[K.h])});
+  const pd=(h0-l0)*.05;l0-=pd;h0+=pd;frame(pp,l0,h0,v=>Math.round(v),title);
+  const YY=scale(pp,l0,h0);clip(pp);
+  S.forEach((s,j)=>{const xx=X(i0+j),col=s[K.c]>=s[K.o]?C.up:C.dn;cx.strokeStyle=cx.fillStyle=col;
+   cx.beginPath();cx.moveTo(xx,YY(s[K.h]));cx.lineTo(xx,YY(s[K.l]));cx.stroke();
+   const t=YY(Math.max(s[K.o],s[K.c]));cx.fillRect(xx-bw/2,t,bw,Math.max(1,YY(Math.min(s[K.o],s[K.c]))-t))});
+  MAS.forEach((k,m)=>{if(!on[k])return;cx.strokeStyle=MC[m];cx.lineWidth=1.3;cx.beginPath();let st=false;
+   S.forEach((s,j)=>{const v=s[mp+k];if(v==null)return;const xx=X(i0+j),yy=YY(v);st?cx.lineTo(xx,yy):cx.moveTo(xx,yy);st=true});cx.stroke()});
+  cx.restore();
+  cx.textAlign='left';cx.textBaseline='top';let lx=8+cx.measureText(title).width+14;
+  MAS.forEach((k,m)=>{if(!on[k])return;cx.fillStyle=MC[m];const tx='● '+k;cx.fillText(tx,lx,pp.y+4);lx+=cx.measureText(tx).width+10})};
+ candle(P[0],{o:'o',h:'h',l:'l',c:'c'},'加權指數','m');
+ candle(P[1],{o:'bo',h:'bh',l:'bl',c:'bc'},'櫃買指數','b');
+
+ // 2 低於門檻檔數
+ p=P[2];hi=Math.max(10,mm(s=>s.cnt[thr],Math.max))*1.08;
+ frame(p,0,hi,v=>Math.round(v),'融資維持率 < '+TH[thr]+'% 檔數',C.or);Y=scale(p,0,hi);clip(p);
+ const RAMP=[[34,211,238],[25,224,138],[255,214,10],[255,140,30],[255,77,94]],
+  ramp=t=>{t=clamp(t,0,1)*(RAMP.length-1);const k=Math.min(RAMP.length-2,Math.floor(t)),f=t-k,a=RAMP[k],b=RAMP[k+1];
+   return 'rgb('+a.map((x,m)=>Math.round(x+(b[m]-x)*f)).join(',')+')'},
+  vmax=hi/1.08;
+ S.forEach((s,j)=>{const v=s.cnt[thr];if(v<=0)return;cx.fillStyle=ramp(v/vmax);
+  cx.fillRect(X(i0+j)-bw/2,Y(v),bw,Y(0)-Y(v))});cx.restore();
+ {const g=cx.createLinearGradient(215,0,285,0);RAMP.forEach((c,m)=>g.addColorStop(m/(RAMP.length-1),'rgb('+c.join(',')+')'));
+  cx.fillStyle=g;cx.fillRect(228,p.y+8,56,6);cx.fillStyle=C.mut;cx.textBaseline='top';cx.fillText('少',214,p.y+4);cx.fillText('多',289,p.y+4)}
+
+ // 3 市場廣度
+ p=P[3];frame(p,0,100,v=>Math.round(v)+'%','市場廣度：站上均線比例');Y=scale(p,0,100);clip(p);
+ hl(Y,50,C.grid,'');line('p20',Y,C.or);line('p60',Y,C.bl);cx.restore();
+ cx.textBaseline='top';cx.fillStyle=C.or;cx.fillText('● 20 日線',150,p.y+4);cx.fillStyle=C.bl;cx.fillText('● 60 日線',215,p.y+4);
+
+ // 上漲 / 下跌家數（同一天疊在同一根柱子）
+ p=P[5];{const mu=mm(s=>s.up,Math.max)*1.08,md=mm(s=>s.dn,Math.max)*1.08;
+ const VR='#f2667a',VG='#2fd896';
+ frame(p,-md,mu,v=>Math.abs(Math.round(v)),'上漲 / 下跌家數');Y=scale(p,-md,mu);clip(p);
+ cx.globalAlpha=.85;
+ S.forEach((s,j)=>{const xx=X(i0+j)-bw/2,w=Math.max(1,bw-(bw>3?1:0));
+  cx.fillStyle=VR;cx.fillRect(xx,Y(s.up),w,Y(0)-Y(s.up));
+  cx.fillStyle=VG;cx.fillRect(xx,Y(0),w,Y(-s.dn)-Y(0))});
+ cx.globalAlpha=1;
+ cx.strokeStyle='rgba(230,251,255,.55)';cx.lineWidth=1;cx.beginPath();cx.moveTo(1,Y(0));cx.lineTo(cw,Y(0));cx.stroke();
+ cx.restore();
+ cx.textBaseline='top';cx.fillStyle=VR;cx.fillText('▲ 上漲（向上）',112,p.y+4);cx.fillStyle=VG;cx.fillText('▼ 下跌（向下）',196,p.y+4)}
+
+ // 4 大盤維持率
+ p=P[4];lo=Math.min(122,mm(s=>Math.min(s.off,s.est),Math.min)-2);hi=Math.max(155,mm(s=>Math.max(s.off,s.est),Math.max)+3);
+ frame(p,lo,hi,v=>Math.round(v)+'%','大盤整體維持率');Y=scale(p,lo,hi);clip(p);
+ if(lo<130)hl(Y,130,C.up,'130% 追繳線');hl(Y,150,C.or,'150% 警戒線');
+ line('off',Y,C.cy);line('est',Y,C.pu,[5,3]);cx.restore();
+ cx.textBaseline='top';cx.fillStyle=C.cy;cx.fillText('— 證交所',110,p.y+4);cx.fillStyle=C.pu;cx.fillText('- - 個股推算',170,p.y+4);
+
+ // X 軸
+ cx.fillStyle=C.mut;cx.textAlign='center';cx.textBaseline='top';
+ const st=Math.max(1,Math.ceil(len/6));
+ for(let i=Math.ceil(i0/st)*st;i<=i1;i+=st){const xx=X(i);if(xx>20&&xx<cw-20)cx.fillText(len>260?D[i].t.slice(0,7):D[i].t.slice(2,10),xx,H-PB+5)}
+ cx.textAlign='left';
+
+ // 十字線與提示
+ if(hover>=i0&&hover<=i1){const s=D[hover],xx=X(hover);
+  cx.strokeStyle=C.mut;cx.setLineDash([3,3]);cx.beginPath();cx.moveTo(xx,PT);cx.lineTo(xx,H-PB);cx.stroke();cx.setLineDash([]);
+  const pv=D[hover-1]||s,chg=(s.c/pv.c-1)*100,f=v=>v.toFixed(0);
+  tip.innerHTML='<b>'+s.t+'</b><br>收 <b style="color:'+(chg>=0?C.up:C.dn)+'">'+f(s.c)+' ('+(chg>=0?'+':'')+chg.toFixed(2)+'%)</b>　開 '+f(s.o)+'<br>高 '+f(s.h)+'　低 '+f(s.l)
+   +'<br>櫃買 收 <b>'+s.bc.toFixed(2)+'</b>'+(MAS.some(k=>on[k]&&s['m'+k]!=null)?'<br>加權均線 '+maTip(s):'')
+   +'<br>上漲 <b style="color:#f2667a">'+s.up+'</b>　下跌 <b style="color:#2fd896">'+s.dn+'</b> 家'
+   +'<br>維持率 &lt; '+TH[thr]+'%：<b>'+s.cnt[thr]+'</b> 檔<br>站上 20 日線：<b>'+s.p20.toFixed(1)+'%</b>　60 日線：<b>'+s.p60.toFixed(1)+'%</b><br>證交所維持率：<b>'+s.off.toFixed(2)+'%</b><br>個股推算：<b>'+s.est.toFixed(2)+'%</b>';
+  tip.style.display='block';const tw=tip.offsetWidth;tip.style.left=(xx>cw/2?Math.max(4,PR+xx-tw-14):PR+xx+14)+'px';
+ }else tip.style.display='none';
+}
+
+/* ---------- 互動：滾輪、拖曳、雙指 ---------- */
+const idxAt=px=>Math.round(V.a+(px-PR)/(W-PR)*(V.b-V.a)-.5);
+cv.addEventListener('wheel',e=>{e.preventDefault();const fx=clamp((e.offsetX-PR)/(W-PR),0,1),len=V.b-V.a,an=V.a+fx*len,nl=len*(e.deltaY>0?1.15:1/1.15);
+ setView(an-fx*nl,an-fx*nl+nl);hover=idxAt(e.offsetX);draw()},{passive:false});
+const ptr=new Map();let drag=null,pinch=null;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,{x:e.offsetX});
+ if(ptr.size==1){drag={x:e.offsetX,a:V.a,b:V.b};hover=idxAt(e.offsetX);draw()}
+ if(ptr.size==2){drag=null;const[a,b]=[...ptr.values()];pinch={d:Math.abs(a.x-b.x)||1,a:V.a,b:V.b,c:(a.x+b.x)/2}}});
+cv.addEventListener('pointermove',e=>{
+ if(ptr.has(e.pointerId))ptr.get(e.pointerId).x=e.offsetX;
+ if(ptr.size==2&&pinch){const[a,b]=[...ptr.values()],d=Math.abs(a.x-b.x)||1,l0=pinch.b-pinch.a,nl=l0*pinch.d/d,fx=clamp((pinch.c-PR)/(W-PR),0,1),an=pinch.a+fx*l0;setView(an-fx*nl,an-fx*nl+nl)}
+ else if(drag&&ptr.size==1){const s=(drag.b-drag.a)/(W-PR),dx=e.offsetX-drag.x;setView(drag.a-dx*s,drag.b-dx*s)}
+ hover=idxAt(e.offsetX);draw()});
+const up=e=>{ptr.delete(e.pointerId);pinch=null;drag=null;
+ if(ptr.size==1){const q=[...ptr.values()][0];drag={x:q.x,a:V.a,b:V.b}}
+ if(e.pointerType==='mouse'&&e.type==='pointerleave'){hover=-1;draw()}};
+['pointerup','pointercancel','pointerleave'].forEach(t=>cv.addEventListener(t,up));
+window.addEventListener('resize',size);
+matchMedia('(prefers-color-scheme:dark)').addEventListener('change',draw);
+function summary(){
+ const L=D[n-1],Q=D[n-2],chg=(L.c/Q.c-1)*100,sg=chg>=0?'+':'',cc=chg>=0?'var(--up)':'var(--dn)';
+ const f=v=>Math.round(v).toLocaleString('en-US'),H5=D.slice(-1260),c0=L.cnt[thr],TOT=1745;
+ const pct=H5.filter(s=>s.cnt[thr]<=c0).length/H5.length*100,rt=c0/TOT*100,hi5=Math.max(...H5.map(s=>s.off));
+ const card=(t,v,s,col)=>'<div class="card"><small>'+t+'</small><div class="v" style="color:'+col+'">'+v+'</div><div class="s">'+s+'</div></div>';
+ $('#sum').innerHTML='<div class="note">資料更新到 <b>'+L.t+'</b><i>|</i>目前為示範資料，數字為隨機生成</div>'
+ +'<div class="head"><p>最新交易日 <b>'+L.t+'</b>，加權指數收 <b>'+f(L.c)+'</b>（<span style="color:'+cc+'">'+sg+chg.toFixed(2)+'%</span>）。融資維持率跌破 <b>'+TH[thr]+'%</b> 的個股家數：</p>'
+ +'<p class="big">'+c0+' 檔</p>'
+ +'<p>占全部 '+f(TOT)+' 檔有融資標的的 <b>'+rt.toFixed(1)+'%</b>，位於這 5 年來第 <b>'+pct.toFixed(1)+'</b> 百分位（數字越高＝壓力越大）。大盤整體維持率 <b>'+L.off.toFixed(2)+'%</b>，前一日 '+Q.off.toFixed(2)+'%。</p></div>'
+ +'<div class="cards">'
+ +card('加權指數 TAIEX',f(L.c),sg+chg.toFixed(2)+'%　'+L.t,cc)
+ +card('維持率 &lt; '+TH[thr]+'% 家數',c0,'占有融資標的 '+rt.toFixed(1)+'%　5 年第 '+Math.round(pct)+' 百分位','var(--or)')
+ +card('大盤整體維持率',L.off.toFixed(2)+'%','官方公布值　5 年最高 '+hi5.toFixed(2)+'%','var(--cy)')
+ +card('上漲 / 下跌家數','<span style="color:var(--up)">'+f(L.up)+'</span> / <span style="color:var(--dn)">'+f(L.dn)+'</span>','漲家數占比 '+(L.up/(L.up+L.dn)*100).toFixed(1)+'%','var(--tx)')
+ +card('站上 20 日均線',L.p20.toFixed(1)+'%','60 日均線 '+L.p60.toFixed(1)+'%','var(--cy)')
+ +'</div>';
+}
+summary();setView(n-252,n);size();
+</script>
+</body>
+</html>
