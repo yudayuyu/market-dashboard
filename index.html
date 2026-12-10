@@ -43,7 +43,12 @@ code{background:var(--grid);padding:1px 5px;border-radius:4px;font-size:.82rem;w
 .card .v{font-size:1.65rem;font-weight:500;line-height:1.3;font-family:var(--mono);text-shadow:0 0 14px currentColor}
 .card .s{color:var(--mut);font-size:.72rem}
 @media (max-width:900px){.cards{grid-template-columns:repeat(2,1fr)}}
-@media (max-width:640px){canvas{height:820px}}
+#info{display:none}
+@media (max-width:640px){canvas{height:820px}
+ #info{display:block;position:sticky;top:0;z-index:5;background:rgba(6,11,20,.96);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border:1px solid var(--bd);border-radius:8px;padding:6px 10px;margin-bottom:6px;font-size:.74rem;line-height:1.55;min-height:118px}
+ #info .g{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+ #info b{font-weight:600}
+ #tip{display:none!important}}
 #mas button.on{background:var(--card);color:var(--mc);border-color:var(--mc);box-shadow:0 0 10px -2px var(--mc);font-weight:600}
 #mas button:hover{border-color:var(--mc);color:var(--mc)}
 </style>
@@ -61,6 +66,7 @@ code{background:var(--grid);padding:1px 5px;border-radius:4px;font-size:.82rem;w
   <div class="grp"><span>移動平均線</span><span id="mas" class="grp"></span></div>
 </div>
 <p class="hint">滾輪縮放｜按住拖曳平移｜手機雙指縮放、單指拖曳、輕點看當日數字</p>
+<div id="info"></div>
 <div class="wrap"><canvas id="c"></canvas><div id="tip"></div></div>
 
 <details><summary>這張圖怎麼看</summary>
@@ -81,6 +87,7 @@ code{background:var(--grid);padding:1px 5px;border-radius:4px;font-size:.82rem;w
 const $=s=>document.querySelector(s);
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const MOB=()=>matchMedia('(max-width:640px)').matches;
 function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 const R=rng(20261209),gauss=()=>{let u=0;for(let i=0;i<6;i++)u+=R();return(u-3)*1.414};
 
@@ -224,7 +231,15 @@ function draw(){
    +'<br>上漲 <b style="color:#f2667a">'+s.up+'</b>　下跌 <b style="color:#2fd896">'+s.dn+'</b> 家'
    +'<br>維持率 &lt; '+TH[thr]+'%：<b>'+s.cnt[thr]+'</b> 檔<br>站上 20 日線：<b>'+s.p20.toFixed(1)+'%</b>　60 日線：<b>'+s.p60.toFixed(1)+'%</b><br>證交所維持率：<b>'+s.off.toFixed(2)+'%</b><br>個股推算：<b>'+s.est.toFixed(2)+'%</b>';
   tip.style.display='block';const tw=tip.offsetWidth;tip.style.left=(xx>cw/2?Math.max(4,PR+xx-tw-14):PR+xx+14)+'px';
- }else tip.style.display='none';
+  if(MOB()){const col=chg>=0?C.up:C.dn,it=(a,b)=>'<span>'+a+' <b>'+b+'</b></span>';
+   $('#info').innerHTML='<div><b>'+s.t+'</b>　收 <b style="color:'+col+'">'+f(s.c)+' ('+(chg>=0?'+':'')+chg.toFixed(2)+'%)</b></div><div class="g">'
+    +it('櫃買',s.bc.toFixed(2))+it('上漲','<span style="color:#f2667a">'+s.up+'</span>')
+    +it('下跌','<span style="color:#2fd896">'+s.dn+'</span>')+it('&lt; '+TH[thr]+'%',s.cnt[thr]+' 檔')
+    +it('站上20日',s.p20.toFixed(1)+'%')+it('站上60日',s.p60.toFixed(1)+'%')
+    +it('證交所',s.off.toFixed(2)+'%')+it('推算',s.est.toFixed(2)+'%')+'</div>'
+    +(MAS.some(k=>on[k]&&s['m'+k]!=null)?'<div>'+maTip(s)+'</div>':'')}
+ }else{tip.style.display='none';
+  if(MOB())$('#info').innerHTML='<div style="color:var(--mut)">點一下或滑過圖表，這裡會顯示當日數字</div>'}
 }
 
 /* ---------- 互動：滾輪、拖曳、雙指 ---------- */
