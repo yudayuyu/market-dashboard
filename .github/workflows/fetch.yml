@@ -1,7 +1,13 @@
 name: fetch
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 22,4,10,16 * * *'
 permissions:
   contents: write
+concurrency:
+  group: fetch
+  cancel-in-progress: false
 jobs:
   fetch:
     runs-on: ubuntu-latest
