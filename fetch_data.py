@@ -49,7 +49,7 @@ def throttle():
 
 def get_json(url):
     last = None
-    for backoff in (0, 15, 45):
+    for backoff in (0, 20, 60, 120, 240):
         if backoff:
             time.sleep(backoff)
         throttle()
