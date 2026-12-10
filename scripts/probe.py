@@ -3,26 +3,22 @@ import urllib.request, json, time
 UA = {"User-Agent": "Mozilla/5.0"}
 TW = "https://www.twse.com.tw/rwd/zh"
 TP = "https://www.tpex.org.tw/web/stock"
+TP2 = "https://www.tpex.org.tw/www/zh-tw"
 
 TESTS = [
- ("證交所 收盤價 2022-08-23", TW + "/afterTrading/MI_INDEX?date=20220823&type=ALLBUT0999&response=json", "2330"),
- ("證交所 融資融券 2022-08-23", TW + "/marginTrading/MI_MARGN?date=20220823&selectType=STOCK&response=json", "2330"),
- ("證交所 收盤價 2014-01-02", TW + "/afterTrading/MI_INDEX?date=20140102&type=ALLBUT0999&response=json", "2330"),
- ("證交所 融資融券 2014-01-02", TW + "/marginTrading/MI_MARGN?date=20140102&selectType=STOCK&response=json", "2330"),
- ("證交所 加權指數 2014-01", TW + "/TAIEX/MI_5MINS_HIST?date=20140101&response=json", ""),
- ("櫃買 收盤價 民國格式 111/08/23", TP + "/aftertrading/daily_close_quotes/stk_quote_result.php?l=zh-tw&o=json&d=111/08/23", "8069"),
- ("櫃買 收盤價 西元格式 2022/08/23", TP + "/aftertrading/daily_close_quotes/stk_quote_result.php?l=zh-tw&o=json&d=2022/08/23", "8069"),
- ("櫃買 融資融券 111/08/23", TP + "/margin_trading/margin_balance/margin_bal_result.php?l=zh-tw&o=json&d=111/08/23", "8069"),
- ("櫃買 融資融券 103/01/02", TP + "/margin_trading/margin_balance/margin_bal_result.php?l=zh-tw&o=json&d=103/01/02", "8069"),
- ("櫃買 收盤價 民國格式 103/01/02", TP + "/aftertrading/daily_close_quotes/stk_quote_result.php?l=zh-tw&o=json&d=103/01/02", "8069"),
- ("櫃買 櫃買指數 103/01", TP + "/aftertrading/daily_trading_index/st41_result.php?l=zh-tw&o=json&d=103/01", ""),
+ ("櫃買 收盤價 候選A 新站 2022-08-23", TP2 + "/afterTrading/otc?date=2022%2F08%2F23&type=EW&response=json", "8069"),
+ ("櫃買 收盤價 候選A 新站 2014-01-02", TP2 + "/afterTrading/otc?date=2014%2F01%2F02&type=EW&response=json", "8069"),
+ ("櫃買 收盤價 候選B 舊站 111/08/23", TP + "/aftertrading/otc_quotes_no1430/stk_wn1430_result.php?l=zh-tw&o=json&d=111/08/23&se=EW", "8069"),
+ ("櫃買 收盤價 候選B 舊站 103/01/02", TP + "/aftertrading/otc_quotes_no1430/stk_wn1430_result.php?l=zh-tw&o=json&d=103/01/02&se=EW", "8069"),
+ ("證交所 大盤維持率候選 BFIB9U", TW + "/marginTrading/BFIB9U?date=20261209&response=json", ""),
 ]
 
 def show(j, code):
-    print("  stat:", j.get("stat"), " date:", j.get("date"))
-    if "data" in j:
+    print("  stat:", j.get("stat"), " date:", j.get("date"), " 頂層欄位:", list(j.keys()))
+    if "data" in j and isinstance(j["data"], list):
         d = j["data"]
-        print("  頂層 data 筆數:", len(d), " 第1筆:", d[0] if d else None, " 最後1筆:", d[-1] if d else None)
+        print("  頂層 data 筆數:", len(d), " 第1筆:", d[0] if d else None)
+        print("  欄位:", j.get("fields"))
     for i, t in enumerate(j.get("tables", [])):
         data = t.get("data") or []
         print("  表%d: 標題=%s 筆數=%d" % (i, t.get("title"), len(data)))
@@ -46,7 +42,7 @@ for name, url, code in TESTS:
             try:
                 show(json.loads(body), code)
             except Exception as e:
-                print("解析失敗:", repr(e), body[:200])
+                print("解析失敗:", repr(e), body[:300])
     except Exception as e:
         print("失敗:", repr(e))
     time.sleep(6)
