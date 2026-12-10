@@ -1,0 +1,488 @@
+#!/usr/bin/env python3
+"""台股市場廣度儀表板：資料抓取與計算。
+
+資料來源（皆為證交所、櫃買中心公開資料）：
+  證交所：每日收盤行情、融資融券彙總、加權指數月資料
+  櫃買：  每日收盤行情、融資融券餘額、櫃買指數月資料
+
+流程：增量處理，從上次處理到的日期往後做，時間到就存檔結束，下次接著跑。
+"""
+import argparse
+import atexit
+import gzip
+import json
+import os
+import re
+import sys
+import time
+import urllib.request
+from datetime import date, datetime, timedelta, timezone
+
+UA = {"User-Agent": "Mozilla/5.0"}
+TW = "https://www.twse.com.tw/rwd/zh"
+TP_NEW = "https://www.tpex.org.tw/www/zh-tw"
+TP_OLD = "https://www.tpex.org.tw/web/stock"
+
+DATA = "data"
+CACHE_DIR = os.path.join(DATA, "cache")
+STATE_FILE = os.path.join(DATA, "state.json")
+DAILY_FILE = os.path.join(DATA, "daily.json")
+INDEX_FILE = os.path.join(DATA, "index.json")
+OUT_FILE = os.path.join(DATA, "data.json")
+
+THRESHOLDS = [130, 140, 150, 160]
+MA_LIST = [20, 60, 200, 400, 600, 1000]
+STOCK = re.compile(r"^[1-9]\d{3}$")  # 4 碼、非 0 開頭：普通股（排除 ETF、權證等）
+SLEEP = 3.0  # 每次請求之間至少間隔幾秒，避免被官方網站封鎖
+
+_last_req = [0.0]
+
+
+# ---------------------------------------------------------------- 網路
+
+def throttle():
+    wait = SLEEP - (time.time() - _last_req[0])
+    if wait > 0:
+        time.sleep(wait)
+    _last_req[0] = time.time()
+
+
+def get_json(url):
+    last = None
+    for backoff in (0, 15, 45):
+        if backoff:
+            time.sleep(backoff)
+        throttle()
+        try:
+            req = urllib.request.Request(url, headers=UA)
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return json.loads(r.read().decode("utf-8", "replace"))
+        except Exception as e:  # 連線錯誤、被擋、回傳不是 JSON
+            last = e
+            print("  請求失敗，稍後重試：%s" % repr(e)[:150], flush=True)
+    raise RuntimeError("連線失敗：%s（%s）" % (url, last))
+
+
+def num(s):
+    if s is None:
+        return None
+    s = str(s).replace(",", "").replace("+", "").strip()
+    if s in ("", "--", "---", "----"):
+        return None
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+
+def find_table(j, key):
+    for t in j.get("tables", []):
+        if key in (t.get("title") or "") and t.get("data"):
+            return t
+    return None
+
+
+def roc(d):
+    return "%d/%02d/%02d" % (d.year - 1911, d.month, d.day)
+
+
+def roc_to_iso(s):
+    y, m, dd = s.strip().split("/")
+    return "%04d-%02d-%02d" % (int(y) + 1911, int(m), int(dd))
+
+
+# ---------------------------------------------------------------- 每日資料
+
+def twse_close(d):
+    """回傳 {代號: 收盤價}；休市日回傳 None。"""
+    j = get_json("%s/afterTrading/MI_INDEX?date=%s&type=ALLBUT0999&response=json" % (TW, d.strftime("%Y%m%d")))
+    if j.get("stat") != "OK":
+        return None
+    if j.get("date") != d.strftime("%Y%m%d"):
+        raise RuntimeError("證交所收盤資料日期不符：%s" % j.get("date"))
+    t = find_table(j, "每日收盤行情")
+    if t is None:
+        raise RuntimeError("證交所收盤資料找不到行情表：%s" % d)
+    out = {}
+    for r in t["data"]:
+        code = str(r[0]).strip()
+        if STOCK.match(code):
+            out[code] = num(r[8])
+    return out
+
+
+def twse_margin(d):
+    """回傳 {代號: (融資買進, 融資餘額)}，單位：張。"""
+    j = get_json("%s/marginTrading/MI_MARGN?date=%s&selectType=STOCK&response=json" % (TW, d.strftime("%Y%m%d")))
+    if j.get("stat") != "OK":
+        raise RuntimeError("證交所融資資料異常：%s %s" % (d, j.get("stat")))
+    if j.get("date") != d.strftime("%Y%m%d"):
+        raise RuntimeError("證交所融資資料日期不符：%s" % j.get("date"))
+    t = find_table(j, "融資融券彙總")
+    if t is None:
+        raise RuntimeError("證交所融資資料找不到彙總表：%s" % d)
+    out = {}
+    for r in t["data"]:
+        code = str(r[0]).strip()
+        if STOCK.match(code):
+            out[code] = (num(r[2]) or 0.0, num(r[6]) or 0.0)
+    return out
+
+
+def tpex_close(d):
+    url = "%s/afterTrading/otc?date=%s%%2F%s%%2F%s&type=EW&response=json" % (
+        TP_NEW, d.strftime("%Y"), d.strftime("%m"), d.strftime("%d"))
+    j = get_json(url)
+    if str(j.get("stat")).lower() != "ok":
+        raise RuntimeError("櫃買收盤資料異常：%s %s" % (d, j.get("stat")))
+    if j.get("date") != d.strftime("%Y%m%d"):
+        raise RuntimeError("櫃買收盤資料日期不符（可能回傳了最新一天）：%s" % j.get("date"))
+    t = find_table(j, "每日收盤行情")
+    if t is None:
+        raise RuntimeError("櫃買收盤資料找不到行情表：%s" % d)
+    out = {}
+    for r in t["data"]:
+        code = str(r[0]).strip()
+        if STOCK.match(code):
+            out[code] = num(r[2])
+    return out
+
+
+def tpex_margin(d):
+    url = "%s/margin_trading/margin_balance/margin_bal_result.php?l=zh-tw&o=json&d=%s" % (TP_OLD, roc(d))
+    j = get_json(url)
+    if str(j.get("stat")).lower() != "ok":
+        raise RuntimeError("櫃買融資資料異常：%s %s" % (d, j.get("stat")))
+    if j.get("date") != d.strftime("%Y%m%d"):
+        raise RuntimeError("櫃買融資資料日期不符：%s" % j.get("date"))
+    tabs = j.get("tables") or []
+    if not tabs or not tabs[0].get("data"):
+        raise RuntimeError("櫃買融資資料沒有表格：%s" % d)
+    out = {}
+    for r in tabs[0]["data"]:
+        code = str(r[0]).strip()
+        if STOCK.match(code):
+            out[code] = (num(r[3]) or 0.0, num(r[6]) or 0.0)
+    return out
+
+
+def fetch_day(d):
+    """抓一天的完整資料。休市日回傳 None。"""
+    tc = twse_close(d)
+    if tc is None:
+        return None
+    tm = twse_margin(d)
+    pc = tpex_close(d)
+    pm = tpex_margin(d)
+    closes = dict(tc)
+    closes.update(pc)
+    margin = {}
+    for src in (tm, pm):
+        for code, (buy, bal) in src.items():
+            if bal > 0:
+                margin[code] = [buy, bal]
+    return {"c": closes, "m": margin}
+
+
+# ---------------------------------------------------------------- 快取（每月一個壓縮檔）
+
+class Cache:
+    def __init__(self):
+        self.months = {}
+        self.dirty = set()
+        os.makedirs(CACHE_DIR, exist_ok=True)
+
+    def _path(self, ym):
+        return os.path.join(CACHE_DIR, ym + ".json.gz")
+
+    def _load(self, ym):
+        if ym not in self.months:
+            p = self._path(ym)
+            if os.path.exists(p):
+                with gzip.open(p, "rt", encoding="utf-8") as f:
+                    self.months[ym] = json.load(f)
+            else:
+                self.months[ym] = {}
+        return self.months[ym]
+
+    def has(self, d):
+        return d.isoformat() in self._load(d.strftime("%Y%m"))
+
+    def get(self, d):
+        return self._load(d.strftime("%Y%m"))[d.isoformat()]
+
+    def put(self, d, entry):
+        ym = d.strftime("%Y%m")
+        self._load(ym)[d.isoformat()] = entry
+        self.dirty.add(ym)
+
+    def save(self):
+        for ym in sorted(self.dirty):
+            with gzip.open(self._path(ym), "wt", encoding="utf-8") as f:
+                json.dump(self.months[ym], f, ensure_ascii=False, separators=(",", ":"))
+        self.dirty.clear()
+
+
+# ---------------------------------------------------------------- 計算
+
+def new_state():
+    return {"done": None, "cost": {}, "hist": {}}
+
+
+def process_day(state, entry, iso):
+    """處理一個交易日，更新 state，回傳當天的統計紀錄。"""
+    closes = entry["c"]
+    marg = entry["m"]
+    hist = state["hist"]
+    cost = state["cost"]
+
+    up = dn = 0
+    a20 = n20 = a60 = n60 = 0
+    for code, c in closes.items():
+        if c is None:
+            continue
+        h = hist.setdefault(code, [])
+        if h:
+            if c > h[-1]:
+                up += 1
+            elif c < h[-1]:
+                dn += 1
+        h.append(c)
+        if len(h) > 60:
+            del h[0]
+        if len(h) >= 20:
+            n20 += 1
+            if c > sum(h[-20:]) / 20:
+                a20 += 1
+        if len(h) >= 60:
+            n60 += 1
+            if c > sum(h[-60:]) / 60:
+                a60 += 1
+
+    cnt = [0] * len(THRESHOLDS)
+    ntot = 0
+    mv = fin = 0.0
+    new_cost = {}
+    for code, (buy, bal) in marg.items():
+        if bal <= 0:
+            continue
+        c = closes.get(code)
+        if c is None:
+            h = hist.get(code)
+            c = h[-1] if h else None
+        if c is None:
+            continue
+        prev = cost.get(code)
+        retained = max(0.0, bal - buy)
+        if prev is None or retained <= 0:
+            k = c
+        else:
+            k = (prev * retained + c * (bal - retained)) / bal
+        new_cost[code] = k
+        ratio = c / (k * 0.6) * 100
+        ntot += 1
+        mv += c * bal
+        fin += k * 0.6 * bal
+        for i, t in enumerate(THRESHOLDS):
+            if ratio < t:
+                cnt[i] += 1
+    state["cost"] = new_cost
+
+    return {
+        "t": iso,
+        "cnt": cnt,
+        "tot": ntot,
+        "p20": round(a20 / n20 * 100, 2) if n20 else None,
+        "p60": round(a60 / n60 * 100, 2) if n60 else None,
+        "up": up,
+        "dn": dn,
+        "est": round(mv / fin * 100, 2) if fin > 0 else None,
+    }
+
+
+# ---------------------------------------------------------------- 指數
+
+def fetch_taiex_month(y, m):
+    j = get_json("%s/TAIEX/MI_5MINS_HIST?date=%04d%02d01&response=json" % (TW, y, m))
+    out = {}
+    if j.get("stat") != "OK":
+        return out
+    for r in j.get("data", []):
+        vals = [num(x) for x in r[1:5]]
+        if None not in vals:
+            out[roc_to_iso(r[0])] = vals
+    return out
+
+
+def fetch_tpex_month(y, m):
+    j = get_json("%s/aftertrading/daily_trading_index/st41_result.php?l=zh-tw&o=json&d=%d/%02d" % (TP_OLD, y - 1911, m))
+    out = {}
+    tabs = j.get("tables") or []
+    if not tabs:
+        return out
+    for r in tabs[0].get("data", []):
+        c = num(r[4])
+        if c is not None:
+            out[roc_to_iso(r[0])] = c
+    return out
+
+
+def update_index(start_ym, today):
+    idx = {"taiex": {}, "tpex": {}, "done": []}
+    if os.path.exists(INDEX_FILE):
+        with open(INDEX_FILE, encoding="utf-8") as f:
+            idx = json.load(f)
+    y, m = start_ym
+    months = []
+    while (y, m) <= (today.year, today.month):
+        months.append((y, m))
+        m += 1
+        if m == 13:
+            y, m = y + 1, 1
+    recent = set(months[-2:])  # 最近兩個月每次都重抓
+    n = 0
+    for (y, m) in months:
+        key = "%04d%02d" % (y, m)
+        if key in idx["done"] and (y, m) not in recent:
+            continue
+        idx["taiex"].update(fetch_taiex_month(y, m))
+        idx["tpex"].update(fetch_tpex_month(y, m))
+        if key not in idx["done"]:
+            idx["done"].append(key)
+        n += 1
+        if n % 12 == 0:
+            save_json(INDEX_FILE, idx)
+            print("  指數資料進度：%s" % key, flush=True)
+    save_json(INDEX_FILE, idx)
+    return idx
+
+
+def rolling_mean(dates, values, k):
+    out = {}
+    s = 0.0
+    for i, v in enumerate(values):
+        s += v
+        if i >= k:
+            s -= values[i - k]
+        if i >= k - 1:
+            out[dates[i]] = round(s / k, 2)
+    return out
+
+
+# ---------------------------------------------------------------- 輸出
+
+def build_output(daily, idx):
+    tx_dates = sorted(idx["taiex"])
+    tp_dates = sorted(idx["tpex"])
+    tx_ma = {k: rolling_mean(tx_dates, [idx["taiex"][d][3] for d in tx_dates], k) for k in MA_LIST}
+    tp_ma = {k: rolling_mean(tp_dates, [idx["tpex"][d] for d in tp_dates], k) for k in MA_LIST}
+    days = []
+    for rec in daily:
+        t = rec["t"]
+        ix = idx["taiex"].get(t)
+        ox = idx["tpex"].get(t)
+        if ix is None or ox is None:
+            continue
+        row = dict(rec)
+        row.update({"o": ix[0], "h": ix[1], "l": ix[2], "c": ix[3], "bc": ox})
+        for k in MA_LIST:
+            row["m%d" % k] = tx_ma[k].get(t)
+            row["b%d" % k] = tp_ma[k].get(t)
+        days.append(row)
+    return {"updated": days[-1]["t"] if days else None, "days": days}
+
+
+def save_json(path, obj):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(obj, f, ensure_ascii=False, separators=(",", ":"))
+    os.replace(tmp, path)
+
+
+def load_json(path, default):
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    return default
+
+
+# ---------------------------------------------------------------- 主程式
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--start", default="2018-01-01", help="第一次執行時從哪一天開始處理")
+    ap.add_argument("--index-start", default="2014-01", help="指數歷史從哪個月開始抓（長天期均線需要）")
+    ap.add_argument("--max-minutes", type=float, default=300, help="最多執行幾分鐘，時間到就存檔結束")
+    args = ap.parse_args()
+
+    t0 = time.time()
+    tz = timezone(timedelta(hours=8))
+    today = datetime.now(tz).date()
+
+    os.makedirs(DATA, exist_ok=True)
+    cache = Cache()
+    state = load_json(STATE_FILE, None) or new_state()
+    daily = load_json(DAILY_FILE, [])
+
+    def _save_all():  # 不論正常結束或中途出錯，都先把已完成的進度存起來
+        cache.save()
+        save_json(STATE_FILE, state)
+        save_json(DAILY_FILE, daily)
+    atexit.register(_save_all)
+
+    iy, im = [int(x) for x in args.index_start.split("-")]
+    print("更新指數資料…", flush=True)
+    idx = update_index((iy, im), today)
+
+    d = (date.fromisoformat(state["done"]) + timedelta(days=1)) if state["done"] else date.fromisoformat(args.start)
+    print("從 %s 開始處理到 %s" % (d, today), flush=True)
+
+    processed = 0
+    stopped_early = False
+    while d <= today:
+        if (time.time() - t0) / 60 > args.max_minutes:
+            stopped_early = True
+            print("已達時間上限，存檔後結束，下次會接著跑。", flush=True)
+            break
+        if d.weekday() >= 5:
+            state["done"] = d.isoformat()
+            d += timedelta(days=1)
+            continue
+
+        if cache.has(d):
+            entry = cache.get(d)
+        else:
+            entry = fetch_day(d)
+            if entry is None and d >= today:
+                print("%s 尚無資料（可能還沒公布），先停在這裡。" % d, flush=True)
+                break
+            cache.put(d, entry)
+
+        if entry is None:
+            print("%s 休市" % d, flush=True)
+        else:
+            rec = process_day(state, entry, d.isoformat())
+            daily[:] = [r for r in daily if r["t"] != rec["t"]] + [rec]
+            processed += 1
+            print("%s 完成｜<130%%:%d 檔｜上漲 %d 下跌 %d｜推算維持率 %s" %
+                  (d, rec["cnt"][0], rec["up"], rec["dn"], rec["est"]), flush=True)
+        state["done"] = d.isoformat()
+        d += timedelta(days=1)
+
+        if processed and processed % 10 == 0:
+            _save_all()
+
+    _save_all()
+    out = build_output(daily, idx)
+    save_json(OUT_FILE, out)
+    print("完成：本次處理 %d 個交易日，資料到 %s，%s" %
+          (processed, state["done"], "尚未全部補完，請再執行一次" if stopped_early else "已追上最新"), flush=True)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as e:
+        print("錯誤：%s" % e, file=sys.stderr)
+        raise
