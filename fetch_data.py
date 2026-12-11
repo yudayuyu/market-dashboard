@@ -207,7 +207,7 @@ def fetch_day(d):
         for code, (buy, bal) in src.items():
             if bal > 0:
                 margin[code] = [buy, bal]
-    return {"c": closes, "m": margin}
+    return {"c": closes, "m": margin, "o": sorted(pc.keys())}
 
 
 # ---------------------------------------------------------------- 快取（每月一個壓縮檔）
@@ -262,6 +262,10 @@ def process_day(state, entry, iso):
     hist = state["hist"]
     cost = state["cost"]
 
+    otc = set(entry.get("o") or [])
+    has_o = "o" in entry
+    u = [0, 0]  # [上市, 上櫃] 上漲家數
+    dd = [0, 0]  # [上市, 上櫃] 下跌家數
     up = dn = 0
     a20 = n20 = a60 = n60 = 0
     for code, c in closes.items():
@@ -269,10 +273,13 @@ def process_day(state, entry, iso):
             continue
         h = hist.setdefault(code, [])
         if h:
+            m = 1 if code in otc else 0
             if c > h[-1]:
                 up += 1
+                u[m] += 1
             elif c < h[-1]:
                 dn += 1
+                dd[m] += 1
         h.append(c)
         if len(h) > 60:
             del h[0]
@@ -314,7 +321,7 @@ def process_day(state, entry, iso):
                 cnt[i] += 1
     state["cost"] = new_cost
 
-    return {
+    rec = {
         "t": iso,
         "cnt": cnt,
         "tot": ntot,
@@ -325,6 +332,63 @@ def process_day(state, entry, iso):
         "est": round(mv / fin * 100, 2) if fin > 0 else None,  # 備用：自行推算分母
         "mv": round(mv, 1),  # 融資股票總市值（收盤價×融資餘額張數）
     }
+    if has_o:
+        rec.update({"u1": u[0], "d1": dd[0], "u2": u[1], "d2": dd[1]})
+    return rec
+
+
+def backfill_otc(cache, daily, t0, max_min):
+    """舊的快取沒有記錄哪些是上櫃股，補抓上櫃收盤清單（每天 1 個請求）。完成回傳 True。"""
+    todo = []
+    for rec in daily:
+        d0 = date.fromisoformat(rec["t"])
+        if cache.has(d0):
+            e = cache.get(d0)
+            if e is not None and "o" not in e:
+                todo.append(d0)
+    if not todo:
+        return True
+    print("需要補抓上櫃股清單：%d 天" % len(todo), flush=True)
+    for k, d0 in enumerate(todo):
+        if (time.time() - t0) / 60 > max_min:
+            cache.save()
+            print("已達時間上限，存檔後結束，下次會接著跑。", flush=True)
+            return False
+        pc = tpex_close(d0)
+        e = cache.get(d0)
+        e["o"] = sorted(pc.keys())
+        cache.dirty.add(d0.strftime("%Y%m"))
+        if (k + 1) % 20 == 0:
+            cache.save()
+            print("上櫃股清單進度：%s（%d/%d）" % (d0, k + 1, len(todo)), flush=True)
+    cache.save()
+    return True
+
+
+def recompute_split(daily, cache):
+    """用快取重算每天上市／上櫃各自的上漲、下跌家數。"""
+    prev = {}
+    bad = 0
+    for rec in daily:
+        e = cache.get(date.fromisoformat(rec["t"]))
+        otc = set(e.get("o") or [])
+        u = [0, 0]
+        dd = [0, 0]
+        for code, c in e["c"].items():
+            if c is None:
+                continue
+            p = prev.get(code)
+            if p is not None:
+                m = 1 if code in otc else 0
+                if c > p:
+                    u[m] += 1
+                elif c < p:
+                    dd[m] += 1
+            prev[code] = c
+        rec.update({"u1": u[0], "d1": dd[0], "u2": u[1], "d2": dd[1]})
+        if u[0] + u[1] != rec["up"] or dd[0] + dd[1] != rec["dn"]:
+            bad += 1
+    print("上市／上櫃漲跌家數重算完成，與合計不一致的天數：%d" % bad, flush=True)
 
 
 # ---------------------------------------------------------------- 指數
@@ -509,6 +573,14 @@ def main():
             _save_all()
 
     _save_all()
+
+    # 補上「哪些是上櫃股」，再重算上市／上櫃漲跌家數
+    if not stopped_early:
+        if backfill_otc(cache, daily, t0, args.max_minutes):
+            if any("u1" not in r for r in daily):
+                recompute_split(daily, cache)
+        else:
+            stopped_early = True
 
     # 補抓官方融資金額（只抓缺的日期）
     todo = [r["t"] for r in daily if r["t"] not in amounts]
