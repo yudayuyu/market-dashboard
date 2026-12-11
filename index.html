@@ -24,7 +24,7 @@ button:hover{border-color:var(--cy);color:var(--cy)}
 button.on{background:var(--acc);color:var(--acct);border-color:var(--acc);box-shadow:0 0 10px var(--glow);font-weight:600}
 .hint{color:var(--mut);font-size:.75rem;margin:0 0 8px}
 .wrap{position:relative;background:linear-gradient(180deg,#0a1424,#070f1c);border:1px solid var(--bd);border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px rgba(34,211,238,.04),0 8px 30px rgba(0,0,0,.45)}
-canvas{display:block;width:100%;height:920px;touch-action:pan-y;cursor:crosshair}
+canvas{display:block;width:100%;height:1040px;touch-action:pan-y;cursor:crosshair}
 #tip{position:absolute;top:8px;pointer-events:none;background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:7px 10px;font-size:.78rem;line-height:1.55;box-shadow:0 2px 10px rgba(0,0,0,.18);display:none;white-space:nowrap}
 #tip b{font-weight:600}
 details{margin-top:14px;background:rgba(11,22,38,.8);border:1px solid var(--bd);border-radius:10px;padding:10px 14px}
@@ -37,14 +37,14 @@ code{background:var(--grid);padding:1px 5px;border-radius:4px;font-size:.82rem;w
 .head p{margin:0;font-size:.92rem}
 .head b{color:var(--cy)}
 .head p.big{font-size:2.6rem;font-weight:600;color:var(--or);line-height:1.3;margin:6px 0;font-family:var(--mono);text-shadow:0 0 18px rgba(255,176,32,.45)}
-.cards{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:14px}
+.cards{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-bottom:14px}
 .card{background:linear-gradient(180deg,#0d1b30,#08121f);border:1px solid var(--bd);border-radius:8px;padding:10px 14px;min-width:0;box-shadow:inset 0 1px 0 rgba(34,211,238,.10)}
 .card small{display:block;color:var(--cy);font-size:.7rem;letter-spacing:.04em;border-bottom:1px dashed var(--bd);padding-bottom:6px;margin-bottom:6px}
 .card .v{font-size:1.65rem;font-weight:500;line-height:1.3;font-family:var(--mono);text-shadow:0 0 14px currentColor}
 .card .s{color:var(--mut);font-size:.72rem}
 @media (max-width:900px){.cards{grid-template-columns:repeat(2,1fr)}}
 #info{display:none}
-@media (max-width:640px){canvas{height:820px}
+@media (max-width:640px){canvas{height:930px}
  #info{display:block;position:sticky;top:0;z-index:5;background:rgba(6,11,20,.96);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);border:1px solid var(--bd);border-radius:8px;padding:6px 10px;margin-bottom:6px;font-size:.74rem;line-height:1.55;min-height:118px}
  #info .g{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
  #info b{font-weight:600}
@@ -65,6 +65,12 @@ code{background:var(--grid);padding:1px 5px;border-radius:4px;font-size:.82rem;w
 <div class="bar">
   <div class="grp"><span>移動平均線</span><span id="mas" class="grp"></span></div>
 </div>
+<div class="bar">
+  <div class="grp"><span>副圖顯示</span><span id="pn" class="grp"></span></div>
+</div>
+<div class="bar" id="mkbar">
+  <div class="grp"><span>漲跌家數範圍</span><span id="mk" class="grp"></span></div>
+</div>
 <p class="hint">滾輪縮放｜按住拖曳平移｜手機雙指縮放、單指拖曳、輕點看當日數字</p>
 <div id="info"></div>
 <div class="wrap"><canvas id="c"></canvas><div id="tip"></div></div>
@@ -73,6 +79,16 @@ code{background:var(--grid);padding:1px 5px;border-radius:4px;font-size:.82rem;w
 <p>第一格是加權指數日 K 線，紅漲綠跌。第二格是重點：當天融資維持率低於所選門檻的個股有幾檔，柱子越高越紅，代表越多融資戶面臨追繳與斷頭壓力。</p>
 <p>第三格是市場廣度，也就是有多少比例的股票站在 20 日與 60 日均線之上。指數創高但比例持續下滑，通常代表只剩少數權值股在撐盤。</p>
 <p>「大盤整體維持率（推算）」是由每檔個股的融資成本推算出來的整體數字，圖中標出 130% 追繳線與 150% 警戒線。這是推算值，不是證交所公布的官方數字。櫃買指數只有收盤值，所以畫成折線。</p>
+</details>
+<details><summary>怎麼看「漲跌動能」</summary>
+<p>只看每天上漲、下跌多少家，很難判斷趨勢正在增強還是轉弱。這張副圖用的是 McClellan 振盪指標：先算每天「（上漲－下跌）÷（上漲＋下跌）」，再拿 19 日與 39 日的指數均線相減。</p>
+<ul>
+<li>在零軸<b>上方</b>且往上：上漲動能增強。</li>
+<li>在零軸上方但<b>開始往下</b>：上漲動能減弱，常早於指數轉折，是留意高檔的訊號。</li>
+<li>在零軸<b>下方</b>且往下：下跌動能增強。</li>
+<li>在零軸下方但<b>開始往上</b>：下跌動能消退，是留意止跌的訊號。</li>
+</ul>
+<p>上方的「漲跌動能」卡片用 5 日變化自動套用這個判斷。它只是輔助，不保證反轉。「漲跌家數範圍」可切換合計、上市、上櫃，只影響漲跌家數與動能兩張圖。</p>
 </details>
 <details><summary>算法</summary>
 <ul>
@@ -122,8 +138,23 @@ const maTip=s=>MAS.filter(k=>on[k]&&s['m'+k]!=null).map(k=>'<span style="color:'
 
 /* ---------- 狀態與控制 ---------- */
 const cv=$('#c'),cx=cv.getContext('2d'),tip=$('#tip');
-let V={a:0,b:1},hover=-1,thr=0,W=0,H=0,dpr=1;
-const PR=46,PB=22,PT=4,GAP=6,FR=[.25,.15,.16,.15,.14,.15];
+let V={a:0,b:1},hover=-1,thr=0,W=0,H=0,dpr=1,MKI=0;
+const MKS=['合計','上市','上櫃'];
+const PN=[null,'櫃買指數','維持率檔數','市場廣度','大盤維持率','漲跌家數','漲跌動能'];
+const PON={1:1,2:1,3:1,4:1,5:1,6:1};
+try{const sv=JSON.parse(localStorage.getItem('pon')||'null');if(sv)for(const k in PON)if(sv[k]===0)PON[k]=0}catch(e){}
+const tfOf=()=>FR.reduce((a,f,i)=>a+(i==0||PON[i]?f:0),0);
+function fit(){cv.style.height=Math.max(380,(MOB()?930:1040)*tfOf())+'px';size()}
+const gU=(s,m)=>m==1?(s.u1!=null?s.u1:s.up):m==2?(s.u2!=null?s.u2:s.up):s.up;
+const gD=(s,m)=>m==1?(s.d1!=null?s.d1:s.dn):m==2?(s.d2!=null?s.d2:s.dn):s.dn;
+const gu=s=>gU(s,MKI),gd=s=>gD(s,MKI);
+// McClellan 振盪指標：以「淨上漲家數占比」的 19 日與 39 日指數均線相減。放在全部資料上算，讓暖機期不被截掉。
+function calcMom(days){
+ [0,1,2].forEach(m=>{let e19=null,e39=null;
+  days.forEach(s=>{const u=gU(s,m),d=gD(s,m),r=(u+d)>0?(u-d)/(u+d)*1000:0;
+   e19=e19==null?r:e19+(r-e19)*2/20;e39=e39==null?r:e39+(r-e39)*2/40;
+   (s.mo||(s.mo=[]))[m]=e19-e39})})}
+const PR=46,PB=22,PT=4,GAP=6,FR=[.22,.13,.14,.13,.12,.14,.12];
 function setView(a,b){const len=clamp(b-a,20,n);a=clamp(a,0,n-len);V.a=a;V.b=a+len;
  document.querySelectorAll('#per button').forEach(x=>x.classList.toggle('on',Math.abs(+x.dataset.d-len)<.5&&V.b===n))}
 [['3 個月',63],['半年',126],['1 年',252],['2 年',504],['5 年',1260]].forEach(([t,d])=>{
@@ -137,6 +168,15 @@ MAS.forEach((k,m)=>{const b=document.createElement('button');b.textContent=k+' �
  b.style.setProperty('--mc',MC[m]);if(on[k])b.classList.add('on');
  b.onclick=()=>{on[k]=on[k]?0:1;b.classList.toggle('on',!!on[k]);draw()};$('#mas').append(b)});
 
+MKS.forEach((t,k)=>{const b=document.createElement('button');b.textContent=t;
+ b.onclick=()=>{MKI=k;document.querySelectorAll('#mk button').forEach((x,j)=>x.classList.toggle('on',j==k));summary();draw()};
+ if(!k)b.classList.add('on');$('#mk').append(b)});
+
+PN.forEach((t,k)=>{if(!k)return;const b=document.createElement('button');b.textContent=t;if(PON[k])b.classList.add('on');
+ b.onclick=()=>{PON[k]=PON[k]?0:1;b.classList.toggle('on',!!PON[k]);
+  try{localStorage.setItem('pon',JSON.stringify(PON))}catch(e){}
+  hover=-1;fit()};$('#pn').append(b)});
+
 /* ---------- 繪圖 ---------- */
 function size(){const r=cv.getBoundingClientRect();dpr=window.devicePixelRatio||1;W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;draw()}
 function draw(){
@@ -145,7 +185,8 @@ function draw(){
  cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,W,H);cx.translate(PR,0);cx.font='11px system-ui,sans-serif';
  const cw=W-PR,len=V.b-V.a,X=i=>(i-V.a+.5)/len*cw;
  const i0=Math.max(0,Math.floor(V.a)),i1=Math.min(n-1,Math.ceil(V.b)-1),S=D.slice(i0,i1+1);
- const ph=(H-PB-PT-GAP*5);let y=PT;const P=FR.map(f=>{const p={y,h:ph*f};y+=ph*f+GAP;return p});
+ const vis=FR.map((f,i)=>i==0||!!PON[i]),nv=vis.filter(Boolean).length,tf=tfOf();
+ const ph=(H-PB-PT-GAP*(nv-1));let y=PT;const P=FR.map((f,i)=>{if(!vis[i])return null;const p={y,h:ph*f/tf};y+=p.h+GAP;return p});
  const mm=(k,f)=>f(...S.map(k));
  const scale=(p,lo,hi)=>v=>p.y+p.h-(v-lo)/(hi-lo)*p.h;
  const frame=(p,lo,hi,fmt,title,tc)=>{
@@ -179,10 +220,10 @@ function draw(){
   cx.textAlign='left';cx.textBaseline='top';let lx=8+cx.measureText(title).width+14;
   MAS.forEach((k,m)=>{if(!on[k])return;cx.fillStyle=MC[m];const tx='● '+k;cx.fillText(tx,lx,pp.y+4);lx+=cx.measureText(tx).width+10})};
  candle(P[0],{o:'o',h:'h',l:'l',c:'c'},'加權指數','m');
- candle(P[1],{c:'bc'},'櫃買指數（收盤）','b');
+ if(P[1])candle(P[1],{c:'bc'},'櫃買指數（收盤）','b');
 
  // 2 低於門檻檔數
- p=P[2];hi=Math.max(10,mm(s=>s.cnt[thr],Math.max))*1.08;
+ if(P[2]){p=P[2];hi=Math.max(10,mm(s=>s.cnt[thr],Math.max))*1.08;
  frame(p,0,hi,v=>Math.round(v),'融資維持率 < '+TH[thr]+'% 檔數',C.or);Y=scale(p,0,hi);clip(p);
  const RAMP=[[34,211,238],[25,224,138],[255,214,10],[255,140,30],[255,77,94]],
   ramp=t=>{t=clamp(t,0,1)*(RAMP.length-1);const k=Math.min(RAMP.length-2,Math.floor(t)),f=t-k,a=RAMP[k],b=RAMP[k+1];
@@ -191,32 +232,46 @@ function draw(){
  S.forEach((s,j)=>{const v=s.cnt[thr];if(v<=0)return;cx.fillStyle=ramp(v/vmax);
   cx.fillRect(X(i0+j)-bw/2,Y(v),bw,Y(0)-Y(v))});cx.restore();
  {const g=cx.createLinearGradient(215,0,285,0);RAMP.forEach((c,m)=>g.addColorStop(m/(RAMP.length-1),'rgb('+c.join(',')+')'));
-  cx.fillStyle=g;cx.fillRect(228,p.y+8,56,6);cx.fillStyle=C.mut;cx.textBaseline='top';cx.fillText('少',214,p.y+4);cx.fillText('多',289,p.y+4)}
+  cx.fillStyle=g;cx.fillRect(228,p.y+8,56,6);cx.fillStyle=C.mut;cx.textBaseline='top';cx.fillText('少',214,p.y+4);cx.fillText('多',289,p.y+4)}}
 
  // 3 市場廣度
- p=P[3];frame(p,0,100,v=>Math.round(v)+'%','市場廣度：站上均線比例');Y=scale(p,0,100);clip(p);
+ if(P[3]){p=P[3];frame(p,0,100,v=>Math.round(v)+'%','市場廣度：站上均線比例');Y=scale(p,0,100);clip(p);
  hl(Y,50,C.grid,'');line('p20',Y,C.or);line('p60',Y,C.bl);cx.restore();
- cx.textBaseline='top';cx.fillStyle=C.or;cx.fillText('● 20 日線',150,p.y+4);cx.fillStyle=C.bl;cx.fillText('● 60 日線',215,p.y+4);
+ cx.textBaseline='top';cx.fillStyle=C.or;cx.fillText('● 20 日線',150,p.y+4);cx.fillStyle=C.bl;cx.fillText('● 60 日線',215,p.y+4)}
 
  // 上漲 / 下跌家數（同一天疊在同一根柱子）
- p=P[5];{const mu=mm(s=>s.up,Math.max)*1.08,md=mm(s=>s.dn,Math.max)*1.08;
+ if(P[5]){p=P[5];const mu=mm(gu,Math.max)*1.08,md=mm(gd,Math.max)*1.08;
  const VR='#f2667a',VG='#2fd896';
- frame(p,-md,mu,v=>Math.abs(Math.round(v)),'上漲 / 下跌家數');Y=scale(p,-md,mu);clip(p);
+ frame(p,-md,mu,v=>Math.abs(Math.round(v)),'上漲 / 下跌家數（'+MKS[MKI]+'）');Y=scale(p,-md,mu);clip(p);
  cx.globalAlpha=.85;
  S.forEach((s,j)=>{const xx=X(i0+j)-bw/2,w=Math.max(1,bw-(bw>3?1:0));
-  cx.fillStyle=VR;cx.fillRect(xx,Y(s.up),w,Y(0)-Y(s.up));
-  cx.fillStyle=VG;cx.fillRect(xx,Y(0),w,Y(-s.dn)-Y(0))});
+  cx.fillStyle=VR;cx.fillRect(xx,Y(gu(s)),w,Y(0)-Y(gu(s)));
+  cx.fillStyle=VG;cx.fillRect(xx,Y(0),w,Y(-gd(s))-Y(0))});
  cx.globalAlpha=1;
  cx.strokeStyle='rgba(230,251,255,.55)';cx.lineWidth=1;cx.beginPath();cx.moveTo(1,Y(0));cx.lineTo(cw,Y(0));cx.stroke();
  cx.restore();
- cx.textBaseline='top';cx.fillStyle=VR;cx.fillText('▲ 上漲（向上）',112,p.y+4);cx.fillStyle=VG;cx.fillText('▼ 下跌（向下）',196,p.y+4)}
+ cx.textBaseline='top';cx.fillStyle=VR;cx.fillText('▲ 上漲',196,p.y+4);cx.fillStyle=VG;cx.fillText('▼ 下跌',242,p.y+4)}
+
+ // 漲跌動能：McClellan 振盪指標
+ if(P[6]){p=P[6];const mo=s=>s.mo?s.mo[MKI]:null;
+ let m=0;S.forEach(s=>{const v=mo(s);if(v!=null)m=Math.max(m,Math.abs(v))});m=Math.max(m,20)*1.12;
+ frame(p,-m,m,v=>Math.round(v),'漲跌動能：McClellan 振盪指標（'+MKS[MKI]+'）');Y=scale(p,-m,m);clip(p);
+ const z=Y(0),pts=[];S.forEach((s,j)=>{const v=mo(s);if(v!=null)pts.push([X(i0+j),Y(v)])});
+ if(pts.length>1){
+  const path=()=>{cx.beginPath();cx.moveTo(pts[0][0],z);pts.forEach(q=>cx.lineTo(q[0],q[1]));cx.lineTo(pts[pts.length-1][0],z);cx.closePath()};
+  cx.save();cx.beginPath();cx.rect(0,p.y,cw,z-p.y);cx.clip();path();cx.fillStyle='rgba(242,102,122,.40)';cx.fill();cx.restore();
+  cx.save();cx.beginPath();cx.rect(0,z,cw,p.y+p.h-z);cx.clip();path();cx.fillStyle='rgba(47,216,150,.40)';cx.fill();cx.restore();
+  cx.strokeStyle=C.cy;cx.lineWidth=1.4;cx.beginPath();pts.forEach((q,k)=>k?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]));cx.stroke()}
+ cx.strokeStyle='rgba(230,251,255,.55)';cx.lineWidth=1;cx.beginPath();cx.moveTo(1,z);cx.lineTo(cw,z);cx.stroke();
+ cx.restore();
+ if(cw>620){cx.textBaseline='top';cx.fillStyle=C.mut;cx.textAlign='right';cx.fillText('零軸上方＝上漲動能占優　零軸下方＝下跌動能占優',cw-6,p.y+4);cx.textAlign='left'}}
 
  // 4 大盤維持率
- p=P[4];const ev=S.map(s=>s.est).filter(v=>v!=null);
+ if(P[4]){p=P[4];const ev=S.map(s=>s.est).filter(v=>v!=null);
  lo=Math.min(122,(ev.length?Math.min(...ev):122)-2);hi=Math.max(155,(ev.length?Math.max(...ev):155)+3);
  frame(p,lo,hi,v=>Math.round(v)+'%','大盤整體維持率（推算）');Y=scale(p,lo,hi);clip(p);
  if(lo<130)hl(Y,130,C.up,'130% 追繳線');hl(Y,150,C.or,'150% 警戒線');
- line('est',Y,C.cy);cx.restore();
+ line('est',Y,C.cy);cx.restore()}
 
  // X 軸
  cx.fillStyle=C.mut;cx.textAlign='center';cx.textBaseline='top';
@@ -230,13 +285,15 @@ function draw(){
   const pv=D[hover-1]||s,chg=(s.c/pv.c-1)*100,f=v=>v.toFixed(0);
   tip.innerHTML='<b>'+s.t+'</b><br>收 <b style="color:'+(chg>=0?C.up:C.dn)+'">'+f(s.c)+' ('+(chg>=0?'+':'')+chg.toFixed(2)+'%)</b>　開 '+f(s.o)+'<br>高 '+f(s.h)+'　低 '+f(s.l)
    +'<br>櫃買 收 <b>'+s.bc.toFixed(2)+'</b>'+(MAS.some(k=>on[k]&&s['m'+k]!=null)?'<br>加權均線 '+maTip(s):'')
-   +'<br>上漲 <b style="color:#f2667a">'+s.up+'</b>　下跌 <b style="color:#2fd896">'+s.dn+'</b> 家'
+   +'<br>'+MKS[MKI]+'　上漲 <b style="color:#f2667a">'+gu(s)+'</b>　下跌 <b style="color:#2fd896">'+gd(s)+'</b> 家'
+   +'<br>漲跌動能 <b>'+fx(s.mo?s.mo[MKI]:null,1)+'</b>'
    +'<br>維持率 &lt; '+TH[thr]+'%：<b>'+s.cnt[thr]+'</b> 檔<br>站上 20 日線：<b>'+fx(s.p20)+'%</b>　60 日線：<b>'+fx(s.p60)+'%</b><br>推算維持率：<b>'+fx(s.est,2)+'%</b>';
   tip.style.display='block';const tw=tip.offsetWidth;tip.style.left=(xx>cw/2?Math.max(4,PR+xx-tw-14):PR+xx+14)+'px';
   if(MOB()){const col=chg>=0?C.up:C.dn,it=(a,b)=>'<span>'+a+' <b>'+b+'</b></span>';
    $('#info').innerHTML='<div><b>'+s.t+'</b>　收 <b style="color:'+col+'">'+f(s.c)+' ('+(chg>=0?'+':'')+chg.toFixed(2)+'%)</b></div><div class="g">'
-    +it('櫃買',s.bc.toFixed(2))+it('上漲','<span style="color:#f2667a">'+s.up+'</span>')
-    +it('下跌','<span style="color:#2fd896">'+s.dn+'</span>')+it('&lt; '+TH[thr]+'%',s.cnt[thr]+' 檔')
+    +it('櫃買',s.bc.toFixed(2))+it('上漲','<span style="color:#f2667a">'+gu(s)+'</span>')
+    +it('下跌','<span style="color:#2fd896">'+gd(s)+'</span>')+it('&lt; '+TH[thr]+'%',s.cnt[thr]+' 檔')
+    +it('漲跌動能',fx(s.mo?s.mo[MKI]:null,1))
     +it('站上20日',fx(s.p20)+'%')+it('站上60日',fx(s.p60)+'%')
     +it('推算維持率',fx(s.est,2)+'%')+'</div>'
     +(MAS.some(k=>on[k]&&s['m'+k]!=null)?'<div>'+maTip(s)+'</div>':'')}
@@ -261,7 +318,7 @@ const up=e=>{ptr.delete(e.pointerId);pinch=null;drag=null;
  if(ptr.size==1){const q=[...ptr.values()][0];drag={x:q.x,a:V.a,b:V.b}}
  if(e.pointerType==='mouse'&&e.type==='pointerleave'){hover=-1;draw()}};
 ['pointerup','pointercancel','pointerleave'].forEach(t=>cv.addEventListener(t,up));
-window.addEventListener('resize',size);
+window.addEventListener('resize',fit);
 matchMedia('(prefers-color-scheme:dark)').addEventListener('change',draw);
 function summary(){
  if(!n)return;
@@ -270,6 +327,11 @@ function summary(){
  const pct=H5.filter(s=>s.cnt[thr]<=c0).length/H5.length*100,rt=c0/TOT*100;
  const ests=H5.map(s=>s.est).filter(v=>v!=null),hi5=ests.length?Math.max(...ests):null;
  const yrs=Math.min(5,H5.length/252),yl=yrs>=4.9?'5':yrs.toFixed(1);
+ const o5=D[n-6]||D[0],mv=L.mo?L.mo[MKI]:null,md5=o5.mo?o5.mo[MKI]:null,mdv=mv!=null&&md5!=null?mv-md5:0,rise=mdv>=0;
+ const mom=mv==null?{t:'—',v:null,d:0,c:'var(--mut)'}
+  :mv>0?(rise?{t:'上漲動能增強',c:'var(--up)'}:{t:'上漲動能減弱',c:'var(--or)'})
+  :(rise?{t:'下跌動能消退',c:'var(--cy)'}:{t:'下跌動能增強',c:'var(--dn)'});
+ mom.v=mv;mom.d=mdv;
  const note=IS_DEMO?'目前為示範資料，數字為隨機生成':'資料來源：證交所、櫃買中心公開資料｜維持率為依融資成本推算，非官方公布值';
  const card=(t,v,s,col)=>'<div class="card"><small>'+t+'</small><div class="v" style="color:'+col+'">'+v+'</div><div class="s">'+s+'</div></div>';
  $('#sum').innerHTML='<div class="note">資料更新到 <b>'+L.t+'</b><i>|</i>'+note+'</div>'
@@ -280,18 +342,20 @@ function summary(){
  +card('加權指數 TAIEX',f(L.c),sg+chg.toFixed(2)+'%　'+L.t,cc)
  +card('維持率 &lt; '+TH[thr]+'% 家數',c0,'占有融資標的 '+rt.toFixed(1)+'%　'+yl+' 年第 '+Math.round(pct)+' 百分位','var(--or)')
  +card('大盤整體維持率（推算）',fx(L.est,2)+'%',yl+' 年最高 '+fx(hi5,2)+'%','var(--cy)')
- +card('上漲 / 下跌家數','<span style="color:var(--up)">'+f(L.up)+'</span> / <span style="color:var(--dn)">'+f(L.dn)+'</span>','漲家數占比 '+(L.up+L.dn?(L.up/(L.up+L.dn)*100).toFixed(1):'—')+'%','var(--tx)')
+ +card('上漲 / 下跌家數（'+MKS[MKI]+'）','<span style="color:var(--up)">'+f(gu(L))+'</span> / <span style="color:var(--dn)">'+f(gd(L))+'</span>','漲家數占比 '+(gu(L)+gd(L)?(gu(L)/(gu(L)+gd(L))*100).toFixed(1):'—')+'%','var(--tx)')
+ +card('漲跌動能（'+MKS[MKI]+'）',mom.t,'振盪值 '+fx(mom.v,1)+'｜5 日變化 '+(mom.d>=0?'+':'')+fx(mom.d,1),mom.c)
  +card('站上 20 日均線',fx(L.p20)+'%','60 日均線 '+fx(L.p60)+'%','var(--cy)')
  +'</div>';
 }
 async function loadData(){
  let real=null;
  try{const r=await fetch('data/data.json',{cache:'no-cache'});if(r.ok){const j=await r.json();if(j&&j.days&&j.days.length>30)real=j}}catch(e){}
- if(real){D=real.days.filter(x=>x.t>=SHOW_FROM);IS_DEMO=false}else{D=makeDemo();IS_DEMO=true}
+ if(real){calcMom(real.days);D=real.days.filter(x=>x.t>=SHOW_FROM);IS_DEMO=false}else{D=makeDemo();calcMom(D);IS_DEMO=true}
+ $('#mkbar').style.display=(D.length&&D[D.length-1].u1!=null)||IS_DEMO?'':'none';
  n=D.length;
  $('.demo').style.display=IS_DEMO?'':'none';
  $('.sub').textContent=IS_DEMO?'Market Breadth & Margin Maintenance｜目前畫面使用隨機生成的假資料，只用來確認外觀與操作':'Market Breadth & Margin Maintenance｜資料至 '+D[n-1].t+'｜來源：證交所、櫃買中心公開資料';
- summary();setView(n-252,n);size();
+ summary();setView(n-252,n);fit();
 }
 loadData();
 </script>
