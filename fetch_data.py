@@ -28,6 +28,7 @@ CACHE_DIR = os.path.join(DATA, "cache")
 STATE_FILE = os.path.join(DATA, "state.json")
 DAILY_FILE = os.path.join(DATA, "daily.json")
 INDEX_FILE = os.path.join(DATA, "index.json")
+AMOUNT_FILE = os.path.join(DATA, "amounts.json")
 OUT_FILE = os.path.join(DATA, "data.json")
 
 THRESHOLDS = [130, 140, 150, 160]
@@ -166,6 +167,31 @@ def tpex_margin(d):
     return out
 
 
+def fetch_amounts(d):
+    """官方公布的全市場融資金額（仟元）：回傳 [證交所, 櫃買]。"""
+    j = get_json("%s/marginTrading/MI_MARGN?date=%s&selectType=MS&response=json" % (TW, d.strftime("%Y%m%d")))
+    if j.get("stat") != "OK" or j.get("date") != d.strftime("%Y%m%d"):
+        raise RuntimeError("證交所信用交易統計異常：%s %s %s" % (d, j.get("stat"), j.get("date")))
+    tw = None
+    for t in j.get("tables", []):
+        for r in t.get("data") or []:
+            if "融資金額" in str(r[0]):
+                tw = num(r[5])
+    if not tw:
+        raise RuntimeError("證交所找不到融資金額：%s" % d)
+    j = get_json("%s/margin_trading/margin_balance/margin_bal_result.php?l=zh-tw&o=json&d=%s" % (TP_OLD, roc(d)))
+    if str(j.get("stat")).lower() != "ok" or j.get("date") != d.strftime("%Y%m%d"):
+        raise RuntimeError("櫃買融資資料異常：%s %s %s" % (d, j.get("stat"), j.get("date")))
+    tp = None
+    for t in j.get("tables") or []:
+        for r in t.get("summary") or []:
+            if "融資金" in str(r[1]):
+                tp = num(r[6])
+    if not tp:
+        raise RuntimeError("櫃買找不到融資金：%s" % d)
+    return [tw, tp]
+
+
 def fetch_day(d):
     """抓一天的完整資料。休市日回傳 None。"""
     tc = twse_close(d)
@@ -296,7 +322,8 @@ def process_day(state, entry, iso):
         "p60": round(a60 / n60 * 100, 2) if n60 else None,
         "up": up,
         "dn": dn,
-        "est": round(mv / fin * 100, 2) if fin > 0 else None,
+        "est": round(mv / fin * 100, 2) if fin > 0 else None,  # 備用：自行推算分母
+        "mv": round(mv, 1),  # 融資股票總市值（收盤價×融資餘額張數）
     }
 
 
@@ -383,7 +410,7 @@ def build_output(daily, idx):
         ox = idx["tpex"].get(t)
         if ix is None or ox is None:
             continue
-        row = dict(rec)
+        row = {k: v for k, v in rec.items() if k != "mv"}
         row.update({"o": ix[0], "h": ix[1], "l": ix[2], "c": ix[3], "bc": ox})
         for k in MA_LIST:
             row["m%d" % k] = tx_ma[k].get(t)
@@ -424,11 +451,13 @@ def main():
     cache = Cache()
     state = load_json(STATE_FILE, None) or new_state()
     daily = load_json(DAILY_FILE, [])
+    amounts = load_json(AMOUNT_FILE, {})
 
     def _save_all():  # 不論正常結束或中途出錯，都先把已完成的進度存起來
         cache.save()
         save_json(STATE_FILE, state)
         save_json(DAILY_FILE, daily)
+        save_json(AMOUNT_FILE, amounts)
     atexit.register(_save_all)
 
     iy, im = [int(x) for x in args.index_start.split("-")]
@@ -465,7 +494,7 @@ def main():
             rec = process_day(state, entry, d.isoformat())
             daily[:] = [r for r in daily if r["t"] != rec["t"]] + [rec]
             processed += 1
-            print("%s 完成｜<130%%:%d 檔｜上漲 %d 下跌 %d｜推算維持率 %s" %
+            print("%s 完成｜<130%%:%d 檔｜上漲 %d 下跌 %d｜推算維持率(舊法) %s" %
                   (d, rec["cnt"][0], rec["up"], rec["dn"], rec["est"]), flush=True)
         state["done"] = d.isoformat()
         d += timedelta(days=1)
@@ -474,6 +503,45 @@ def main():
             _save_all()
 
     _save_all()
+
+    # 補抓官方融資金額（只抓缺的日期）
+    todo = [r["t"] for r in daily if r["t"] not in amounts]
+    if todo and not stopped_early:
+        print("需要補抓官方融資金額：%d 天" % len(todo), flush=True)
+    for k, iso in enumerate(todo):
+        if stopped_early or (time.time() - t0) / 60 > args.max_minutes:
+            stopped_early = True
+            print("已達時間上限，存檔後結束，下次會接著跑。", flush=True)
+            break
+        try:
+            amounts[iso] = fetch_amounts(date.fromisoformat(iso))
+        except RuntimeError as e:
+            if iso >= (today - timedelta(days=3)).isoformat():
+                print("%s 官方融資金額尚未公布，下次再補：%s" % (iso, str(e)[:80]), flush=True)
+                continue
+            raise
+        if (k + 1) % 20 == 0:
+            save_json(AMOUNT_FILE, amounts)
+            print("融資金額進度：%s（%d/%d）" % (iso, k + 1, len(todo)), flush=True)
+    save_json(AMOUNT_FILE, amounts)
+
+    # 舊資料沒有市值欄位時，從快取重算；再用官方融資金額算大盤維持率
+    for rec in daily:
+        if "mv" not in rec:
+            d0 = date.fromisoformat(rec["t"])
+            e = cache.get(d0) if cache.has(d0) else None
+            mv0 = 0.0
+            if e:
+                for code, (buy, bal) in e["m"].items():
+                    c0 = e["c"].get(code)
+                    if c0 is not None and bal > 0:
+                        mv0 += c0 * bal
+            rec["mv"] = round(mv0, 1)
+        a = amounts.get(rec["t"])
+        if a and rec.get("mv"):
+            rec["est"] = round(rec["mv"] / (a[0] + a[1]) * 100, 2)
+            rec["off"] = 1
+    save_json(DAILY_FILE, daily)
     out = build_output(daily, idx)
     save_json(OUT_FILE, out)
     print("完成：本次處理 %d 個交易日，資料到 %s，%s" %
