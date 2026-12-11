@@ -482,7 +482,13 @@ def main():
         if cache.has(d):
             entry = cache.get(d)
         else:
-            entry = fetch_day(d)
+            try:
+                entry = fetch_day(d)
+            except RuntimeError as e:
+                if d >= today:  # 當天資料還沒全部公布，不算錯誤，下次再跑
+                    print("%s 資料還沒全部公布，先停在這裡：%s" % (d, str(e)[:60]), flush=True)
+                    break
+                raise
             if entry is None and d >= today:
                 print("%s 尚無資料（可能還沒公布），先停在這裡。" % d, flush=True)
                 break
