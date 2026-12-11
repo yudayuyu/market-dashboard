@@ -14,6 +14,8 @@ jobs:
     timeout-minutes: 345
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - name: 抓資料
         run: python3 fetch_data.py --max-minutes 320
       - name: 存回 repository
