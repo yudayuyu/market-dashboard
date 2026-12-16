@@ -164,6 +164,11 @@ def from_dashboard():
             L['d'].append(r['t']); L['tx'].append(r['c']); L['tp'].append(r['bc'])
     L['upd'] = L['d'][-1]
     save('lead', L)
+    pt = load('px-TPEX', {'sym': 'TPEX', 'name': '櫃買指數', 'closes': {}})
+    for k, v in zip(L['d'][-30:], L['tp'][-30:]):
+        if v is not None:
+            pt['closes'][k] = v
+    save('px-TPEX', pt)
     # 櫃買長均線
     r = days[-1]
     save('otcma', {'date': r['t'], 'bc': r['bc'], 'b20': r.get('b20'), 'b60': r.get('b60'), 'b200': r.get('b200'), 'b400': r.get('b400'),
@@ -200,7 +205,7 @@ def trim(px, n, keep_all=False):
 
 INTL = [('VIX', '^VIX', True), ('SOX', '^SOX', True), ('IXIC', '^IXIC', True), ('SPX', '^GSPC', True), ('DJI', '^DJI', True),
         ('KOSPI', '^KS11', True), ('N225', '^N225', True), ('DXY', 'DX-Y.NYB', True), ('TNX', '^TNX', True),
-        ('GOLD', 'GC=F', True), ('OIL', 'CL=F', True), ('TWD', 'TWD=X', False), ('TPEX', '^TWOII', True)]
+        ('GOLD', 'GC=F', True), ('OIL', 'CL=F', True), ('TWD', 'TWD=X', False)]
 KEEP_ALL = {'IXIC', 'SOX', 'SPX', 'KOSPI', 'TNX'}
 
 
@@ -263,11 +268,24 @@ def table(j, key):
 
 @step('跌停家數、外資買賣超、個股收盤')
 def twse_daily():
-    t = recent_days(1)[0]
-    d = load('d-' + t)
-    j = twse_all(t)
+    j = None
+    if TODAY.weekday() < 5 and NOW.hour >= 15:
+        t = TODAY.isoformat()
+        j = twse_all(t)
+    if j is None:
+        t = recent_days(1)[0]
+        j = twse_all(t)
     if j is None:
         raise RuntimeError('證交所 %s 無資料' % t)
+    d = load('d-' + t) or {'date': t, 'at': 'GitHub 自動'}
+    for tb in j.get('tables', []):
+        if '價格指數' in (tb.get('title') or ''):
+            for r in tb.get('data') or []:
+                if str(r[0]).strip() == '發行量加權股價指數' and num(r[1]):
+                    d.setdefault('taiex', num(r[1]))
+                    px = load('px-TAIEX')
+                    px['closes'].setdefault(t, num(r[1]))
+                    save('px-TAIEX', px)
     closes, vols = {}, {}
     tb = table(j, '每日收盤行情')
     for r in tb['data']:
@@ -350,31 +368,30 @@ def twse_daily():
 
 @step('外資台指期淨部位（期交所）')
 def taifex():
-    t = recent_days(1)[0]
-    d = load('d-' + t)
     sw = get('https://openapi.taifex.com.tw/swagger.json')
     path = None
     for p, spec in sw.get('paths', {}).items():
-        txt = json.dumps(spec, ensure_ascii=False)
-        if '各期貨契約' in txt and '依日期' in txt:
+        if 'DetailsOfFuturesContractsBytheDate' in p:
             path = p
             break
     if not path:
         raise RuntimeError('找不到期交所 API')
-    rows = get('https://openapi.taifex.com.tw/v1' + path if not path.startswith('/v1') else 'https://openapi.taifex.com.tw' + path)
-    net = None
+    rows = get('https://openapi.taifex.com.tw/v1' + path)
+    net = t = None
     for r in rows:
-        vals = {k: v for k, v in r.items()}
-        name = ''.join(str(v) for k, v in vals.items() if '商品' in k)
-        who = ''.join(str(v) for k, v in vals.items() if '身份' in k)
-        if '臺股期貨' in name and '外資' in who:
-            for k, v in vals.items():
-                if '未平倉' in k and '口數' in k and '淨額' in k:
+        if '臺股期貨' in str(r.get('ContractCode', '')) and '外資' in str(r.get('Item', '')):
+            for k, v in r.items():
+                if 'OpenInterest' in k and 'Net' in k and 'Value' not in k:
                     net = num(v)
+            ds = str(r.get('Date', ''))
+            t = '%s-%s-%s' % (ds[:4], ds[4:6], ds[6:8])
     if net is None:
-        raise RuntimeError('期交所資料找不到外資臺股期貨淨未平倉｜%s｜%s' % (path, json.dumps(rows[:2], ensure_ascii=False)[:600]))
+        raise RuntimeError('期交所資料找不到外資臺股期貨淨未平倉｜%s' % json.dumps(rows[:3], ensure_ascii=False)[:900])
+    d = load('d-' + t)
+    if d is None:
+        raise RuntimeError('期交所資料日期 %s 尚無每日文件' % t)
     prev = None
-    for k in reversed(recent_days(10)[:-1]):
+    for k in reversed([x for x in recent_days(15) if x < t]):
         x = (load('d-' + k) or {}).get('fiFut')
         if x is not None:
             prev = x
@@ -583,8 +600,8 @@ def quarterly():
 def main():
     os.makedirs(FEED, exist_ok=True)
     from_dashboard()
-    intl()
     twse_daily()
+    intl()
     taifex()
     s50()
     w50()
