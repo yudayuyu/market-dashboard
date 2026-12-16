@@ -116,12 +116,12 @@ PAGE = '''<!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{name}｜非常態市場觀察</title>
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Text:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css"></head>
+<link rel="stylesheet" href="assets/app.css?v={ver}"></head>
 <body data-tab="{tab}"><main>
 {html}
 </main>
 {dlg}
-<script src="assets/core.js"></script>
+<script src="assets/core.js?v={ver}"></script>
 <script>
 // 這個分頁自己的繪圖；出錯只影響這一頁
 window.TAB_CALLS=[{calls}];
@@ -136,18 +136,21 @@ EXTRA = {
 }
 
 os.makedirs(os.path.join(ROOT, 'assets'), exist_ok=True)
+import hashlib
+VER = hashlib.md5((css + core).encode()).hexdigest()[:8]
 open(os.path.join(ROOT, 'assets', 'app.css'), 'w', encoding='utf-8').write(css)
 open(os.path.join(ROOT, 'assets', 'core.js'), 'w', encoding='utf-8').write(core)
 for tab, name, html, calls in TABS:
     html = html.replace('class="view"', 'class="view on"', 1)
     page = PAGE.format(name=name, tab=tab, html=html, dlg=SHARED_DLG,
-                       calls=','.join('mv=>%s' % c for c in calls), extra=EXTRA.get(tab, ''))
+                       calls=','.join('mv=>%s' % c for c in calls), extra=EXTRA.get(tab, ''), ver=VER)
     open(os.path.join(ROOT, tab + '.html'), 'w', encoding='utf-8').write(page)
 
 NAV = [('risk', '風險總評'), ('today', '全市場動向'), ('tw', '領先指標'), ('rot', '輪動'), ('obs', '觀察類股'),
        ('w50', '權值50大'), ('right', '右側'), ('left', '左側'), ('breadth', '廣度與維持率')]
 shell = open(os.path.join(ROOT, 'tools', 'shell.html'), encoding='utf-8').read()
 shell = shell.replace('{{NAV}}', ''.join('<a href="#%s" data-v="%s">%s</a>' % (k, k, v) for k, v in NAV))
+shell = shell.replace('{{VER}}', VER)
 shell = shell.replace('{{TABS}}', json.dumps([k for k, _ in NAV]))
 open(os.path.join(ROOT, 'index.html'), 'w', encoding='utf-8').write(shell)
 print('built', len(TABS), 'tabs')
