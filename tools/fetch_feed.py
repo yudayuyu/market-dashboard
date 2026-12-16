@@ -740,8 +740,9 @@ def basic():
 def s50list():
     S = load('s50')
     CL = load('_closes', {}) or {}
-    if not CL.get('c') or (S.get('date') or '')[:7] >= CL['date'][:7]:
+    if not CL.get('c'):
         return
+    newmonth = (S.get('date') or '')[:7] < CL['date'][:7]
     B = basic()
     cap = []
     for c, x in B.items():
@@ -757,8 +758,9 @@ def s50list():
         lst.append(old.get(c) or {'code': c, 'name': x['name'], 'ind': IND.get(x['ind'], ''), 'otc': x['otc']})
     add = [x['code'] for x in lst if x['code'] not in old]
     out = [c for c in old if c not in {x['code'] for x in lst}]
-    save('s50', {'date': CL['date'], 'src': '上市櫃已發行股數×收盤（自動，排除 ETF）', 'list': lst})
-    LOG['note'].append('權值 50 名單更新：新增 %s；移出 %s' % (','.join(add) or '無', ','.join(out) or '無'))
+    if newmonth:
+        save('s50', {'date': CL['date'], 'src': '上市櫃已發行股數×收盤（自動，排除 ETF）', 'list': lst})
+    LOG['note'].append('權值 50 名單%s：新增 %s；移出 %s' % ('更新' if newmonth else '試算（月初才更新）', ','.join(add) or '無', ','.join(out) or '無'))
 
 
 @step('董監持股與質押（每月）')
