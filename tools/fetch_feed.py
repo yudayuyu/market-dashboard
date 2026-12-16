@@ -426,6 +426,53 @@ def taifex():
     save('d-' + t, d)
 
 
+@step('台指 VIX（期交所）')
+def twvix():
+    vals = {}
+    diag = []
+    # 1) 期交所開放資料
+    try:
+        sw = get('https://openapi.taifex.com.tw/swagger.json')
+        cand = [p for p in sw.get('paths', {}) if 'vix' in p.lower() or 'volatility' in p.lower()]
+        diag.append('openapi:' + ','.join(cand[:5]))
+        for p in cand:
+            rows = get('https://openapi.taifex.com.tw/v1' + p)
+            for r in rows if isinstance(rows, list) else []:
+                ds = next((str(v) for k, v in r.items() if 'date' in k.lower() or '日期' in k), '')
+                ds = re.sub(r'\D', '', ds)
+                cl = next((num(v) for k, v in r.items() if 'close' in k.lower() or '收盤' in k), None)
+                if len(ds) == 8 and cl:
+                    vals['%s-%s-%s' % (ds[:4], ds[4:6], ds[6:])] = cl
+            if vals:
+                break
+    except Exception as e:
+        diag.append('openapi錯誤:' + repr(e)[:80])
+    # 2) 期交所網頁（近三個月每日收盤）
+    if not vals:
+        try:
+            html = get('https://www.taifex.com.tw/cht/7/vixDaily3MNew', raw=True).decode('utf-8', 'replace')
+            for row in re.findall(r'<tr[^>]*>(.*?)</tr>', html, re.S):
+                cells = [re.sub(r'<[^>]+>|\s', '', c) for c in re.findall(r'<t[dh][^>]*>(.*?)</t[dh]>', row, re.S)]
+                if len(cells) >= 2 and re.match(r'^\d{4}/\d{1,2}/\d{1,2}$', cells[0]):
+                    y, m, d = cells[0].split('/')
+                    nums = [num(c) for c in cells[1:] if num(c) is not None]
+                    if nums:
+                        vals['%s-%02d-%02d' % (y, int(m), int(d))] = nums[-1]
+            diag.append('網頁筆數:%d' % len(vals))
+        except Exception as e:
+            diag.append('網頁錯誤:' + repr(e)[:80])
+    if not vals:
+        raise RuntimeError('抓不到台指 VIX｜' + '｜'.join(diag))
+    n = 0
+    for t in recent_days(10):
+        if t in vals and 5 < vals[t] < 150:
+            d = load('d-' + t)
+            d['twvix'] = round(vals[t], 2)
+            save('d-' + t, d)
+            n += 1
+    LOG['note'].append('台指 VIX 寫入 %d 天（%s）' % (n, '｜'.join(diag)))
+
+
 # ---------------------------------------------------------------- 4. 權值 50 大
 
 def ysym(code, otc):
@@ -635,6 +682,7 @@ def main():
     twse_daily()
     intl()
     taifex()
+    twvix()
     s50()
     w50()
     if TODAY.weekday() <= 4 and ((load('rot') or {}).get('upd') != TODAY.isoformat() or os.environ.get('FORCE_ROT')):
