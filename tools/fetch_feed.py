@@ -689,25 +689,247 @@ def revenue():
     LOG['note'].append('月營收新增 %d 檔' % n)
 
 
-@step('季報三率（證交所公開資料）')
-def quarterly():
-    rows = get('https://openapi.twse.com.tw/v1/opendata/t187ap17_L')
+def roc(s):
+    """'1151216'、'115/12/16'、'11511' → ISO 日期或年月"""
+    d = re.sub(r'\D', '', str(s))
+    if len(d) == 7:
+        return '%d-%s-%s' % (int(d[:3]) + 1911, d[3:5], d[5:7])
+    if len(d) == 5:
+        return '%d-%s' % (int(d[:3]) + 1911, d[3:5])
+    return None
+
+
+def code_of(r):
+    return str(r.get('公司代號') or r.get('SecuritiesCompanyCode') or '').strip()
+
+
+def both(twse, tpex):
+    rows = []
+    for u in (twse, tpex):
+        try:
+            rows += get(u)
+        except Exception as e:
+            LOG['note'].append('%s：%s' % (u.rsplit('/', 1)[-1], repr(e)[:80]))
+    return rows
+
+
+def s50codes():
+    return [x['code'] for x in load('s50')['list']]
+
+
+IND = {'01': '水泥', '02': '食品', '03': '塑膠', '04': '紡織', '05': '電機機械', '06': '電器電纜', '08': '玻璃陶瓷', '09': '造紙',
+       '10': '鋼鐵', '11': '橡膠', '12': '汽車', '14': '建材營造', '15': '航運', '16': '觀光', '17': '金融保險', '18': '貿易百貨',
+       '19': '綜合', '20': '其他', '21': '化學', '22': '生技醫療', '23': '油電燃氣', '24': '半導體', '25': '電腦及週邊', '26': '光電',
+       '27': '通信網路', '28': '電子零組件', '29': '電子通路', '30': '資訊服務', '31': '其他電子', '32': '文化創意', '35': '綠能環保',
+       '36': '數位雲端', '37': '運動休閒', '38': '居家生活'}
+BASIC = {}
+
+
+def basic():
+    if not BASIC:
+        for u, otc in (('https://openapi.twse.com.tw/v1/opendata/t187ap03_L', False), ('https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap03_O', True)):
+            for r in get(u):
+                c = code_of(r)
+                BASIC[c] = {'otc': otc, 'name': (r.get('公司簡稱') or r.get('CompanyAbbreviation') or '').strip(),
+                            'sh': num(r.get('已發行普通股數或TDR原股發行股數') or r.get('IssueShares')),
+                            'ind': str(r.get('產業別') or r.get('SecuritiesIndustryCode') or '').strip()}
+    return BASIC
+
+
+@step('權值 50 名單（每月初依市值重排）')
+def s50list():
+    S = load('s50')
+    CL = load('_closes', {}) or {}
+    if not CL.get('c') or (S.get('date') or '')[:7] >= CL['date'][:7]:
+        return
+    B = basic()
+    cap = []
+    for c, x in B.items():
+        if re.match(r'^[1-9]\d{3}$', c) and x['sh'] and CL['c'].get(c):
+            cap.append((x['sh'] * CL['c'][c], c))
+    cap.sort(reverse=True)
+    if len(cap) < 200:
+        raise RuntimeError('市值資料不足（%d 檔）' % len(cap))
+    old = {x['code']: x for x in S['list']}
+    lst = []
+    for _, c in cap[:50]:
+        x = B[c]
+        lst.append(old.get(c) or {'code': c, 'name': x['name'], 'ind': IND.get(x['ind'], ''), 'otc': x['otc']})
+    add = [x['code'] for x in lst if x['code'] not in old]
+    out = [c for c in old if c not in {x['code'] for x in lst}]
+    save('s50', {'date': CL['date'], 'src': '上市櫃已發行股數×收盤（自動，排除 ETF）', 'list': lst})
+    LOG['note'].append('權值 50 名單更新：新增 %s；移出 %s' % (','.join(add) or '無', ','.join(out) or '無'))
+
+
+@step('董監持股與質押（每月）')
+def insiders():
+    rows = both('https://openapi.twse.com.tw/v1/opendata/t187ap11_L', 'https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap11_O')
+    if not rows:
+        raise RuntimeError('無資料')
+    B = basic()
+    by = {}
     for r in rows:
-        code = str(r.get('公司代號', '')).strip()
+        by.setdefault(code_of(r), []).append(r)
+    n = 0
+    for c in s50codes():
+        rs = by.get(c)
+        f = load('f-' + c)
+        if not rs or f is None:
+            continue
+        ym = roc(rs[0].get('資料年月'))
+        old = f.get('ins') or {}
+        if old.get('ym') and old['ym'] > ym:
+            continue
+        cur = lambda r: num(r.get('目前持股')) or 0
+        dr = [r for r in rs if re.search('董事|監察人', str(r.get('職稱'))) and '本人' in str(r.get('職稱')) and '代表人' not in str(r.get('職稱'))]
+        dh = sum(cur(r) for r in dr)
+        dp = sum(num(r.get('設質股數')) or 0 for r in dr)
+        tot = round(sum(cur(r) for r in rs if '本人' in str(r.get('職稱'))) / 1000)
+        sh = (B.get(c) or {}).get('sh')
+        hold = round(dh / sh * 100, 2) if sh else None
+        pledge = round(dp / dh * 100, 2) if dh else 0.0
+        same = old.get('auto')
+        if old.get('ym') == ym and same:
+            continue
+        prevT = old.get('tot') if same else None
+        f['ins'] = {'ym': ym, 'hold': hold, 'holdPrev': old.get('hold') if same else None, 'chg': (tot - prevT) if prevT is not None else None,
+                    'pledge': pledge, 'pledgePrev': old.get('pledge') if same else None, 'tot': tot, 'auto': True,
+                    'src': '證交所／櫃買中心 董監事持股餘額明細（董監本人合計÷已發行股數；增減為全體內部人本人持股變化）'}
+        save('f-' + c, f)
+        n += 1
+    LOG['note'].append('董監持股更新 %d 檔' % n)
+
+
+@step('內部人持股轉讓申報（每天）')
+def insider_sell():
+    rows = both('https://openapi.twse.com.tw/v1/opendata/t187ap12_L', 'https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap12_O')
+    S = set(s50codes())
+    cut = (TODAY - timedelta(days=60)).isoformat()
+    n = 0
+    for r in rows:
+        c = code_of(r)
+        if c not in S:
+            continue
+        f = load('f-' + c)
+        if f is None:
+            continue
+        e = {'date': roc(r.get('出表日期') or r.get('Date')), 'who': (r.get('申報人身分') or r.get('申請人身分') or '').strip(),
+             'qty': round((num(r.get('預定轉讓總股數-自有持股')) or 0) / 1000), 'way': (r.get('預定轉讓方式及股數-轉讓方式') or '').strip()}
+        L = [x for x in (f.get('insSell') or []) if (x.get('date') or '') >= cut]
+        if not any(x.get('date') == e['date'] and x.get('who') == e['who'] and x.get('qty') == e['qty'] for x in L):
+            L.append(e)
+            n += 1
+        f['insSell'] = sorted(L, key=lambda x: x.get('date') or '')
+        save('f-' + c, f)
+    LOG['note'].append('內部人轉讓申報新增 %d 筆' % n)
+
+
+@step('庫藏股（公開資訊觀測站）')
+def buyback():
+    S = set(s50codes())
+    d1 = TODAY - timedelta(days=400)
+    rows = []
+    for typ in ('sii', 'otc'):
+        body = urllib.parse.urlencode({'encodeURIComponent': '1', 'step': '1', 'firstin': '1', 'off': '1', 'TYPEK': typ,
+                                       'd1': '%d%02d%02d' % (d1.year - 1911, d1.month, d1.day),
+                                       'd2': '%d%02d%02d' % (TODAY.year - 1911, TODAY.month, TODAY.day), 'RD': '1'}).encode()
+        req = urllib.request.Request('https://mopsov.twse.com.tw/mops/web/ajax_t35sc09', data=body, headers=UA)
+        with urllib.request.urlopen(req, timeout=60) as r:
+            html = r.read().decode('utf-8', 'replace')
+        for tr in re.findall(r'<tr[^>]*>(.*?)</tr>', html, re.S):
+            c = [re.sub(r'<[^>]+>|&nbsp;|\s+', ' ', x).strip() for x in re.findall(r'<t[hd][^>]*>(.*?)</t[hd]>', tr, re.S)]
+            if len(c) >= 19 and re.match(r'^\d+$', c[0]) and c[1] in S:
+                rows.append(c)
+        time.sleep(2)
+    latest = {}
+    for c in rows:
+        if c[1] not in latest or roc(c[3]) > roc(latest[c[1]][3]):
+            latest[c[1]] = c
+    n = 0
+    for code, c in latest.items():
         f = load('f-' + code)
         if f is None:
             continue
-        y = str(r.get('年度', '')).strip()
-        q = str(r.get('季別', '')).strip()
-        if not y or not q:
+        start, end = roc(c[9]), roc(c[10])
+        if end and end < (TODAY - timedelta(days=365)).isoformat():
             continue
-        qq = '%dQ%s' % (int(y) + 1911 if int(y) < 1911 else int(y), q)
-        gm = num(r.get('毛利率(%)(營業毛利)/(營業收入)'))
-        om = num(r.get('營業利益率(%)(營業利益)/(營業收入)'))
-        nm = num(r.get('稅後純益率(%)(稅後純益)/(營業收入)'))
-        if (f.get('q') or '') < qq:
-            f.update({'q': qq, 'gm': gm, 'om': om, 'nm': nm})
+        pct, avg = num(c[15]), num(c[17])
+        done = c[11].upper() == 'Y'
+        status = '執行中' if not done else ('已完成' if (pct or 0) >= 99.5 else '期滿未買足')
+        old = f.get('bb') or {}
+        if old.get('start') and old['start'] > start:
+            continue
+        if done and old.get('start') == start and str(old.get('status', '')).startswith('已完成'):
+            status = old['status']
+        bb = {'start': start, 'end': end, 'lo': num(c[7]), 'hi': num(c[8]), 'qty': round((num(c[6]) or 0) / 1000),
+              'pct': pct, 'avg': avg, 'status': status}
+        if bb != old:
+            f['bb'] = bb
             save('f-' + code, f)
+            n += 1
+        bk = load('bk-' + code)
+        if bk is not None and done and not any(h.get('start') == start for h in bk.get('bbh') or []):
+            bk.setdefault('bbh', []).append({'start': start, 'end': end, 'qty': bb['qty'], 'bought': round((num(c[13]) or 0) / 1000),
+                                             'pct': pct, 'avg': avg, 'status': status})
+            bk['upd'] = TODAY.isoformat()
+            save('bk-' + code, bk)
+    LOG['note'].append('庫藏股：權值 50 中 %d 檔有紀錄，更新 %d 檔' % (len(latest), n))
+
+
+@step('季報（證交所、櫃買綜合損益表）')
+def quarterly():
+    rows = both('https://openapi.twse.com.tw/v1/opendata/t187ap06_L_ci', 'https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap06_O_ci')
+    n = 0
+    for r in rows:
+        c = code_of(r)
+        fq, f = load('fq-' + c), load('f-' + c)
+        if fq is None and f is None:
+            continue
+        y = int(r.get('年度') or r.get('Year')) + 1911
+        k = int(r.get('季別') or r.get('Season'))
+        qq = '%dQ%d' % (y, k)
+        cum = {'rev': num(r.get('營業收入')), 'gp': num(r.get('營業毛利（毛損）淨額')) or num(r.get('營業毛利（毛損）')),
+               'op': num(r.get('營業利益（損失）')), 'ni': num(r.get('本期淨利（淨損）')), 'eps': num(r.get('基本每股盈餘（元）'))}
+        if not cum['rev']:
+            continue
+        for x in ('rev', 'gp', 'op', 'ni'):
+            if cum[x] is not None:
+                cum[x] /= 1e5  # 千元 → 億元
+        one = None
+        if k == 1:
+            one = dict(cum)
+        elif fq is not None:
+            prev = ['%dQ%d' % (y, i) for i in range(1, k)]
+            if all(p in fq['q'] for p in prev):
+                ix = [fq['q'].index(p) for p in prev]
+                g = lambda a, i: (fq.get(a) or [None] * len(fq['q']))[i]
+                try:
+                    pr = sum(g('rev', i) for i in ix)
+                    one = {'rev': cum['rev'] - pr,
+                           'gp': cum['gp'] - sum(g('rev', i) * g('gm', i) / 100 for i in ix) if cum['gp'] is not None else None,
+                           'op': cum['op'] - sum(g('op', i) for i in ix) if cum['op'] is not None else None,
+                           'ni': cum['ni'] - sum(g('rev', i) * g('nm', i) / 100 for i in ix) if cum['ni'] is not None else None,
+                           'eps': cum['eps'] - sum(g('eps', i) for i in ix) if cum['eps'] is not None else None}
+                except TypeError:
+                    one = None
+        src = one or cum
+        pct = lambda a: r2(src[a] / src['rev'] * 100) if src.get(a) is not None and src['rev'] else None
+        if f is not None and (f.get('q') or '') <= qq:
+            f.update({'q': qq, 'gm': pct('gp'), 'om': pct('op'), 'nm': pct('ni')})
+            save('f-' + c, f)
+        if fq is not None and one and qq not in fq['q'] and qq > fq['q'][-1]:
+            vals = {'rev': r2(one['rev']), 'gm': pct('gp'), 'om': pct('op'), 'nm': pct('ni'), 'eps': r2(one['eps']), 'op': r2(one['op']), 'ocf': None, 'fcf': None}
+            fq['q'].append(qq)
+            for a in ('gm', 'om', 'nm', 'eps', 'rev', 'op', 'ocf', 'fcf'):
+                fq.setdefault(a, [None] * (len(fq['q']) - 1)).append(vals[a])
+            for a in ('q', 'gm', 'om', 'nm', 'eps', 'rev', 'op', 'ocf', 'fcf'):
+                if a in fq:
+                    fq[a] = fq[a][-12:]
+            fq['upd'] = TODAY.isoformat()
+            fq['src'] = (fq.get('src') or '') + '；%s 起取自證交所／櫃買綜合損益表（單季＝累計相減；現金流暫缺）' % qq if '綜合損益表' not in (fq.get('src') or '') else fq['src']
+            save('fq-' + c, fq)
+            n += 1
+    LOG['note'].append('季報新增 %d 檔' % n)
 
 
 # ---------------------------------------------------------------- 主程式
@@ -719,14 +941,18 @@ def main():
     intl()
     taifex()
     twvix()
+    s50list()
     s50()
     w50()
     if TODAY.weekday() <= 4 and ((load('rot') or {}).get('ran') != TODAY.isoformat() or os.environ.get('FORCE_ROT')):
         rot()
     if 10 <= TODAY.day <= 16:
         revenue()
-    if TODAY.month in (3, 5, 8, 11) and TODAY.day >= 14:
-        quarterly()
+    quarterly()
+    insider_sell()
+    buyback()
+    if TODAY.day >= 10:
+        insiders()
     # 國安基金：沿用前一天的設定（人工判斷）
     days = recent_days(2)
     if len(days) == 2:
