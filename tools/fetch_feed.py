@@ -945,6 +945,191 @@ def quarterly():
     LOG['note'].append('季報新增 %d 檔' % n)
 
 
+# ---------------------------------------------------------------- 7. 鉅亨網 K 線、FinMind 歷史資料
+
+def cnyes(sym, res, days):
+    now = int(time.time())
+    j = get('https://ws.api.cnyes.com/ws/api/v1/charting/history?resolution=%s&symbol=%s&from=%d&to=%d' % (res, sym, now, now - days * 86400))
+    d = j.get('data') or {}
+    out = []
+    for i, t in enumerate(d.get('t') or []):
+        o, h, l, c = (d.get(k)[i] for k in ('o', 'h', 'l', 'c'))
+        if None in (o, h, l, c) or h < max(o, c) - 1e-6 or l > min(o, c) + 1e-6:
+            continue
+        out.append((datetime.fromtimestamp(t + 8 * 3600, timezone.utc).date(), o, h, l, c))
+    return sorted(out)
+
+
+@step('櫃買指數 K 線（鉅亨網）')
+def tpex_ohlc():
+    rows = cnyes('TWS:OTC01:INDEX', 'D', 25)
+    L = load('lead')
+    tp = dict(zip(L['d'], L['tp']))
+    px = load('px-TPEX')
+    n = 0
+    for d, o, h, l, c in rows:
+        k = d.isoformat()
+        if k in tp and tp[k] and abs(c - tp[k]) <= 0.06:
+            px.setdefault('ohlc', {})[k] = [r2(o), r2(h), r2(l), r2(c)]
+            px['closes'][k] = r2(c)
+            n += 1
+    if px.get('ohlc') and len(px['ohlc']) > 520:
+        px['ohlc'] = dict(sorted(px['ohlc'].items())[-520:])
+    save('px-TPEX', px)
+    LOG['note'].append('櫃買 K 線對上收盤 %d 天' % n)
+
+
+@step('庫藏股週 K 線（鉅亨網）')
+def bk_weekly():
+    import glob as _g
+    have = {os.path.basename(p)[3:-5] for p in _g.glob(os.path.join(FEED, 'bk-*.json'))}
+    S = {x['code']: x for x in load('s50')['list']}
+    new = [c for c in S if c not in have and (load('f-' + c) or {}).get('bb', {}) and (load('f-' + c)['bb'].get('status') == '執行中')]
+    for c in sorted(have) + new[:3]:
+        bk = load('bk-' + c) or {'code': c, 'name': S.get(c, {}).get('name', ''), 'ohlcW': {}, 'bbh': [],
+                                 'src': '鉅亨網週K；庫藏股資料取自公開資訊觀測站', 'note': ''}
+        span = 35 if bk['ohlcW'] else 5 * 365
+        rows = []
+        for back in range(0, span, 700):
+            now = int(time.time()) - back * 86400
+            j = get('https://ws.api.cnyes.com/ws/api/v1/charting/history?resolution=W&symbol=TWS:%s:STOCK&from=%d&to=%d' % (c, now, now - min(700, span - back) * 86400))
+            d = j.get('data') or {}
+            for i, t in enumerate(d.get('t') or []):
+                o, h, l, cl = (d.get(k)[i] for k in ('o', 'h', 'l', 'c'))
+                if None not in (o, h, l, cl) and h >= max(o, cl) - 1e-6 and l <= min(o, cl) + 1e-6:
+                    rows.append((monday(datetime.fromtimestamp(t + 8 * 3600, timezone.utc).date()).isoformat(), [o, h, l, cl]))
+        if not rows:
+            continue
+        for k, v in rows:
+            bk['ohlcW'][k] = v
+        bk['ohlcW'] = dict(sorted(bk['ohlcW'].items()))
+        bk['upd'] = TODAY.isoformat()
+        save('bk-' + c, bk)
+    LOG['note'].append('庫藏股週K：更新 %d 檔，新建 %s' % (len(have), ','.join(new[:3]) or '無'))
+
+
+def finmind(ds, code, start):
+    j = get('https://api.finmindtrade.com/api/v4/data?dataset=%s&data_id=%s&start_date=%s' % (ds, code, start), tries=2, gap=2.5)
+    if j.get('status') not in (200, None):
+        raise RuntimeError('FinMind %s %s：%s' % (ds, code, str(j.get('msg'))[:80]))
+    return j.get('data') or []
+
+
+def names():
+    out = {x['code']: x['name'] for x in load('s50')['list']}
+    R = load('rot')
+    for code, s in R['stk'].items():
+        out.setdefault(code, s.get('n', ''))
+    return out
+
+
+@step('新股票月營收歷史（FinMind）')
+def rv_create():
+    R = load('rot')
+    want = [x['code'] for x in load('s50')['list']] + [c for g in R['groups'] for c in g['s']]
+    seen, todo = set(), []
+    for c in want:
+        if c not in seen and load('rv-' + c) is None:
+            todo.append(c)
+        seen.add(c)
+    N = names()
+    done = []
+    start = '%d-01-01' % (TODAY.year - 6)
+    for c in todo[:12]:
+        rows = finmind('TaiwanStockMonthRevenue', c, start)
+        mv = {}
+        for r in rows:
+            y, m = int(r.get('revenue_year')), int(r.get('revenue_month'))
+            if r.get('revenue'):
+                mv['%04d-%02d' % (y, m)] = r['revenue'] / 1e8
+        if len(mv) < 13:
+            continue
+        ms = sorted(mv)[-60:]
+        yoy = []
+        for m in ms:
+            p = '%04d-%s' % (int(m[:4]) - 1, m[5:])
+            yoy.append(r2((mv[m] / mv[p] - 1) * 100) if mv.get(p) else None)
+        save('rv-' + c, {'code': c, 'name': N.get(c, ''), 'm': ms, 'rev': [r2(mv[m]) for m in ms], 'yoy': yoy,
+                         'src': 'FinMind 月營收（公開資訊觀測站）', 'unit': '億元', 'upd': TODAY.isoformat()})
+        done.append(c)
+    LOG['note'].append('月營收新建 %s（尚缺 %d 檔）' % (','.join(done) or '無', len(todo) - len(done)))
+
+
+def fin_quarters(c, start):
+    """回傳 {季: {rev,gp,op,ni,eps,ocf,fcf}}，單位億元；現金流由累計值相減成單季。"""
+    inc = finmind('TaiwanStockFinancialStatements', c, start)
+    cf = finmind('TaiwanStockCashFlowsStatement', c, start)
+    Q = {}
+    qk = lambda d: '%sQ%d' % (d[:4], (int(d[5:7]) - 1) // 3 + 1)
+    T = {'Revenue': 'rev', 'GrossProfit': 'gp', 'OperatingIncome': 'op', 'IncomeAfterTaxes': 'ni', 'EPS': 'eps'}
+    for r in inc:
+        k = T.get(r.get('type'))
+        if k:
+            Q.setdefault(qk(r['date']), {})[k] = r['value'] if k == 'eps' else r['value'] / 1e8
+    cum = {}
+    for r in cf:
+        t = r.get('type')
+        if t in ('CashFlowsFromOperatingActivities', 'NetCashInflowFromOperatingActivities'):
+            cum.setdefault(r['date'], {})['ocf'] = r['value'] / 1e8
+        elif t in ('PropertyAndPlantAndEquipment', 'AcquisitionOfPropertyPlantAndEquipment'):
+            cum.setdefault(r['date'], {})['capex'] = r['value'] / 1e8
+    for d in sorted(cum):
+        q = qk(d)
+        prev = [x for x in cum if x[:4] == d[:4] and x < d]
+        p = cum[max(prev)] if prev else {}
+        cur = cum[d]
+        if 'ocf' in cur and (not prev or 'ocf' in p):
+            ocf = cur['ocf'] - p.get('ocf', 0)
+            Q.setdefault(q, {})['ocf'] = ocf
+            if 'capex' in cur and (not prev or 'capex' in p):
+                Q[q]['fcf'] = ocf - abs(cur['capex'] - p.get('capex', 0))
+    if not Q:
+        types = sorted({r.get('type') for r in inc + cf})[:40]
+        raise RuntimeError('FinMind 無可用欄位：%s' % types)
+    return Q
+
+
+@step('季報卡新建與現金流（FinMind）')
+def fq_fill():
+    R = load('rot')
+    want = [x['code'] for x in load('s50')['list']] + [c for c in R.get('leaders', []) if isinstance(c, str)]
+    N = names()
+    made, filled = [], []
+    start = '%d-01-01' % (TODAY.year - 4)
+    calls = 0
+    for c in dict.fromkeys(want):
+        fq = load('fq-' + c)
+        need_new = fq is None
+        need_cf = fq is not None and any(fq.get('ocf', [None])[-k] is None for k in (1, 2) if len(fq.get('ocf') or []) >= k)
+        if not (need_new or need_cf) or calls >= 16:
+            continue
+        calls += 2
+        Q = fin_quarters(c, start)
+        if need_new:
+            qs = [q for q in sorted(Q) if Q[q].get('rev')][-12:]
+            if len(qs) < 4:
+                continue
+            g = lambda q, a: Q[q].get(a)
+            pc = lambda q, a: r2(g(q, a) / g(q, 'rev') * 100) if g(q, a) is not None and g(q, 'rev') else None
+            save('fq-' + c, {'code': c, 'name': N.get(c, ''), 'q': qs, 'gm': [pc(q, 'gp') for q in qs], 'om': [pc(q, 'op') for q in qs],
+                             'nm': [pc(q, 'ni') for q in qs], 'eps': [r2(g(q, 'eps')) for q in qs], 'rev': [r2(g(q, 'rev')) for q in qs],
+                             'op': [r2(g(q, 'op')) for q in qs], 'ocf': [r2(g(q, 'ocf')) for q in qs], 'fcf': [r2(g(q, 'fcf')) for q in qs],
+                             'moat': '', 'note': '', 'src': 'FinMind 財報（公開資訊觀測站）', 'unit': '億元', 'upd': TODAY.isoformat()})
+            made.append(c)
+        else:
+            ch = False
+            for i, q in enumerate(fq['q']):
+                for a in ('ocf', 'fcf'):
+                    if fq[a][i] is None and Q.get(q, {}).get(a) is not None:
+                        fq[a][i] = r2(Q[q][a])
+                        ch = True
+            if ch:
+                fq['upd'] = TODAY.isoformat()
+                save('fq-' + c, fq)
+                filled.append(c)
+    LOG['note'].append('季報卡新建 %s；補現金流 %s' % (','.join(made) or '無', ','.join(filled) or '無'))
+
+
 # ---------------------------------------------------------------- 主程式
 
 def main():
@@ -966,6 +1151,10 @@ def main():
     buyback()
     if TODAY.day >= 10:
         insiders()
+    tpex_ohlc()
+    bk_weekly()
+    rv_create()
+    fq_fill()
     # 國安基金：沿用前一天的設定（人工判斷）
     days = recent_days(2)
     if len(days) == 2:
