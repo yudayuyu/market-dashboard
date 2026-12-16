@@ -372,7 +372,7 @@ def taifex():
                 if '未平倉' in k and '口數' in k and '淨額' in k:
                     net = num(v)
     if net is None:
-        raise RuntimeError('期交所資料找不到外資臺股期貨淨未平倉')
+        raise RuntimeError('期交所資料找不到外資臺股期貨淨未平倉｜%s｜%s' % (path, json.dumps(rows[:2], ensure_ascii=False)[:600]))
     prev = None
     for k in reversed(recent_days(10)[:-1]):
         x = (load('d-' + k) or {}).get('fiFut')
@@ -500,9 +500,9 @@ def rot():
                     names[str(r[0]).strip()] = num(r[1])
         for k, s in R['sec'].items():
             nm = s.get('n', '')
-            for name, v in names.items():
-                if v is not None and nm and (nm in name or name.replace('類指數', '') in nm):
-                    s['c'][-1] = v
+            for name in (nm + '類指數', nm + '類', nm + '指數'):
+                if nm and names.get(name) is not None:
+                    s['c'][-1] = names[name]
                     break
     except Exception as e:
         LOG['note'].append('類股指數：' + repr(e)[:120])
