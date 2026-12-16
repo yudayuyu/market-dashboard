@@ -781,19 +781,30 @@ def insiders():
         if old.get('ym') and old['ym'] > ym:
             continue
         cur = lambda r: num(r.get('目前持股')) or 0
-        dr = [r for r in rs if re.search('董事|監察人', str(r.get('職稱'))) and '本人' in str(r.get('職稱')) and '代表人' not in str(r.get('職稱'))]
+
+        def uniq(sel):  # 同一人可能以多種身分重複列出，依姓名只算一次
+            u = {}
+            for r in sel:
+                k = str(r.get('姓名')).strip()
+                if k not in u or cur(r) > cur(u[k]):
+                    u[k] = r
+            return list(u.values())
+        dr = uniq([r for r in rs if re.search('董事|監察人', str(r.get('職稱'))) and '本人' in str(r.get('職稱')) and '代表人' not in str(r.get('職稱'))])
         dh = sum(cur(r) for r in dr)
         dp = sum(num(r.get('設質股數')) or 0 for r in dr)
-        tot = round(sum(cur(r) for r in rs if '本人' in str(r.get('職稱'))) / 1000)
+        tot = round(sum(cur(r) for r in uniq([r for r in rs if '本人' in str(r.get('職稱'))])) / 1000)
         sh = (B.get(c) or {}).get('sh')
         hold = round(dh / sh * 100, 2) if sh else None
         pledge = round(dp / dh * 100, 2) if dh else 0.0
         same = old.get('auto')
-        if old.get('ym') == ym and same:
+        if old.get('ym') == ym and same and old.get('v') == 2:
             continue
+        if same and old.get('v') != 2:  # 舊版算法的結果不當作上月值
+            old = {}
+            same = False
         prevT = old.get('tot') if same else None
         f['ins'] = {'ym': ym, 'hold': hold, 'holdPrev': old.get('hold') if same else None, 'chg': (tot - prevT) if prevT is not None else None,
-                    'pledge': pledge, 'pledgePrev': old.get('pledge') if same else None, 'tot': tot, 'auto': True,
+                    'pledge': pledge, 'pledgePrev': old.get('pledge') if same else None, 'tot': tot, 'auto': True, 'v': 2,
                     'src': '證交所／櫃買中心 董監事持股餘額明細（董監本人合計÷已發行股數；增減為全體內部人本人持股變化）'}
         save('f-' + c, f)
         n += 1
