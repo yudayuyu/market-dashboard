@@ -137,7 +137,8 @@ def gh():
 
 @step('GitHub 儀表板：維持率、廣度、加權櫃買')
 def from_dashboard():
-    days = gh()
+    # 只用維持率與廣度都已算出的日子（下午那次執行時，當天融資資料還沒公布）
+    days = [r for r in gh() if r.get('est') is not None and r.get('p60') is not None]
     recent = days[-15:]
     # 每日文件
     for r in recent:
