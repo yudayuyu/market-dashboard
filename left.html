@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>左側｜非常態市場觀察</title>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Text:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css"></head>
+<body data-tab="left"><main>
+<section class="view on" id="v-left">
+<div class="card" id="t-etf"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">左側的第一步：指數型 ETF</h2><span class="note">3-1 指數 → 3-2 個股 → 3-3 整體配置</span></div>
+<p class="note" style="margin:4px 0 8px"><b style="color:var(--boil)">順序不能顛倒</b>：市場由大到小，投資人的風險由小到大、資金配置由廣至深。先用大盤判定水溫，避免把常態漲跌誤當非常態機會；指數 ETF 只要抓對時機（一件事），把選股外包給指數，最大風險幾乎沒有（指數會汰弱留強）。</p>
+<h3 style="font-size:15px;margin:8px 0 4px">循環集中點：加權指數</h3><div id="etf-cyc"></div>
+<h3 style="font-size:15px;margin:12px 0 4px">可選擇的商品</h3><div class="scroll"><table><thead><tr><th>代號</th><th>追蹤範圍・角色</th><th>三循環位置</th></tr></thead><tbody id="etf-list"></tbody></table></div>
+<h3 style="font-size:15px;margin:12px 0 4px">歷史三循環集中點（加權，2015 年起）</h3><div id="etf-hist"></div>
+<details style="margin-top:8px"><summary class="note">個股左側 vs 指數型 ETF 左側</summary><div class="scroll"><table><thead><tr><th>比較</th><th>個股左側布局</th><th>指數型 ETF 左側配置</th></tr></thead><tbody>
+<tr><td>最大風險</td><td>接到體質壞掉、回不來的公司</td><td>幾乎沒有（指數會汰弱留強）</td></tr>
+<tr><td>要做對的事</td><td>選對公司＋抓對時機（兩件事）</td><td>只要抓對時機（一件事）</td></tr>
+<tr><td>研究成本</td><td>讀財報、追產業、看趨勢</td><td>選股外包給指數，專注時機與配置</td></tr>
+<tr><td>報酬彈性</td><td>選對個股，報酬可能更高</td><td>貼近市場平均，但更穩、更可預期</td></tr>
+<tr><td>適合對象</td><td>有時間研究、能承受個股風險</td><td>資金有限、時間不多、求相對穩健</td></tr></tbody></table></div></details>
+<details style="margin-top:8px"><summary class="note">三循環集中的非常態案例</summary><div class="note" style="font-size:13px;line-height:1.7">2020/3 Covid 黑天鵝，全球同步急殺、熔斷 → 指數 ETF 數月內 V 轉、隨後創高<br>2022/10 升息結構型空頭的長循環低點 → 在此配置者參與 2023–2025 AI 大多頭<br>2025/4 對等關稅＋融資斷頭的流動性危機 → V 轉後一年內多檔 ETF 創歷史新高<br>三個循環同時指向低點，代表短線、波段、長期的人都認為該賣，賣壓被擠到最極端，反彈力道也越強。抓到集中點只是抓到大致區域，時機點再用全市場動向的五層儀表板抓得更準。</div></details></div>
+<div class="two">
+
+<div class="card">
+ <h2>分批計畫</h2>
+ <label class="f">左側帳戶可投入金額<input id="p-budget" inputmode="numeric"></label>
+ <div id="p-plans"></div>
+ <p class="note" style="font-size:12px;margin:6px 0 0">三角型三批的間隔用「速度、訊號和均線」決定：黑天鵝（跌勢快）三批可能一兩週就走完；灰犀牛（緩跌型）三批之間可能隔好幾個月。重點不是時間長短，而是每往下一批，都要對應到更極端的狀況。</p>
+</div>
+</div>
+
+
+</section>
+</main>
+<dialog id="fdlg" aria-labelledby="f-title"><div class="kh"><b id="f-title" style="font-size:17px"></b><button type="button" id="f-close" aria-label="關閉">✕</button></div><div class="kb" id="f-body"></div></dialog>
+<dialog id="kdlg" aria-labelledby="k-title"><div class="kh"><b id="k-title" style="font-size:17px"></b><button type="button" id="k-close" aria-label="關閉">✕</button></div><div class="kb"><div class="seg row" style="gap:6px;margin-bottom:8px"></div><div id="k-body"></div></div></dialog>
+<script src="assets/core.js"></script>
+<script>
+// 這個分頁自己的繪圖；出錯只影響這一頁
+window.TAB_CALLS=[mv=>renderETF(),mv=>renderLeft()];
+document.getElementById('p-budget')?.addEventListener('input',()=>renderLeft());
+</script>
+</body></html>

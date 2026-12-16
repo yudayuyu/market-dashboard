@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>風險總評｜非常態市場觀察</title>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Text:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css"></head>
+<body data-tab="risk"><main>
+<section class="view on" id="v-risk">
+<div class="card" id="rk-top"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">市場風險總評</h2><span class="note" id="rk-date"></span></div>
+ <div id="rk-gauge"></div></div>
+<div class="card"><h2>建議：留在市場裡的資金</h2><div id="rk-adv"></div></div>
+<div class="card"><h2>資金轉往哪類股</h2><div id="rk-sec"></div></div>
+<div class="card"><h2>近 3 年警戒時間點</h2><div id="rk-hist"></div></div>
+<div class="card"><h2>評分明細</h2><div id="rk-items"></div>
+ <p class="note" style="font-size:12px;margin:8px 0 0">分數 0～100，越低代表市場狀況越差。各項依權重加總；沒有資料的項目不計入、權重按比例重分。0–29 極弱、30–44 偏弱、45–59 中性、60–74 偏強、75 以上強。這是依網頁內已建立的觀察指標自動計算的參考分數，不是投資建議。</p></div>
+</section>
+</main>
+<dialog id="fdlg" aria-labelledby="f-title"><div class="kh"><b id="f-title" style="font-size:17px"></b><button type="button" id="f-close" aria-label="關閉">✕</button></div><div class="kb" id="f-body"></div></dialog>
+<dialog id="kdlg" aria-labelledby="k-title"><div class="kh"><b id="k-title" style="font-size:17px"></b><button type="button" id="k-close" aria-label="關閉">✕</button></div><div class="kb"><div class="seg row" style="gap:6px;margin-bottom:8px"></div><div id="k-body"></div></div></dialog>
+<script src="assets/core.js"></script>
+<script>
+// 這個分頁自己的繪圖；出錯只影響這一頁
+window.TAB_CALLS=[mv=>renderRisk(),mv=>renderRiskHist()];
+
+</script>
+</body></html>

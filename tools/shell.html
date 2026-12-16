@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>非常態市場觀察</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0b1433;--bg2:#121d45;--line:#2a3a72;--ink:#eef1fb;--mut:#9aa6cf;--acc:#f7e463}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC",system-ui,sans-serif}
+body{display:flex;flex-direction:column}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;padding:10px 16px 4px;flex-wrap:wrap}
+header h1{margin:0;font-size:20px}
+header small{color:var(--mut);font-size:12px}
+nav{display:flex;gap:4px;overflow-x:auto;padding:6px 12px 8px;border-bottom:1px solid var(--line);scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav a{flex:none;color:var(--mut);text-decoration:none;padding:7px 12px;border-radius:999px;font-size:14px;font-weight:500;white-space:nowrap}
+nav a[aria-current]{background:var(--acc);color:#0b1433;font-weight:700}
+#frames{flex:1;position:relative;min-height:0}
+#frames iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:none;background:var(--bg)}
+#frames iframe.on{display:block}
+</style></head>
+<body>
+<header><h1>非常態市場觀察</h1><small id="upd"></small></header>
+<nav aria-label="分頁">{{NAV}}</nav>
+<div id="frames"></div>
+<script>
+const TABS={{TABS}},F=document.getElementById('frames'),loaded={};
+function show(){const v=TABS.includes(location.hash.slice(1))?location.hash.slice(1):TABS[0];
+ if(!loaded[v]){const f=document.createElement('iframe');f.src=v+'.html';f.title=v;F.appendChild(f);loaded[v]=f}
+ for(const [k,f] of Object.entries(loaded))f.classList.toggle('on',k===v);
+ document.querySelectorAll('nav a').forEach(a=>{if(a.dataset.v===v){a.setAttribute('aria-current','page');a.scrollIntoView({block:'nearest',inline:'nearest'})}else a.removeAttribute('aria-current')})}
+addEventListener('hashchange',show);show();
+addEventListener('message',e=>{if(e.data&&e.data.upd)document.getElementById('upd').textContent='資料更新：'+e.data.upd});
+</script>
+</body></html>

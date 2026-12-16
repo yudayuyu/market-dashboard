@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>全市場動向｜非常態市場觀察</title>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Text:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css"></head>
+<body data-tab="today"><main>
+<section class="view on" id="v-today">
+<div class="hero">
+ <div class="card">
+  <div class="state" id="t-date"></div>
+  <div class="verdict" id="t-verdict">輸入今天的數據</div>
+  <div class="state" id="t-state"></div>
+  <div class="thermo" id="t-thermo"></div>
+  <div class="note" id="t-zonewhy"></div>
+  <details id="t-ztabd" style="margin-top:6px"><summary class="note">大盤此刻在哪一區：三均線＋價格位置對照</summary><div id="t-ztab"></div></details>
+  <ul class="why" id="t-actions"></ul>
+ </div>
+<div class="card" id="t-glob">
+ <div class="row" style="justify-content:space-between"><h2>全球金融訊號</h2><span class="note" id="u-date">最近一個美股交易日</span></div>
+ <div class="five" id="u-five"></div>
+ <div class="two">
+  <div>
+   <h3>VIX 恐慌指數</h3>
+   <div class="vixbar" id="u-vixbar"></div>
+   <p id="u-vix" style="margin:6px 0 0"></p>
+   <h3>國際指數與資金指標：單日漲跌、均線位置與非常態觀察</h3><p class="note" style="margin:0 0 4px">依與台股連動度排列；「美股走弱」只計算美股四大指數。美債殖利率、美元、油價為資金與通膨指標，數字上升不一定是好事，請看非常態觀察。</p>
+   <div id="u-idx"></div>
+   <p id="u-trend" style="margin:8px 0 0;font-weight:700"></p>
+   <p class="note" id="u-adr"></p>
+  </div>
+  <div>
+   <h3>全球市場連動速查</h3>
+   <div id="u-alerts"></div>
+   <h3>黃金判讀</h3>
+   <p id="u-gold" class="note"></p>
+  </div>
+ </div>
+
+</div>
+
+ <div class="card" id="t-dash">
+  <h2>五層儀表板</h2>
+  <div class="lamps" id="t-lamps"></div>
+
+  <p class="note" style="margin:8px 0 0">黃燈＝亮；紅燈＝強亮（10 年線、維持率 &lt;140、VIX &gt;40、國安基金）</p>
+  <p class="note" style="margin:4px 0 0">用法：同時亮起的訊號越多，水溫越冷、期望值越正。亮一格提高警覺；亮三格、四格才是非常態的強烈訊號。</p>
+  <details style="margin-top:6px"><summary class="note">完整示範：2025 年 4 月（五層全亮）</summary><div class="note" style="font-size:13px;line-height:1.75">
+  <b>醞釀期｜訊號陸續亮起</b><br>
+  2024 下半年 ①定位：權值 100 大過半下跌、廣度收窄<br>
+  2025 上半年 ②位置：櫃買多數時間在年線之下<br>
+  2 月底 ⑤外部：費半、S&amp;P 500、那斯達克連跌<br>
+  3 月中 ③壓力：融資餘額 4,000 億，維持率降至 143%<br>
+  3–4 月 ④情緒：連續 12 天無觀察類股<br>
+  <b style="color:var(--boil)">引爆期｜4/2–4/9 五層全亮</b><br>
+  4/2 引爆點：對等關稅宣布，全球崩跌<br>
+  4/7 ①水溫④情緒：1,885 家下跌、1,711 家跌停，期指鎖死、跌破長均<br>
+  4/7–4/9 ③壓力④情緒：維持率 126%／122%，VIX 超過 50<br>
+  4/8 ⑤官方：國安基金宣布進場<br>
+  4/10 止跌回升，V 轉起點 → 一年內各指數型 ETF 創歷史新高<br>
+  <span style="color:var(--mut)">各層門檻：定位＝三均線全部下彎、跌破長均（冰水）；位置＝加權接近或跌破 5 年線、權值股 3–4 成落入長均下；壓力＝維持率 150→140→130（現行追繳線 120）；情緒＝VIX 30／40／50、多日無觀察類股、跌停家數極端；外部＝國際指數同步走弱，國安基金最明確。</span></div></details>
+  <div class="meter" id="t-meter"><div>0 層 常態</div><div>1–2 層 警戒</div><div>3–4 層 強訊號</div><div>5 層 全亮</div></div>
+  <h3>本月現金流檔位</h3>
+  <div class="note" id="t-tierwhy"></div>
+  <div class="tiers"><div><span class="note">定期定額</span><b id="t-dca">—</b></div><div><span class="note">存入左側</span><b id="t-save">—</b></div></div>
+ </div>
+</div>
+<div class="card" id="t-trans"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">過渡帶判斷</h2><span id="tr-tag"></span></div><div id="tr-body"></div></div>
+<div class="card" id="t-play-card">
+ <div class="row" style="justify-content:space-between;align-items:center"><h2 id="t-play-title" style="margin:0">此刻重點</h2><span id="t-phase"></span></div>
+ <p class="note" id="t-play-why" style="margin:6px 0 0"></p>
+ <div id="t-play-main"></div>
+ <details id="t-play-alt" style="margin-top:10px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700" id="t-play-alt-sum"></summary><div id="t-play-other"></div></details>
+ <p class="note" style="margin-top:10px">圖示：<b style="color:var(--boil)">✕</b> 風險成立　<b style="color:var(--hot)">!</b> 留意　<b style="color:var(--cold)">✓</b> 正常　<b style="color:#8b9cff">★</b> 機會訊號　<b>?</b> 缺資料。判讀依「五個金融訊號」「過渡帶三訊號」「轉機三訊號」「五層儀表板」；括號內門檻部分為本工具預設，可在「資金」分頁設定調整。</p>
+</div>
+<div class="card" id="t-frame"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">從訊號到行動：五層框架</h2><span class="note">總經 → 標的 → 自己</span></div><div id="fr-body"></div>
+<details style="margin-top:8px"><summary class="note">心經：六個個人化心法對應的位置</summary><div id="fr-heart"></div></details></div>
+
+
+
+
+
+
+</section>
+</main>
+<dialog id="fdlg" aria-labelledby="f-title"><div class="kh"><b id="f-title" style="font-size:17px"></b><button type="button" id="f-close" aria-label="關閉">✕</button></div><div class="kb" id="f-body"></div></dialog>
+<dialog id="kdlg" aria-labelledby="k-title"><div class="kh"><b id="k-title" style="font-size:17px"></b><button type="button" id="k-close" aria-label="關閉">✕</button></div><div class="kb"><div class="seg row" style="gap:6px;margin-bottom:8px"></div><div id="k-body"></div></div></dialog>
+<script src="assets/core.js"></script>
+<script>
+// 這個分頁自己的繪圖；出錯只影響這一頁
+window.TAB_CALLS=[mv=>renderFive(mv),mv=>renderUS(mv),mv=>renderFrame(mv),mv=>renderToday()];
+
+</script>
+</body></html>

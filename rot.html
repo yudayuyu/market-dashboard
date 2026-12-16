@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>輪動｜非常態市場觀察</title>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Text:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/app.css"></head>
+<body data-tab="rot"><main>
+<section class="view on" id="v-rot">
+<div class="card" id="t-rot">
+ <div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">族群輪動：資金往哪裡去</h2><span class="note" id="rt-date"></span></div>
+ <p class="note" style="margin:4px 0 0;font-size:13px">每一列是一個類股或族群，每一格是一週的「4 週漲幅排名」。列的順序先看<b>強勢類型</b>：持續強勢（修正時也撐住）排最上面，其次轉強、跌深反彈、弱勢；右欄「↑↓」是 4 週排名變化。</p>
+ <h3 style="margin:14px 0 4px;font-size:15px">族群訊號（產業面：橫軸比族群）</h3>
+ <div id="in-gsig"></div>
+ <h3 style="margin:14px 0 4px;font-size:15px">官方類股輪動（近 26 週，4 週漲幅排名）</h3>
+ <div id="in-sec"></div>
+ <h3 style="margin:14px 0 4px;font-size:15px">概念股族群輪動（近 26 週，4 週漲幅排名）</h3>
+ <div id="in-grp"></div>
+</div>
+<div class="card" id="t-rotrev"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">前 5 名族群：月營收</h2><span class="note">族群順序同上方（持續強勢優先）</span></div><p class="note" style="font-size:13px;margin:4px 0 8px">股價先轉強，再用月營收確認是真成長還是只是反彈：營收連續年增、近 3 月平均加速，才是有基本面支撐的轉強。</p><div id="rot-rev"></div></div>
+</section>
+</main>
+<dialog id="fdlg" aria-labelledby="f-title"><div class="kh"><b id="f-title" style="font-size:17px"></b><button type="button" id="f-close" aria-label="關閉">✕</button></div><div class="kb" id="f-body"></div></dialog>
+<dialog id="kdlg" aria-labelledby="k-title"><div class="kh"><b id="k-title" style="font-size:17px"></b><button type="button" id="k-close" aria-label="關閉">✕</button></div><div class="kb"><div class="seg row" style="gap:6px;margin-bottom:8px"></div><div id="k-body"></div></div></dialog>
+<script src="assets/core.js"></script>
+<script>
+// 這個分頁自己的繪圖；出錯只影響這一頁
+window.TAB_CALLS=[mv=>renderInner(),mv=>renderRev()];
+
+</script>
+</body></html>
