@@ -458,10 +458,25 @@ def twvix():
                     nums = [num(c) for c in cells[1:] if num(c) is not None]
                     if nums:
                         vals['%s-%02d-%02d' % (y, int(m), int(d))] = nums[-1]
+            links = re.findall(r"['\"](/?[^'\"]*?(?:file|download)[^'\"]*?\.(?:txt|csv))['\"]", html, re.I)
+            diag.append('下載檔:' + ','.join(links[:3]))
+            for ln in links[:2]:
+                url = ln if ln.startswith('http') else 'https://www.taifex.com.tw' + ('' if ln.startswith('/') else '/') + ln
+                txt = get(url, raw=True).decode('big5', 'replace')
+                for line in txt.splitlines():
+                    c = re.split(r'[\s,]+', line.strip())
+                    if len(c) >= 2:
+                        ds = re.sub(r'\D', '', c[0])
+                        if len(ds) == 8 and ds.startswith('20'):
+                            nums = [num(x) for x in c[1:] if num(x) is not None]
+                            if nums:
+                                vals['%s-%s-%s' % (ds[:4], ds[4:6], ds[6:])] = nums[-1]
+                if not vals:
+                    diag.append('檔案內容:' + txt[:200].replace('\n', '/'))
             diag.append('網頁筆數:%d' % len(vals))
             if not vals:
-                i = html.find('VIX')
-                diag.append('網頁片段:' + re.sub(r'\s+', ' ', html[max(0, i - 100):i + 300]))
+                i = html.find('<input')
+                diag.append('網頁片段:' + re.sub(r'\s+', ' ', html[i:i + 700]))
         except Exception as e:
             diag.append('網頁錯誤:' + repr(e)[:80])
     # 3) 期交所每日分鐘檔（最後一筆＝收盤）
