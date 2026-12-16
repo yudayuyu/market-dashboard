@@ -459,8 +459,27 @@ def twvix():
                     if nums:
                         vals['%s-%02d-%02d' % (y, int(m), int(d))] = nums[-1]
             diag.append('網頁筆數:%d' % len(vals))
+            if not vals:
+                i = html.find('VIX')
+                diag.append('網頁片段:' + re.sub(r'\s+', ' ', html[max(0, i - 100):i + 300]))
         except Exception as e:
             diag.append('網頁錯誤:' + repr(e)[:80])
+    # 3) 期交所每日分鐘檔（最後一筆＝收盤）
+    if not vals:
+        for t in recent_days(6):
+            try:
+                txt = get('https://www.taifex.com.tw/file/taifex/Dailydownload/vix/log2data/%snew.txt' % t.replace('-', ''), tries=1, raw=True).decode('big5', 'replace')
+                last = None
+                for line in txt.splitlines():
+                    c = line.split()
+                    if len(c) >= 3 and c[0].replace('/', '') == t.replace('-', '') and num(c[-1]):
+                        last = num(c[-1])
+                if last:
+                    vals[t] = last
+                else:
+                    diag.append('%s分鐘檔:%s' % (t, txt[:120].replace('\n', '/')))
+            except Exception as e:
+                diag.append('%s分鐘檔錯誤:%s' % (t, repr(e)[:60]))
     if not vals:
         raise RuntimeError('抓不到台指 VIX｜' + '｜'.join(diag))
     n = 0
