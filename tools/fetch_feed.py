@@ -233,7 +233,6 @@ def intl():
     v = load('px-VIX')
     vk = sorted(v['closes'])[-1]
     tsm = yahoo('TSM', '1mo', '1d')
-    adr = (tsm[-1][4] / tsm[-2][4] - 1) * 100 if len(tsm) >= 2 else None
     for t in recent_days(3):
         d = load('d-' + t)
         if d is None:
@@ -241,8 +240,10 @@ def intl():
         prior = [k for k in sorted(v['closes']) if k < t]
         if prior:
             d['vix'] = v['closes'][prior[-1]]
-        if t == recent_days(1)[0] and adr is not None:
-            d['adr'] = round(adr, 2)
+        us = [i for i, r in enumerate(tsm) if r[0].isoformat() < t]
+        if us and us[-1] >= 1:
+            i = us[-1]
+            d['adr'] = round((tsm[i][4] / tsm[i - 1][4] - 1) * 100, 2)
         save('d-' + t, d)
 
 
@@ -387,6 +388,29 @@ def taifex():
             t = '%s-%s-%s' % (ds[:4], ds[4:6], ds[6:8])
     if net is None:
         raise RuntimeError('期交所資料找不到外資臺股期貨淨未平倉｜%s' % json.dumps(rows[:3], ensure_ascii=False)[:900])
+    # 開放資料常晚一天，最新一天改抓期交所下載檔
+    latest = recent_days(1)[0]
+    if latest > t:
+        try:
+            body = urllib.parse.urlencode({'queryStartDate': latest.replace('-', '/'), 'queryEndDate': latest.replace('-', '/'), 'commodityId': 'TXF'}).encode()
+            req = urllib.request.Request('https://www.taifex.com.tw/cht/3/futContractsDateDown', data=body, headers=UA)
+            with urllib.request.urlopen(req, timeout=45) as r:
+                txt = r.read().decode('big5', 'replace')
+            for line in txt.splitlines():
+                c = [x.strip() for x in line.split(',')]
+                if len(c) >= 14 and '外資' in c[2] and ('臺股期貨' in c[1] or 'TX' in c[1]):
+                    n2 = num(c[13])
+                    if n2 is not None:
+                        ds = c[0].replace('/', '-')
+                        if ds == latest:
+                            prev_t, prev_n = t, net
+                            d0 = load('d-' + prev_t)
+                            if d0 is not None:
+                                d0['fiFut'] = int(prev_n)
+                                save('d-' + prev_t, d0)
+                            t, net = latest, n2
+        except Exception as e:
+            LOG['note'].append('期交所下載檔：' + repr(e)[:150])
     d = load('d-' + t)
     if d is None:
         raise RuntimeError('期交所資料日期 %s 尚無每日文件' % t)
@@ -605,7 +629,7 @@ def main():
     taifex()
     s50()
     w50()
-    if TODAY.weekday() <= 4:
+    if TODAY.weekday() <= 4 and ((load('rot') or {}).get('upd') != TODAY.isoformat() or os.environ.get('FORCE_ROT')):
         rot()
     if 10 <= TODAY.day <= 16:
         revenue()
