@@ -1035,7 +1035,7 @@ function obsChip(t,it){return `<span class="pill" style="background:${t==='★'?
 function rotCover(codes){const G=(S.rot&&S.rot.groups)||[],at={};for(const g of G)for(const c of g.s||[])(at[c]=at[c]||[]).push(g.n);
  const inn=codes.filter(c=>at[c]),out=codes.filter(c=>!at[c]),gs=[...new Set(inn.flatMap(c=>at[c]))];
  let h=gs.length?`<div class="note" style="margin-top:4px">族群輪動對應：${gs.map(esc).join('、')}</div>`:'';
- if(out.length>=2)h+=`<div style="margin-top:6px;padding:6px 8px;border-radius:6px;background:rgba(244,197,66,.15);color:#f4c542;font-size:13px">⚠ ${out.length} 檔不在族群輪動名單（${out.map(esc).join('、')}）：可能是新題材，或族群分組需要調整。請跟 Claude 討論是否新增或調整族群。</div>`;
+ if(out.length>=2&&out.length*2>=codes.length)h+=`<div style="margin-top:6px;padding:6px 8px;border-radius:6px;background:rgba(244,197,66,.15);color:#f4c542;font-size:13px">⚠ ${out.length} 檔不在族群輪動名單（${out.map(esc).join('、')}）：可能是新題材，或族群分組需要調整。請跟 Claude 討論是否新增或調整族群。</div>`;
  return h}
 function renderObs(){if(!$('#v-obs'))return;const a=obsDays();
  if(!a.length){$('#obs-streak').innerHTML='<p class="note">還沒有紀錄。</p>';['#obs-today','#obs-grp','#obs-stk','#obs-hist'].forEach(k=>$(k).innerHTML='');return}
