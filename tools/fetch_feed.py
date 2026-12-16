@@ -442,13 +442,20 @@ def s50():
     except Exception as e:
         LOG['note'].append('本益比：' + repr(e)[:120])
     bad = []
+    CL = load('_closes', {}) or {}
+    CL.setdefault('c', {})
     for x in lst:
         code = x['code']
         try:
             rows = yahoo(ysym(code, x.get('otc')), '10y', '1d')
             cs = [r[4] for r in rows]
+            cd = rows[-1][0].isoformat()
+            if CL.get('date', '') > cd and CL['c'].get(code):
+                cs.append(CL['c'][code]); cd = CL['date']
             f = load('f-' + code, {})
-            f['close'] = r2(cs[-1]); f['cdate'] = rows[-1][0].isoformat()
+            if (f.get('cdate') or '') > cd:
+                continue  # 不讓舊資料蓋掉新資料
+            f['close'] = r2(cs[-1]); f['cdate'] = cd
             for k, n in (('m20', 20), ('m60', 60), ('m240', 240), ('m480', 480), ('m1200', 1200), ('m2400', 2400)):
                 if len(cs) >= n:
                     f[k] = r2(sum(cs[-n:]) / n)
@@ -466,6 +473,7 @@ def s50():
             if px is not None:
                 for r in rows[-30:]:
                     px['closes'][r[0].isoformat()] = r2(r[4])
+                px['closes'][cd] = r2(cs[-1])
                 trim(px, 520)
                 save('px-' + code, px)
         except Exception as e:

@@ -77,7 +77,7 @@ right = re.sub(r'<dialog id="d-cand".*?</dialog>', '', right, flags=re.S)
 
 TABS = [
     # (檔名, 分頁名稱, HTML, 繪圖呼叫)
-    ('risk', '風險總評', section('risk'), ['renderRisk()', 'renderRiskHist()']),
+    ('risk', '風險總評', section('risk'), ['renderUS(merged().v)', 'renderRisk()', 'renderRiskHist()']),
     ('today', '全市場動向', today, ['renderFive(mv)', 'renderUS(mv)', 'renderFrame(mv)', 'renderToday()']),
     ('tw', '領先指標', section('tw'), ['renderW20(mv)', 'renderLead()', 'renderIntl()', 'renderInner()']),
     ('rot', '輪動', section('rot'), ['renderInner()', 'renderRev()']),

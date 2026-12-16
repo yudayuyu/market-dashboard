@@ -5,7 +5,8 @@ on:
     branches: [main]
     paths: ['tools/fetch_feed.py', '.github/workflows/feed.yml']
   schedule:
-    - cron: '30 16 * * 1-5'   # 台北 00:30（廣度儀表板更新後）
+    - cron: '50 13 * * 1-5'   # 台北 21:50（維持率公布後）
+    - cron: '30 16 * * 1-5'   # 台北 00:30
     - cron: '10 19 * * 1-5'   # 台北 03:10（補抓）
 permissions:
   contents: write
