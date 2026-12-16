@@ -146,8 +146,8 @@ for tab, name, html, calls in TABS:
                        calls=','.join('mv=>%s' % c for c in calls), extra=EXTRA.get(tab, ''), ver=VER)
     open(os.path.join(ROOT, tab + '.html'), 'w', encoding='utf-8').write(page)
 
-NAV = [('risk', '風險總評'), ('today', '全市場動向'), ('tw', '領先指標'), ('rot', '輪動'), ('obs', '觀察類股'),
-       ('w50', '權值50大'), ('right', '右側'), ('left', '左側'), ('breadth', '廣度與維持率')]
+NAV = [('risk', '風險總評'), ('breadth', '廣度與維持率'), ('today', '全市場動向'), ('tw', '領先指標'), ('rot', '輪動'), ('obs', '觀察類股'),
+       ('w50', '權值50大'), ('right', '右側'), ('left', '左側')]
 shell = open(os.path.join(ROOT, 'tools', 'shell.html'), encoding='utf-8').read()
 shell = shell.replace('{{NAV}}', ''.join('<a href="#%s" data-v="%s">%s</a>' % (k, k, v) for k, v in NAV))
 shell = shell.replace('{{VER}}', VER)
