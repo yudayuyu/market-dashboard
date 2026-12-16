@@ -1032,6 +1032,11 @@ function obsSignal(){const {n,z,k,a}=obsStreak();if(!a.length)return null;const 
  return ['正常','var(--cold)','今天有觀察類股，市場仍有新的強勢訊號']}
 function obsGrpToday(x){const m={};for(const[t,L]of[['★',x.main],['☆',x.minor]])for(const it of L){const g=it.g||'未分類';(m[g]=m[g]||[]).push([t,it])}return m}
 function obsChip(t,it){return `<span class="pill" style="background:${t==='★'?'var(--hot)':'#2a3a66'};color:${t==='★'?'#0b1433':'#e8ecff'};margin:2px 4px 2px 0;display:inline-block">${t} ${esc(it.c||'')} ${esc(it.n||'')}${it.note?'（'+esc(it.note)+'）':''}</span>`}
+function rotCover(codes){const G=(S.rot&&S.rot.groups)||[],at={};for(const g of G)for(const c of g.s||[])(at[c]=at[c]||[]).push(g.n);
+ const inn=codes.filter(c=>at[c]),out=codes.filter(c=>!at[c]),gs=[...new Set(inn.flatMap(c=>at[c]))];
+ let h=gs.length?`<div class="note" style="margin-top:4px">族群輪動對應：${gs.map(esc).join('、')}</div>`:'';
+ if(out.length>=2)h+=`<div style="margin-top:6px;padding:6px 8px;border-radius:6px;background:rgba(244,197,66,.15);color:#f4c542;font-size:13px">⚠ ${out.length} 檔不在族群輪動名單（${out.map(esc).join('、')}）：可能是新題材，或族群分組需要調整。請跟 Claude 討論是否新增或調整族群。</div>`;
+ return h}
 function renderObs(){if(!$('#v-obs'))return;const a=obsDays();
  if(!a.length){$('#obs-streak').innerHTML='<p class="note">還沒有紀錄。</p>';['#obs-today','#obs-grp','#obs-stk','#obs-hist'].forEach(k=>$(k).innerHTML='');return}
  const sg=obsSignal(),{n,z,k}=obsStreak(),x=a.at(-1);
@@ -1042,7 +1047,7 @@ function renderObs(){if(!$('#v-obs'))return;const a=obsDays();
  // recent group accumulation
  const rec=a.slice(-5),acc={};for(const r of rec)for(const[t,L]of[['★',r.main],['☆',r.minor]])for(const it of L){const g=it.g||'未分類';acc[g]=acc[g]||{};const o=acc[g][it.c]=acc[g][it.c]||{it,ds:[],star:false};o.ds.push(r.d.slice(5));if(t==='★')o.star=true}
  const gl=Object.entries(acc).filter(([g,m])=>g!=='未分類'&&Object.keys(m).length>=2).sort((p,q)=>Object.keys(q[1]).length-Object.keys(p[1]).length);
- $('#obs-grp').innerHTML=gl.length?gl.map(([g,m])=>{const today=(gm[g]||[]).length>=2;return `<div style="margin:6px 0;padding:8px;border-radius:8px;border:1px solid var(--hot);background:rgba(255,140,60,.12)"><b>${esc(g)}</b>　${Object.keys(m).length} 檔${today?'・<b style="color:var(--hot)">今天同時出現</b>':''}<div class="note" style="margin-top:4px">${Object.values(m).map(o=>`${o.star?'★':'☆'} ${esc(o.it.c)} ${esc(o.it.n)}（${o.ds.join('、')}）`).join('　')}</div></div>`}).join(''):'<p class="note">近 5 個記錄日沒有同族群 2 檔以上的情況。</p>';
+ $('#obs-grp').innerHTML=gl.length?gl.map(([g,m])=>{const today=(gm[g]||[]).length>=2;return `<div style="margin:6px 0;padding:8px;border-radius:8px;border:1px solid var(--hot);background:rgba(255,140,60,.12)"><b>${esc(g)}</b>　${Object.keys(m).length} 檔${today?'・<b style="color:var(--hot)">今天同時出現</b>':''}<div class="note" style="margin-top:4px">${Object.values(m).map(o=>`${o.star?'★':'☆'} ${esc(o.it.c)} ${esc(o.it.n)}（${o.ds.join('、')}）`).join('　')}</div>${rotCover(Object.keys(m))}</div>`}).join(''):'<p class="note">近 5 個記錄日沒有同族群 2 檔以上的情況。</p>';
  // per stock
  const st={};for(const r of a)for(const[t,L]of[['★',r.main],['☆',r.minor]])for(const it of L){const o=st[it.c]=st[it.c]||{it,first:r.d,last:r.d,h:[]};o.last=r.d;o.it=it;o.h.push(t+r.d.slice(5))}
  $('#obs-stk').innerHTML=Object.values(st).sort((p,q)=>p.last<q.last?1:p.last>q.last?-1:q.h.length-p.h.length).map(o=>`<tr><td><b>${esc(o.it.c)} ${esc(o.it.n)}</b></td><td>${esc(o.it.g||'—')}</td><td>${o.first}</td><td>${o.last}</td><td>${o.h.length}</td><td class="note">${o.h.slice(-8).join(' ')}</td></tr>`).join('');
