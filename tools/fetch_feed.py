@@ -578,7 +578,7 @@ def w50():
         W['ab'][-1], W['n'][-1] = ab, n
     else:
         W['w'].append(wk); W['ab'].append(ab); W['n'].append(n)
-    W['upd'] = TODAY.isoformat()
+    W['upd'] = recent_days(1)[0]
     save('w50', W)
 
 
@@ -643,7 +643,8 @@ def rot():
                     s[a] = s[a][-120:]
     if len(w) > 120:
         R['w'] = w[-120:]
-    R['upd'] = TODAY.isoformat()
+    R['upd'] = recent_days(1)[0]
+    R['ran'] = TODAY.isoformat()
     if bad:
         R['note'] = '未更新：' + ','.join(bad)
         LOG['note'].append('族群個股未更新：' + ','.join(bad))
@@ -719,7 +720,7 @@ def main():
     twvix()
     s50()
     w50()
-    if TODAY.weekday() <= 4 and ((load('rot') or {}).get('upd') != TODAY.isoformat() or os.environ.get('FORCE_ROT')):
+    if TODAY.weekday() <= 4 and ((load('rot') or {}).get('ran') != TODAY.isoformat() or os.environ.get('FORCE_ROT')):
         rot()
     if 10 <= TODAY.day <= 16:
         revenue()

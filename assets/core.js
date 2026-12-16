@@ -1134,7 +1134,22 @@ function renderMoney(){
  const fs=$('#f-set');for(const el of fs.elements)if(el.name&&el!==document.activeElement)el.value=s[el.name];
  $('#bk-where').textContent=base?'資料已同步到你的 Claude 帳號，電腦與手機登入同一帳號都看得到；仍建議定期複製備份。':'目前資料只存在這台裝置的瀏覽器。換裝置或清除資料會遺失，請定期複製備份。';
 }
-function render(){const mv=merged().v;renderW50();setTimeout(()=>{try{renderRisk();renderRiskHist()}catch(e){console.error(e)}},0);try{renderETF()}catch(e){console.error(e)}try{renderFrame(mv)}catch(e){console.error(e)}try{renderObs()}catch(e){console.error(e)}renderFive(mv);renderUS(mv);renderW20(mv);renderLead();renderIntl();renderInner();try{renderRev()}catch(e){console.error(e)}renderToday();renderLeft();renderRight();renderHold();renderMoney()}
+function stampCards(){
+ const lk=o=>o?Object.keys(o).sort().pop():null,mx=a=>a.filter(Boolean).sort().pop()||null;
+ const dF=mx(Object.keys(S.feed||{}).filter(d=>S.feed[d]&&S.feed[d].taiex!=null));
+ const pxD=(...a)=>mx(a.map(k=>lk(S.px&&S.px[k]&&S.px[k].closes)));
+ const fD=mx(Object.values(S.f||{}).map(x=>x&&(x.cdate||x.date)));
+ const rvM=mx(Object.values(S.rv||{}).map(x=>x&&x.m&&x.m[x.m.length-1]));
+ const leadD=S.lead&&S.lead.d?S.lead.d[S.lead.d.length-1]:null,brD=S.breadth&&S.breadth.d?S.breadth.d[S.breadth.d.length-1]:null;
+ const R=[['市場風險總評',dF],['建議：留在',dF],['資金轉往',dF],['評分明細',dF],['近 3 年警戒',leadD],['全球金融訊號',pxD('VIX','SPX','SOX','IXIC','DJI','DXY','TNX','GOLD','OIL')],['五層儀表板',dF],['過渡帶判斷',dF],['此刻重點',dF],['從訊號到行動',dF],
+  ['族群輪動',S.rot&&S.rot.upd],['前 5 名族群：月營收',rvM&&'營收 '+rvM],['月營收動能',rvM&&'營收 '+rvM],['國際領先轉弱',pxD('SOX','IXIC','SPX','KOSPI','TNX')],['台股內部健康度',mx([brD,S.otcma&&S.otcma.date])],['櫃買領先訊號',leadD],
+  ['台股前 50 大權值股與外資',mx([fD,dF])],['左側的第一步',pxD('TAIEX')],['無觀察類股天數',S.obs&&S.obs.upd],['今日觀察類股',S.obs&&S.obs.upd],['族群性',S.obs&&S.obs.upd],['個股出現紀錄',S.obs&&S.obs.upd],['每日紀錄',S.obs&&S.obs.upd],
+  ['前 50 大權值股水溫',fD],['冰水名單',fD],['冷水名單',fD],['50 檔明細',fD],['右側候選與型態判定',dF]];
+ for(const h of document.querySelectorAll('.card h2')){
+  if(h.dataset.t==null||h.id)h.dataset.t=[...h.childNodes].filter(n=>!(n.classList&&n.classList.contains('upd'))).map(n=>n.textContent).join('').trim();const t=h.dataset.t,m=h.id==='t-play-title'?[0,dF]:R.find(r=>t.startsWith(r[0]));if(!m)continue;
+  let sp=h.querySelector('.upd');if(!sp){sp=document.createElement('span');sp.className='upd';sp.style.cssText='font-size:12px;font-weight:400;color:#8a93b8;margin-left:8px;white-space:nowrap';h.appendChild(sp)}
+  const v=m[1];sp.textContent=v?(String(v).startsWith('營收')?String(v).replace(/-(\d+)$/,'/$1'):'更新 '+String(v).slice(5).replace('-','/')):'無資料'}}
+function render(){const mv=merged().v;renderW50();setTimeout(()=>{try{renderRisk();renderRiskHist()}catch(e){console.error(e)}},0);try{renderETF()}catch(e){console.error(e)}try{renderFrame(mv)}catch(e){console.error(e)}try{renderObs()}catch(e){console.error(e)}renderFive(mv);renderUS(mv);renderW20(mv);renderLead();renderIntl();renderInner();try{renderRev()}catch(e){console.error(e)}renderToday();renderLeft();renderRight();renderHold();renderMoney();setTimeout(()=>{try{stampCards()}catch(e){console.error(e)}},0)}
 
 
 // ---------- GitHub 版：讀 data/feed/bundle.json ----------
@@ -1144,6 +1159,6 @@ function ingest(docs){S.feed={};S.px={};S.fq={};S.bk={};S.rv={};S.f={};
   if(id.startsWith('px-'))S.px[id.slice(3)]=o;else if(id.startsWith('fq-'))S.fq[id.slice(3)]=o;else if(id.startsWith('bk-'))S.bk[id.slice(3)]=o;else if(id.startsWith('rv-'))S.rv[id.slice(3)]=o;else if(id.startsWith('f-'))S.f[id.slice(2)]=o;
   else if(id==='s50')S.s50=o;else if(id==='otcma')S.otcma=o;else if(id==='lead')S.lead=o;else if(id==='rot')S.rot=o;else if(id==='w50')S.w50=o;else if(id==='obs')S.obs=o;else if(id==='rcand')S.rcand=o;else if(id==='breadth')S.breadth=o;else if(id==='top20')S.top20=o;else if(id.startsWith('d-'))S.feed[id.slice(2)]=o}
  for(const [k,p] of Object.entries(S.bk))S.px['BK'+k]={sym:'BK'+k,name:p.name,closes:Object.fromEntries(Object.entries(p.ohlcW||{}).map(([d,r])=>[d,r[3]])),ohlc:p.ohlcW||{}}}
-function tabRender(){const mv=merged().v;for(const f of (window.TAB_CALLS||[])){try{f(mv)}catch(e){console.error(e)}}
+function tabRender(){const mv=merged().v;for(const f of (window.TAB_CALLS||[])){try{f(mv)}catch(e){console.error(e)}}try{stampCards()}catch(e){console.error(e)}
  try{parent.postMessage({tab:document.body.dataset.tab,upd:window.FEED_UPD||''},'*')}catch(e){}}
 (async()=>{try{const r=await fetch('data/feed/bundle.json',{cache:'no-cache'});const j=await r.json();window.FEED_UPD=j.upd;ingest(j.docs)}catch(e){console.error('feed',e)}tabRender()})();
