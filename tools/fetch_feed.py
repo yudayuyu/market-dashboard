@@ -645,7 +645,7 @@ def rot():
     if len(w) > 120:
         R['w'] = w[-120:]
     R['upd'] = recent_days(1)[0]
-    R['ran'] = TODAY.isoformat()
+    R['ran'] = NOW.strftime('%Y-%m-%d %H')
     if bad:
         R['note'] = '未更新：' + ','.join(bad)
         LOG['note'].append('族群個股未更新：' + ','.join(bad))
@@ -1142,7 +1142,7 @@ def main():
     s50list()
     s50()
     w50()
-    if TODAY.weekday() <= 4 and ((load('rot') or {}).get('ran') != TODAY.isoformat() or os.environ.get('FORCE_ROT')):
+    if TODAY.weekday() <= 4 and ((load('rot') or {}).get('ran', '') < TODAY.isoformat() + ' 14' or os.environ.get('FORCE_ROT')):
         rot()
     if 10 <= TODAY.day <= 16:
         revenue()
