@@ -1130,6 +1130,138 @@ def fq_fill():
     LOG['note'].append('季報卡新建 %s；補現金流 %s' % (','.join(made) or '無', ','.join(filled) or '無'))
 
 
+# ---------------------------------------------------------------- 8. 官方類股全部、新題材偵測
+
+SEC_SKIP = ('電子工業', '化學生技醫療', '未含', '發行量', '臺灣', '台灣', '寶島', '報酬', '高股息', '公司治理', '永續', '中小型', '漲跌')
+
+
+def ind_table(t):
+    j = get('https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date=%s&type=IND&response=json' % t.replace('-', ''))
+    if j.get('stat') != 'OK':
+        return None
+    out = {}
+    for tb in j.get('tables', []):
+        if '價格指數' not in (tb.get('title') or ''):
+            continue
+        for r in tb.get('data') or []:
+            name = str(r[0]).strip()
+            if name.endswith('類指數') and not any(k in name for k in SEC_SKIP) and num(r[1]):
+                out[name[:-3]] = num(r[1])
+    return out or None
+
+
+@step('官方類股：補齊全部類股週線')
+def sec_all():
+    R = load('rot')
+    if R.get('secAll'):
+        return
+    L = load('lead')
+    days = L['d']
+    have = {s['n'] for s in R['sec'].values()}
+    ALIAS = {'電腦週邊': '電腦及週邊設備'}
+    have |= {ALIAS.get(n, n) for n in have}
+    newsec = {}
+    for i, w in enumerate(R['w']):
+        nxt = R['w'][i + 1] if i + 1 < len(R['w']) else '9999'
+        wd = [d for d in days if w <= d < nxt]
+        if not wd:
+            continue
+        tb = ind_table(wd[-1])
+        if not tb:
+            continue
+        for name, v in tb.items():
+            if name in have:
+                continue
+            newsec.setdefault(name, [None] * len(R['w']))[i] = v
+    for name, c in newsec.items():
+        R['sec']['X' + name] = {'n': name, 'c': c}
+    R['secAll'] = True
+    save('rot', R)
+    LOG['note'].append('官方類股新增 %d 個：%s' % (len(newsec), '、'.join(newsec)))
+
+
+def snap(t):
+    """某交易日全市場 {代號: (收盤, 漲跌幅%)}"""
+    out = {}
+    j = twse_all(t)
+    if j:
+        tb = table(j, '每日收盤行情')
+        for r in tb['data'] if tb else []:
+            c, d = num(r[8]), num(r[10])
+            if c is None:
+                continue
+            sg = -1 if '-' in str(r[9]) else 1
+            prev = c - sg * (d or 0)
+            out[str(r[0]).strip()] = (c, round(sg * (d or 0) / prev * 100, 2) if prev else None)
+    yy, mm, dd = t.split('-')
+    try:
+        k = get('https://www.tpex.org.tw/www/zh-tw/afterTrading/otc?date=%s%%2F%s%%2F%s&type=EW&response=json' % (yy, mm, dd))
+        if k.get('date') == t.replace('-', ''):
+            tb = table(k, '每日收盤行情') or (k.get('tables') or [None])[0]
+            for r in tb['data']:
+                c, ch = num(r[2]), num(r[3])
+                if c is not None and ch is not None and c - ch > 0:
+                    out[str(r[0]).strip()] = (c, round(ch / (c - ch) * 100, 2))
+    except Exception:
+        pass
+    return out
+
+
+@step('新題材偵測（全市場強勢股依產業分組）')
+def hot():
+    H = load('_ch', {'d': [], 'c': {}, 'lu': {}})
+    L = load('lead')
+    want = L['d'][-21:]
+    miss = [d for d in want if d not in H['d']][-25:]
+    for d in miss[:22]:
+        sn = snap(d)
+        if len(sn) < 1000:
+            continue
+        H['d'].append(d)
+        for code, (c, pct) in sn.items():
+            if re.match(r'^[1-9]\d{3}$', code):
+                H['c'].setdefault(code, {})[d] = c
+                if pct is not None and pct >= 9.5:
+                    H['lu'].setdefault(d, []).append(code)
+    H['d'] = sorted(set(H['d']))[-21:]
+    keep = set(H['d'])
+    for code in list(H['c']):
+        H['c'][code] = {d: v for d, v in H['c'][code].items() if d in keep}
+        if not H['c'][code]:
+            del H['c'][code]
+    H['lu'] = {d: v for d, v in H['lu'].items() if d in keep}
+    save('_ch', H)
+    if len(H['d']) < 6:
+        raise RuntimeError('歷史不足')
+    d0, dl = H['d'][0], H['d'][-1]
+    last5 = H['d'][-5:]
+    B = basic()
+    R = load('rot')
+    ing = {c for g in R['groups'] for c in g['s']}
+    strong = {}
+    for code, cs in H['c'].items():
+        if dl not in cs:
+            continue
+        r4 = (cs[dl] / cs[d0] - 1) * 100 if cs.get(d0) else None
+        lu = sum(code in H['lu'].get(d, []) for d in last5)
+        if (r4 is not None and r4 >= 30) or lu >= 1:
+            strong[code] = (r2(r4, 1), lu)
+    by = {}
+    for code, (r4, lu) in strong.items():
+        b = B.get(code) or {}
+        by.setdefault(IND.get(b.get('ind'), '其他'), []).append({'c': code, 'n': b.get('name', ''), 'r4': r4, 'lu': lu, 'in': code in ing})
+    flags = []
+    for ind, lst in by.items():
+        out = [x for x in lst if not x['in']]
+        if len(out) >= 3:
+            lst.sort(key=lambda x: (-(x['lu']), -(x['r4'] or 0)))
+            flags.append({'ind': ind, 'n': len(lst), 'out': len(out), 's': lst[:12]})
+    flags.sort(key=lambda f: -f['out'])
+    save('hot', {'upd': dl, 'from': d0, 'flags': flags,
+                 'rule': '近 20 個交易日漲幅 ≥30% 或近 5 日有漲停的股票，依官方產業分組；同產業有 3 檔以上不在概念股族群名單時提示'})
+    LOG['note'].append('新題材偵測：%s' % '；'.join('%s %d 檔' % (f['ind'], f['out']) for f in flags[:6]))
+
+
 # ---------------------------------------------------------------- 主程式
 
 def main():
@@ -1152,6 +1284,8 @@ def main():
     if TODAY.day >= 10:
         insiders()
     tpex_ohlc()
+    sec_all()
+    hot()
     bk_weekly()
     rv_create()
     fq_fill()

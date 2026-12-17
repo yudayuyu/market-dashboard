@@ -417,6 +417,9 @@ function obsSignal(){const {n,z,k,a}=obsStreak();if(!a.length)return null;const 
  return ['正常','var(--cold)','今天有觀察類股，市場仍有新的強勢訊號']}
 function obsGrpToday(x){const m={};for(const[t,L]of[['★',x.main],['☆',x.minor]])for(const it of L){const g=it.g||'未分類';(m[g]=m[g]||[]).push([t,it])}return m}
 function obsChip(t,it){return `<span class="pill" style="background:${t==='★'?'var(--hot)':'#2a3a66'};color:${t==='★'?'#0b1433':'#e8ecff'};margin:2px 4px 2px 0;display:inline-block">${t} ${esc(it.c||'')} ${esc(it.n||'')}${it.note?'（'+esc(it.note)+'）':''}</span>`}
+function renderHot(){const el=$('#hot-list');if(!el||!el.isConnected&&!document.body.contains(el))return;const H=S.hot;
+ if(!H){el.innerHTML='<p class="note">資料累積中。</p>';return}
+ const F=H.flags||[];el.innerHTML=(F.length?F.map(f=>`<div style="margin:6px 0;padding:8px;border-radius:8px;border:1px solid #f4c542;background:rgba(244,197,66,.10)"><b>${esc(f.ind)}</b>　強勢 ${f.n} 檔，其中 <b style="color:#f4c542">${f.out} 檔不在族群名單</b><div class="note" style="margin-top:4px">${f.s.map(x=>`${x.in?'':'⚠ '}${esc(x.c)} ${esc(x.n)}（${x.r4!=null?(x.r4>0?'+':'')+x.r4+'%':'—'}${x.lu?'・漲停 '+x.lu+' 次':''}）`).join('　')}</div></div>`).join(''):'<p class="note">目前沒有名單外的集中強勢產業。</p>')+`<p class="note" style="margin-top:6px">期間 ${esc(H.from||'')} ～ ${esc(H.upd||'')}；⚠ ＝不在族群名單。</p>`}
 function rotCover(codes){const G=(S.rot&&S.rot.groups)||[],at={};for(const g of G)for(const c of g.s||[])(at[c]=at[c]||[]).push(g.n);
  const inn=codes.filter(c=>at[c]),out=codes.filter(c=>!at[c]),gs=[...new Set(inn.flatMap(c=>at[c]))];
  let h=gs.length?`<div class="note" style="margin-top:4px">族群輪動對應：${gs.map(esc).join('、')}</div>`:'';
@@ -1147,14 +1150,14 @@ function stampCards(){
  const rvM=mx(Object.values(S.rv||{}).map(x=>x&&x.m&&x.m[x.m.length-1]));
  const leadD=S.lead&&S.lead.d?S.lead.d[S.lead.d.length-1]:null,brD=S.breadth&&S.breadth.d?S.breadth.d[S.breadth.d.length-1]:null;
  const R=[['市場風險總評',dF],['建議：留在',dF],['資金轉往',dF],['評分明細',dF],['近 3 年警戒',leadD],['全球金融訊號',pxD('VIX','SPX','SOX','IXIC','DJI','DXY','TNX','GOLD','OIL')],['五層儀表板',dF],['過渡帶判斷',dF],['此刻重點',dF],['從訊號到行動',dF],
-  ['族群輪動',S.rot&&S.rot.upd],['前 5 名族群：月營收',rvM&&'營收 '+rvM],['月營收動能',rvM&&'營收 '+rvM],['國際領先轉弱',pxD('SOX','IXIC','SPX','KOSPI','TNX')],['台股內部健康度',mx([brD,S.otcma&&S.otcma.date])],['櫃買領先訊號',leadD],
+  ['新題材偵測',S.hot&&S.hot.upd],['族群輪動',S.rot&&S.rot.upd],['前 5 名族群：月營收',rvM&&'營收 '+rvM],['月營收動能',rvM&&'營收 '+rvM],['國際領先轉弱',pxD('SOX','IXIC','SPX','KOSPI','TNX')],['台股內部健康度',mx([brD,S.otcma&&S.otcma.date])],['櫃買領先訊號',leadD],
   ['台股前 50 大權值股與外資',mx([fD,dF])],['左側的第一步',pxD('TAIEX')],['無觀察類股天數',S.obs&&S.obs.upd],['今日觀察類股',S.obs&&S.obs.upd],['族群性',S.obs&&S.obs.upd],['個股出現紀錄',S.obs&&S.obs.upd],['每日紀錄',S.obs&&S.obs.upd],
   ['前 50 大權值股水溫',fD],['冰水名單',fD],['冷水名單',fD],['50 檔明細',fD],['右側候選與型態判定',dF]];
  for(const h of document.querySelectorAll('.card h2')){
   if(h.dataset.t==null||h.id)h.dataset.t=[...h.childNodes].filter(n=>!(n.classList&&n.classList.contains('upd'))).map(n=>n.textContent).join('').trim();const t=h.dataset.t,m=h.id==='t-play-title'?[0,dF]:R.find(r=>t.startsWith(r[0]));if(!m)continue;
   let sp=h.querySelector('.upd');if(!sp){sp=document.createElement('span');sp.className='upd';sp.style.cssText='font-size:12px;font-weight:400;color:#8a93b8;margin-left:8px;white-space:nowrap';h.appendChild(sp)}
   const v=m[1];sp.textContent=v?(String(v).startsWith('營收')?String(v).replace(/-(\d+)$/,'/$1'):'更新 '+String(v).slice(5).replace('-','/')):'無資料'}}
-function render(){const mv=merged().v;renderW50();setTimeout(()=>{try{renderRisk();renderRiskHist()}catch(e){console.error(e)}},0);try{renderETF()}catch(e){console.error(e)}try{renderFrame(mv)}catch(e){console.error(e)}try{renderObs()}catch(e){console.error(e)}renderFive(mv);renderUS(mv);renderW20(mv);renderLead();renderIntl();renderInner();try{renderRev()}catch(e){console.error(e)}renderToday();renderLeft();renderRight();renderHold();renderMoney();setTimeout(()=>{try{stampCards()}catch(e){console.error(e)}},0)}
+function render(){const mv=merged().v;renderW50();setTimeout(()=>{try{renderRisk();renderRiskHist()}catch(e){console.error(e)}},0);try{renderETF()}catch(e){console.error(e)}try{renderFrame(mv)}catch(e){console.error(e)}try{renderObs()}catch(e){console.error(e)}renderFive(mv);renderUS(mv);renderW20(mv);renderLead();renderIntl();renderInner();try{renderRev()}catch(e){console.error(e)}renderToday();renderLeft();renderRight();renderHold();renderMoney();try{renderHot()}catch(e){console.error(e)}setTimeout(()=>{try{stampCards()}catch(e){console.error(e)}},0)}
 
 
 // ---------- GitHub 版：讀 data/feed/bundle.json ----------
@@ -1162,7 +1165,7 @@ const VIEWS=[];function route(){}
 function ingest(docs){S.feed={};S.px={};S.fq={};S.bk={};S.rv={};S.f={};
  for(const [id,o] of Object.entries(docs)){if(!o)continue;
   if(id.startsWith('px-'))S.px[id.slice(3)]=o;else if(id.startsWith('fq-'))S.fq[id.slice(3)]=o;else if(id.startsWith('bk-'))S.bk[id.slice(3)]=o;else if(id.startsWith('rv-'))S.rv[id.slice(3)]=o;else if(id.startsWith('f-'))S.f[id.slice(2)]=o;
-  else if(id==='s50')S.s50=o;else if(id==='otcma')S.otcma=o;else if(id==='lead')S.lead=o;else if(id==='rot')S.rot=o;else if(id==='w50')S.w50=o;else if(id==='obs')S.obs=o;else if(id==='rcand')S.rcand=o;else if(id==='breadth')S.breadth=o;else if(id==='top20')S.top20=o;else if(id.startsWith('d-'))S.feed[id.slice(2)]=o}
+  else if(id==='s50')S.s50=o;else if(id==='otcma')S.otcma=o;else if(id==='lead')S.lead=o;else if(id==='rot')S.rot=o;else if(id==='w50')S.w50=o;else if(id==='obs')S.obs=o;else if(id==='hot')S.hot=o;else if(id==='rcand')S.rcand=o;else if(id==='breadth')S.breadth=o;else if(id==='top20')S.top20=o;else if(id.startsWith('d-'))S.feed[id.slice(2)]=o}
  for(const [k,p] of Object.entries(S.bk))S.px['BK'+k]={sym:'BK'+k,name:p.name,closes:Object.fromEntries(Object.entries(p.ohlcW||{}).map(([d,r])=>[d,r[3]])),ohlc:p.ohlcW||{}}}
 function tabRender(){const mv=merged().v;for(const f of (window.TAB_CALLS||[])){try{f(mv)}catch(e){console.error(e)}}try{stampCards()}catch(e){console.error(e)}
  try{parent.postMessage({tab:document.body.dataset.tab,upd:window.FEED_UPD||''},'*')}catch(e){}}

@@ -6,7 +6,7 @@ FEED = os.path.join(ROOT, 'data', 'feed')
 docs = {}
 for p in sorted(glob.glob(os.path.join(FEED, '*.json'))):
     k = os.path.basename(p)[:-5]
-    if k == 'bundle':
+    if k == 'bundle' or k.startswith('_'):
         continue
     try:
         docs[k] = json.load(open(p, encoding='utf-8'))
