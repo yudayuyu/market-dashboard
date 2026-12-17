@@ -1262,6 +1262,86 @@ def hot():
     LOG['note'].append('新題材偵測：%s' % '；'.join('%s %d 檔' % (f['ind'], f['out']) for f in flags[:6]))
 
 
+# ---------------------------------------------------------------- 9. 個股、族群、類股日 K（存在 data/feed/kline/，網頁點開時才讀）
+
+KDIR = os.path.join(FEED, 'kline')
+SECMAP = {'食品': 16, '塑膠': 17, '鋼鐵': 24, '建材營造': 28, '航運': 29, '金融保險': 31, '油電燃氣': 35, '半導體': 36, '電腦週邊': 37,
+          '光電': 38, '通信網路': 39, '電子零組件': 40, '水泥': 15, '紡織纖維': 18, '電機機械': 19, '電器電纜': 20, '化學': 4, '生技醫療': 5,
+          '玻璃陶瓷': 22, '造紙': 23, '橡膠': 25, '汽車': 26, '電子通路': 41, '資訊服務': 42, '其他電子': 43, '觀光餐旅': 30,
+          '貿易百貨': 32, '其他': 33}
+
+
+def kfetch(sym, days):
+    rows = {}
+    now = int(time.time())
+    for back in range(0, days, 365):
+        a = now - back * 86400
+        j = get('https://ws.api.cnyes.com/ws/api/v1/charting/history?resolution=D&symbol=%s&from=%d&to=%d' % (sym, a, a - min(365, days - back) * 86400), gap=0.6)
+        d = j.get('data') or {}
+        for i, t in enumerate(d.get('t') or []):
+            o, h, l, c = (d.get(k)[i] for k in ('o', 'h', 'l', 'c'))
+            if None not in (o, h, l, c) and h >= max(o, c) - 1e-6 and l <= min(o, c) + 1e-6:
+                rows[datetime.fromtimestamp(t + 8 * 3600, timezone.utc).date().isoformat()] = [r2(o), r2(h), r2(l), r2(c)]
+    return rows
+
+
+def ksave(fid, sym, name, rows):
+    os.makedirs(KDIR, exist_ok=True)
+    p = os.path.join(KDIR, fid + '.json')
+    k = json.load(open(p, encoding='utf-8')) if os.path.exists(p) else {'sym': fid, 'name': name, 'closes': {}, 'ohlc': {}}
+    for d, v in rows.items():
+        if NOW.hour < 14 and d == TODAY.isoformat():
+            continue  # 盤中不寫當天
+        k['ohlc'][d] = v
+        k['closes'][d] = v[3]
+    for a in ('ohlc', 'closes'):
+        k[a] = dict(sorted(k[a].items())[-500:])
+    k['name'] = name or k.get('name', '')
+    k['upd'] = TODAY.isoformat()
+    with open(p, 'w', encoding='utf-8') as f:
+        json.dump(k, f, ensure_ascii=False, separators=(',', ':'))
+
+
+@step('個股與類股日 K（鉅亨網）')
+def klines():
+    R = load('rot')
+    N = names()
+    codes = list(R['stk'])
+    codes += [x['code'] for x in load('s50')['list']]
+    O = load('obs') or {}
+    for day in (O.get('days') or {}).values():
+        for k in ('main', 'minor'):
+            for it in day.get(k) or []:
+                codes.append(it['c'])
+                N.setdefault(it['c'], it.get('n', ''))
+    codes = list(dict.fromkeys(c for c in codes if re.match(r'^\d{4}$', c)))
+    bad, n = [], 0
+    for c in codes:
+        have = os.path.exists(os.path.join(KDIR, c + '.json'))
+        try:
+            rows = kfetch('TWS:%s:STOCK' % c, 30 if have else 730)
+            if rows:
+                ksave(c, c, N.get(c, ''), rows)
+                n += 1
+            else:
+                bad.append(c)
+        except Exception:
+            bad.append(c)
+    for key, s in R['sec'].items():
+        nm = s['n']
+        if nm not in SECMAP:
+            continue
+        fid = 'SEC-' + nm
+        have = os.path.exists(os.path.join(KDIR, fid + '.json'))
+        try:
+            rows = kfetch('TWS:TSE%02d:INDEX' % SECMAP[nm], 30 if have else 730)
+            if rows:
+                ksave(fid, fid, nm + '類指數', rows)
+        except Exception:
+            bad.append(fid)
+    LOG['note'].append('日 K 更新 %d 檔%s' % (n, '；失敗 ' + ','.join(bad[:20]) if bad else ''))
+
+
 # ---------------------------------------------------------------- 主程式
 
 def main():
@@ -1287,6 +1367,7 @@ def main():
     sec_all()
     hot()
     bk_weekly()
+    klines()
     rv_create()
     fq_fill()
     # 國安基金：沿用前一天的設定（人工判斷）
