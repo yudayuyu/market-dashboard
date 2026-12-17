@@ -1132,7 +1132,7 @@ def fq_fill():
 
 # ---------------------------------------------------------------- 8. 官方類股全部、新題材偵測
 
-SEC_SKIP = ('電子工業', '化學生技醫療', '未含', '發行量', '臺灣', '台灣', '寶島', '報酬', '高股息', '公司治理', '永續', '中小型', '漲跌')
+SEC_SKIP = ('水泥窯製', '塑膠化工', '機電', '電子工業', '化學生技醫療', '未含', '發行量', '臺灣', '台灣', '寶島', '報酬', '高股息', '公司治理', '永續', '中小型', '漲跌')
 
 
 def ind_table(t):
@@ -1244,7 +1244,7 @@ def hot():
             continue
         r4 = (cs[dl] / cs[d0] - 1) * 100 if cs.get(d0) else None
         lu = sum(code in H['lu'].get(d, []) for d in last5)
-        if (r4 is not None and r4 >= 30) or lu >= 1:
+        if (r4 is not None and r4 >= 25) or lu >= 2:
             strong[code] = (r2(r4, 1), lu)
     by = {}
     for code, (r4, lu) in strong.items():
@@ -1258,7 +1258,7 @@ def hot():
             flags.append({'ind': ind, 'n': len(lst), 'out': len(out), 's': lst[:12]})
     flags.sort(key=lambda f: -f['out'])
     save('hot', {'upd': dl, 'from': d0, 'flags': flags,
-                 'rule': '近 20 個交易日漲幅 ≥30% 或近 5 日有漲停的股票，依官方產業分組；同產業有 3 檔以上不在概念股族群名單時提示'})
+                 'rule': '近 20 個交易日漲幅 ≥25% 或近 5 日漲停 2 次以上的股票，依官方產業分組；同產業有 3 檔以上不在概念股族群名單時提示'})
     LOG['note'].append('新題材偵測：%s' % '；'.join('%s %d 檔' % (f['ind'], f['out']) for f in flags[:6]))
 
 
