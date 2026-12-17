@@ -1249,17 +1249,23 @@ def hot():
     by = {}
     for code, (r4, lu) in strong.items():
         b = B.get(code) or {}
-        by.setdefault(IND.get(b.get('ind'), '其他'), []).append({'c': code, 'n': b.get('name', ''), 'r4': r4, 'lu': lu, 'in': code in ing})
+        cap = round(b['sh'] * H['c'][code][dl] / 1e8) if b.get('sh') else None  # 億元
+        by.setdefault(IND.get(b.get('ind'), '其他'), []).append({'c': code, 'n': b.get('name', ''), 'r4': r4, 'lu': lu, 'in': code in ing, 'cap': cap})
     flags = []
     for ind, lst in by.items():
         out = [x for x in lst if not x['in']]
-        if len(out) >= 3:
-            lst.sort(key=lambda x: (-(x['lu']), -(x['r4'] or 0)))
-            flags.append({'ind': ind, 'n': len(lst), 'out': len(out), 's': lst[:12]})
+        lst.sort(key=lambda x: -(x['cap'] or 0))
+        flags.append({'ind': ind, 'n': len(lst), 'out': len(out), 's': lst[:40]})
     flags.sort(key=lambda f: -f['out'])
     save('hot', {'upd': dl, 'from': d0, 'flags': flags,
                  'rule': '近 20 個交易日上漲，且漲幅 ≥25% 或近 5 日漲停 2 次以上的股票，依官方產業分組；同產業有 3 檔以上不在概念股族群名單時提示'})
-    LOG['note'].append('新題材偵測：%s' % '；'.join('%s %d 檔' % (f['ind'], f['out']) for f in flags[:6]))
+    for th in (50, 100, 200, 500):
+        z = []
+        for f in flags:
+            o = [x for x in f['s'] if not x['in'] and (x['cap'] or 0) >= th]
+            if len(o) >= 3:
+                z.append('%s %d' % (f['ind'], len(o)))
+        LOG['note'].append('新題材偵測（市值≥%d億）：%s' % (th, '；'.join(z) or '無'))
 
 
 # ---------------------------------------------------------------- 9. 個股、族群、類股日 K（存在 data/feed/kline/，網頁點開時才讀）
