@@ -13,6 +13,20 @@ button.pri{background:var(--acc);color:#0b1433;border-color:var(--acc);font-weig
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 
+html{background:#060b22}
+body{background:transparent!important}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:
+ radial-gradient(900px 520px at 8% -8%,rgba(56,128,255,.22),transparent 62%),
+ radial-gradient(760px 480px at 105% 12%,rgba(0,214,255,.13),transparent 60%),
+ radial-gradient(700px 600px at 50% 115%,rgba(120,80,255,.14),transparent 62%),
+ linear-gradient(rgba(110,170,255,.075) 1px,transparent 1px) 0 0/32px 32px,
+ linear-gradient(90deg,rgba(110,170,255,.075) 1px,transparent 1px) 0 0/32px 32px,
+ linear-gradient(180deg,#070e2a,#050a1e)}
+.card{position:relative;background:linear-gradient(180deg,rgba(20,32,78,.86),rgba(11,19,52,.86));border:1px solid rgba(92,140,255,.26);box-shadow:inset 0 1px 0 rgba(140,200,255,.08),0 10px 28px rgba(0,0,0,.38)}
+.card::before{content:"";position:absolute;left:14px;right:14px;top:-1px;height:1px;background:linear-gradient(90deg,transparent,rgba(0,220,255,.75),rgba(90,140,255,.4),transparent);pointer-events:none}
+.card h2{text-shadow:0 0 18px rgba(0,200,255,.18)}
+
+
 header{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
 .hd{max-width:1240px;margin:auto;padding:10px 16px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
 .hd h1{font-size:20px;font-weight:800}

@@ -15,7 +15,7 @@ SRC = os.path.join(ROOT, 'src', 'app.html')
 s = open(SRC, encoding='utf-8').read()
 
 # ---------- 樣式 ----------
-css = '\n'.join(re.findall(r'<style>(.*?)</style>', s, flags=re.S))
+css = '\n'.join(re.findall(r'<style[^>]*>(.*?)</style>', s, flags=re.S))
 css += '\nbody>header,nav.tabs{display:none!important}main{padding-top:8px}\n'
 
 # ---------- HTML 區塊 ----------

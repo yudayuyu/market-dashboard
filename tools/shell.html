@@ -17,7 +17,19 @@ nav a[aria-current]{background:var(--acc);color:#0b1433;font-weight:700}
 #frames{flex:1;position:relative;min-height:0}
 #frames iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:none;background:var(--bg)}
 #frames iframe.on{display:block}
-</style></head>
+</style><style id="tech-bg">
+html{background:#060b22}
+body{background:transparent!important}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:
+ radial-gradient(900px 520px at 8% -8%,rgba(56,128,255,.22),transparent 62%),
+ radial-gradient(760px 480px at 105% 12%,rgba(0,214,255,.13),transparent 60%),
+ linear-gradient(rgba(110,170,255,.075) 1px,transparent 1px) 0 0/32px 32px,
+ linear-gradient(90deg,rgba(110,170,255,.075) 1px,transparent 1px) 0 0/32px 32px,
+ linear-gradient(180deg,#070e2a,#050a1e)}
+nav{background:rgba(8,14,40,.6);border-bottom:1px solid rgba(0,200,255,.25)!important;box-shadow:0 1px 0 rgba(0,220,255,.08)}
+iframe{background:transparent}
+</style>
+</head>
 <body>
 <header><h1>非常態市場觀察</h1><small id="upd"></small></header>
 <nav aria-label="分頁">{{NAV}}</nav>
