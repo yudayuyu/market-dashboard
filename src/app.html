@@ -1035,7 +1035,7 @@ function obsSignal(){const {n,z,k,a}=obsStreak();if(!a.length)return null;const 
  return ['正常','var(--cold)','今天有觀察類股，市場仍有新的強勢訊號']}
 function obsGrpToday(x){const m={};for(const[t,L]of[['★',x.main],['☆',x.minor]])for(const it of L){const g=it.g||'未分類';(m[g]=m[g]||[]).push([t,it])}return m}
 function obsChip(t,it){return `<span class="pill" style="background:${t==='★'?'var(--hot)':'#2a3a66'};color:${t==='★'?'#0b1433':'#e8ecff'};margin:2px 4px 2px 0;display:inline-block">${t} ${esc(it.c||'')} ${esc(it.n||'')}${it.note?'（'+esc(it.note)+'）':''}</span>${it.c?`<button type="button" class="kmini" data-sk="${esc(it.c)}" data-skn="${esc(it.n||'')}">K</button>`:''}`}
-const KSEC=new Set(['食品','塑膠','鋼鐵','建材營造','航運','金融保險','油電燃氣','半導體','電腦週邊','光電','通信網路','電子零組件','水泥','紡織纖維','電機機械','電器電纜','化學','生技醫療','玻璃陶瓷','造紙','橡膠','汽車','電子通路','資訊服務','其他電子','觀光餐旅','貿易百貨','其他']);
+const KSECN={"食品": 16, "塑膠": 17, "鋼鐵": 24, "建材營造": 28, "航運": 29, "金融保險": 31, "油電燃氣": 35, "半導體": 36, "電腦週邊": 37, "光電": 38, "通信網路": 39, "電子零組件": 40, "水泥": 15, "紡織纖維": 18, "電機機械": 19, "電器電纜": 20, "化學": 4, "生技醫療": 5, "玻璃陶瓷": 22, "造紙": 23, "橡膠": 25, "汽車": 26, "電子通路": 41, "資訊服務": 42, "其他電子": 43, "觀光餐旅": 30, "貿易百貨": 32, "其他": 33},KSEC=new Set(Object.keys(KSECN));
 const KC={};
 async function loadK(id){if(KC[id])return KC[id];let o=null;
  try{if(window.__GH){const r=await fetch('data/feed/kline/'+encodeURIComponent(id)+'.json?v='+(window.FEED_UPD||''));if(r.ok)o=await r.json()}
@@ -1044,7 +1044,7 @@ async function loadK(id){if(KC[id])return KC[id];let o=null;
 function kMsg(t){$('#k-title').textContent=t;$('#kdlg .seg').innerHTML='';$('#k-body').innerHTML='<p class="note" style="padding:20px">'+esc(t)+'</p>';if(!$('#kdlg').open)$('#kdlg').showModal()}
 async function openStockK(code,name){kMsg('載入 '+name+' K 線…');const o=await loadK(code);if(!o){kMsg(name+' '+code+'：K 線資料還沒建立，下次自動更新後就有。');return}
  const sym='K'+code;S.px[sym]={sym,name,closes:o.closes,ohlc:o.ohlc};KSYM=sym;KNM=(name||o.name||'')+' '+code;KMODE='d';openK()}
-async function openSecK(n){kMsg('載入 '+n+' 類股 K 線…');const o=await loadK('SEC-'+n);if(!o){kMsg(n+'：K 線資料還沒建立。');return}
+async function openSecK(n){kMsg('載入 '+n+' 類股 K 線…');const o=await loadK('SEC'+String(KSECN[n]).padStart(2,'0'));if(!o){kMsg(n+'：K 線資料還沒建立。');return}
  const sym='Q'+n;S.px[sym]={sym,name:n,closes:o.closes,ohlc:o.ohlc};KSYM=sym;KNM=n+' 類股指數';KMODE='d';openK()}
 async function openGroupK(gn){const g=((S.rot&&S.rot.groups)||[]).find(x=>x.n===gn);if(!g)return;kMsg('載入 '+gn+' 族群 K 線…');
  const L=(await Promise.all(g.s.map(c=>loadK(c)))).filter(Boolean);if(!L.length){kMsg(gn+'：成分股 K 線資料還沒建立。');return}

@@ -1331,7 +1331,7 @@ def klines():
         nm = s['n']
         if nm not in SECMAP:
             continue
-        fid = 'SEC-' + nm
+        fid = 'SEC%02d' % SECMAP[nm]
         have = os.path.exists(os.path.join(KDIR, fid + '.json'))
         try:
             rows = kfetch('TWS:TSE%02d:INDEX' % SECMAP[nm], 30 if have else 730)
