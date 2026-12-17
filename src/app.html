@@ -1251,6 +1251,9 @@ function ldChart(L){LDL=L;const t=L.d.length;if(!LDV||LDV[1]>t)LDV=[Math.max(0,t
  sv.onpointermove=e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,e.clientX);if(pinch&&pts.size===2){const [p,q]=[...pts.values()],d=Math.abs(p-q);if(d>10)ldSet(pinch.s*pinch.d/d);return}if(drag){const w=sv.getBoundingClientRect().width||1,dx=(e.clientX-drag.x)/w*drag.s;ldSet(drag.s,drag.a+drag.s-dx)}};
  sv.onpointerup=sv.onpointercancel=e=>{pts.delete(e.pointerId);if(pts.size<2)pinch=null;if(!pts.size)drag=null};
  ldDraw()}
+function otcLight(){const s=leadSeries();if(!s)return null;const a=s.tp.filter(x=>x!=null),N=a.length,avg=n=>N>=n?a.slice(N-n).reduce((x,y)=>x+y,0)/n:null,c=a[N-1],m60=avg(60),m240=avg(240);
+ return m240!=null&&c<m240?['#ff4d4f','紅燈・破年線']:m60!=null&&c<m60?['#f4c542','黃燈・破季線']:['#2ecc71','綠燈・季線上']}
+function otcDot(){let L=null;try{L=otcLight()}catch(e){}if(!L)return '';return ` <span style="display:inline-flex;align-items:center;gap:4px;font-size:12px;color:${L[0]};margin-left:6px;white-space:nowrap"><span style="width:10px;height:10px;border-radius:50%;background:${L[0]};box-shadow:0 0 8px ${L[0]}"></span>櫃買${L[1]}</span>`}
 function leadLamp(){const el=$('#ld-lamp');if(!el)return;const s=leadSeries();if(!s){el.innerHTML='';return}
  const one=(nm,a)=>{const N=a.length,avg=n=>N>=n?a.slice(N-n).reduce((x,y)=>x+y,0)/n:null,c=a[N-1],m60=avg(60),m240=avg(240);
   const [col,lab,why]=m240!=null&&c<m240?['#ff4d4f','紅燈','跌破年線']:m60!=null&&c<m60?['#f4c542','黃燈','跌破季線']:['#2ecc71','綠燈','季線之上'];
@@ -1693,7 +1696,7 @@ function renderRisk(){if(!$('#rk-gauge'))return;const {v,r,I,score}=riskCalc();$
  $('#rk-sec').innerHTML=H+'<p class="note" style="font-size:12px;margin:6px 0 0">族群分類取自「輪動」分頁的計算；個股仍要回到基本面卡與右側型態確認。</p>';
  // items
  try{const mv=merged().v;renderTrans(mv,evaluate(mv))}catch(e){console.error(e)}
- $('#rk-items').innerHTML=I.map(x=>{const c=x.sc==null?'#8a93b8':riskLabel(x.sc)[1];return `<div style="padding:7px 0;border-top:1px solid var(--line)"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:nowrap"><span><b>${esc(x.nm)}</b> <span class="note" style="font-size:12px">權重 ${x.w}</span></span><b style="color:${c}">${x.sc==null?'—':x.sc}</b></div><div style="height:8px;border-radius:4px;background:rgba(255,255,255,.07);margin:4px 0"><div style="height:8px;border-radius:4px;width:${x.sc??0}%;background:${c}"></div></div><div class="note" style="font-size:12px">${esc(x.val)}${x.note?'・'+esc(x.note):''}</div></div>`}).join('')}
+ $('#rk-items').innerHTML=I.map(x=>{const c=x.sc==null?'#8a93b8':riskLabel(x.sc)[1];return `<div style="padding:7px 0;border-top:1px solid var(--line)"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:nowrap"><span><b>${esc(x.nm)}</b> <span class="note" style="font-size:12px">權重 ${x.w}</span>${x.nm==='櫃買領先'?otcDot():''}</span><b style="color:${c}">${x.sc==null?'—':x.sc}</b></div><div style="height:8px;border-radius:4px;background:rgba(255,255,255,.07);margin:4px 0"><div style="height:8px;border-radius:4px;width:${x.sc??0}%;background:${c}"></div></div><div class="note" style="font-size:12px">${esc(x.val)}${x.note?'・'+esc(x.note):''}</div></div>`}).join('')}
 function renderToday(){
  const {v,src}=merged(),r=evaluate(v),s=set();
  for(const f of [$('#f-today'),$('#f-us'),$('#f-fi')]) for(const el of f.elements){if(!el.name||el===document.activeElement)continue;const val=v[el.name];if(el.type==='checkbox')el.checked=!!val;else el.value=val??''}
