@@ -130,6 +130,7 @@ a[data-fund],.card a:not([class]),dialog a:not([class]),.card a:not([class]):vis
 <div class="card" id="rk-top"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">市場風險總評</h2><span class="note" id="rk-date"></span></div>
  <div id="rk-gauge"></div></div>
 <div class="card"><h2>建議：留在市場裡的資金</h2><div id="rk-adv"></div></div>
+<div class="card" id="t-trans"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">過渡帶判斷</h2><span id="tr-tag"></span></div><div id="tr-body"></div></div>
 <div class="card"><h2>資金轉往哪類股</h2><div id="rk-sec"></div></div>
 <div class="card"><h2>近 3 年警戒時間點</h2><div id="rk-hist"></div></div>
 <div class="card"><h2>評分明細</h2><div id="rk-items"></div>
@@ -195,7 +196,7 @@ a[data-fund],.card a:not([class]),dialog a:not([class]),.card a:not([class]):vis
   <div class="tiers"><div><span class="note">定期定額</span><b id="t-dca">—</b></div><div><span class="note">存入左側</span><b id="t-save">—</b></div></div>
  </div>
 </div>
-<div class="card" id="t-trans"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">過渡帶判斷</h2><span id="tr-tag"></span></div><div id="tr-body"></div></div>
+
 <div class="card" id="t-play-card">
  <div class="row" style="justify-content:space-between;align-items:center"><h2 id="t-play-title" style="margin:0">此刻重點</h2><span id="t-phase"></span></div>
  <p class="note" id="t-play-why" style="margin:6px 0 0"></p>
@@ -1683,6 +1684,7 @@ function renderRisk(){if(!$('#rk-gauge'))return;const {v,r,I,score}=riskCalc();$
  else H='<p class="note">族群資料載入中。</p>';
  $('#rk-sec').innerHTML=H+'<p class="note" style="font-size:12px;margin:6px 0 0">族群分類取自「輪動」分頁的計算；個股仍要回到基本面卡與右側型態確認。</p>';
  // items
+ try{const mv=merged().v;renderTrans(mv,evaluate(mv))}catch(e){console.error(e)}
  $('#rk-items').innerHTML=I.map(x=>{const c=x.sc==null?'#8a93b8':riskLabel(x.sc)[1];return `<div style="padding:7px 0;border-top:1px solid var(--line)"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:nowrap"><span><b>${esc(x.nm)}</b> <span class="note" style="font-size:12px">權重 ${x.w}</span></span><b style="color:${c}">${x.sc==null?'—':x.sc}</b></div><div style="height:8px;border-radius:4px;background:rgba(255,255,255,.07);margin:4px 0"><div style="height:8px;border-radius:4px;width:${x.sc??0}%;background:${c}"></div></div><div class="note" style="font-size:12px">${esc(x.val)}${x.note?'・'+esc(x.note):''}</div></div>`}).join('')}
 function renderToday(){
  const {v,src}=merged(),r=evaluate(v),s=set();

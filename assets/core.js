@@ -1051,6 +1051,7 @@ function renderRisk(){if(!$('#rk-gauge'))return;const {v,r,I,score}=riskCalc();$
  else H='<p class="note">族群資料載入中。</p>';
  $('#rk-sec').innerHTML=H+'<p class="note" style="font-size:12px;margin:6px 0 0">族群分類取自「輪動」分頁的計算；個股仍要回到基本面卡與右側型態確認。</p>';
  // items
+ try{const mv=merged().v;renderTrans(mv,evaluate(mv))}catch(e){console.error(e)}
  $('#rk-items').innerHTML=I.map(x=>{const c=x.sc==null?'#8a93b8':riskLabel(x.sc)[1];return `<div style="padding:7px 0;border-top:1px solid var(--line)"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:nowrap"><span><b>${esc(x.nm)}</b> <span class="note" style="font-size:12px">權重 ${x.w}</span></span><b style="color:${c}">${x.sc==null?'—':x.sc}</b></div><div style="height:8px;border-radius:4px;background:rgba(255,255,255,.07);margin:4px 0"><div style="height:8px;border-radius:4px;width:${x.sc??0}%;background:${c}"></div></div><div class="note" style="font-size:12px">${esc(x.val)}${x.note?'・'+esc(x.note):''}</div></div>`}).join('')}
 function renderToday(){
  const {v,src}=merged(),r=evaluate(v),s=set();
