@@ -617,7 +617,14 @@ function ldChart(L){LDL=L;const t=L.d.length;if(!LDV||LDV[1]>t)LDV=[Math.max(0,t
  sv.onpointermove=e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,e.clientX);if(pinch&&pts.size===2){const [p,q]=[...pts.values()],d=Math.abs(p-q);if(d>10)ldSet(pinch.s*pinch.d/d);return}if(drag){const w=sv.getBoundingClientRect().width||1,dx=(e.clientX-drag.x)/w*drag.s;ldSet(drag.s,drag.a+drag.s-dx)}};
  sv.onpointerup=sv.onpointercancel=e=>{pts.delete(e.pointerId);if(pts.size<2)pinch=null;if(!pts.size)drag=null};
  ldDraw()}
-function renderLead(){const L=leadCalc(),box=$('#t-lead');if(!box)return;if(!L){$('#ld-banner').innerHTML='<p class="note">尚無櫃買／加權歷史資料。</p>';return}
+function leadLamp(){const el=$('#ld-lamp');if(!el)return;const s=leadSeries();if(!s){el.innerHTML='';return}
+ const one=(nm,a)=>{const N=a.length,avg=n=>N>=n?a.slice(N-n).reduce((x,y)=>x+y,0)/n:null,c=a[N-1],m60=avg(60),m240=avg(240);
+  const [col,lab,why]=m240!=null&&c<m240?['#ff4d4f','紅燈','跌破年線']:m60!=null&&c<m60?['#f4c542','黃燈','跌破季線']:['#2ecc71','綠燈','季線之上'];
+  const d=(m)=>m==null?'—':((c/m-1)*100>0?'+':'')+((c/m-1)*100).toFixed(1)+'%';
+  const L=(k)=>`<span style="width:16px;height:16px;border-radius:50%;display:inline-block;background:${k===col?k:'rgba(255,255,255,.08)'};box-shadow:${k===col?'0 0 12px '+k:'none'}"></span>`;
+  return `<div style="flex:1 1 220px;display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:10px;border:1px solid ${col}55;background:${col}14"><div style="display:flex;flex-direction:column;gap:5px;padding:6px;border-radius:8px;background:rgba(0,0,0,.35)">${L('#ff4d4f')}${L('#f4c542')}${L('#2ecc71')}</div><div><div style="font-size:13px" class="note">${nm}</div><div style="font-size:20px;font-weight:700;color:${col}">${lab}・${why}</div><div class="note" style="font-size:12px">收盤 ${fmt(c,2)}・距季線 ${d(m60)}・距年線 ${d(m240)}</div></div></div>`};
+ el.innerHTML=`<div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0">${one('櫃買指數',s.tp.filter(x=>x!=null))}${one('加權指數（對照）',s.tx.filter(x=>x!=null))}</div><p class="note" style="font-size:12px;margin:0 0 6px">綠燈＝季線之上、黃燈＝跌破季線、紅燈＝跌破年線。櫃買燈號比加權先轉黃、轉紅，就是中小型股領先轉弱。</p>`}
+function renderLead(){try{leadLamp()}catch(e){console.error(e)}const L=leadCalc(),box=$('#t-lead');if(!box)return;if(!L){$('#ld-banner').innerHTML='<p class="note">尚無櫃買／加權歷史資料。</p>';return}
  $('#ld-date').textContent='資料至 '+L.date;
  const C={x:'var(--boil)',w:'var(--hot)',ok:'var(--cold)','?':'var(--mut)'},md=s=>s?s.slice(5).replace('-','/'):'—',pc=x=>x==null?'—':(x>0?'+':'')+x.toFixed(1)+'%';
  const t=L.top,both=L.rows.filter(r=>r.st==='both'&&r.T.start!=null&&r.P.start!=null&&r.T.start>r.P.start).at(-1);
