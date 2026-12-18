@@ -2,7 +2,7 @@
 """非常態市場觀察：每日自動更新 data/feed/*.json。
 
 每一段各自獨立，某段失敗只記錄在 data/feed/_log.json，不影響其他段。
-需要人工判斷的資料（族群分組由 Claude 依觀察類股與新題材偵測調整。）（國安基金、觀察類股、庫藏股、董監持股、護城河說明）不在這裡處理，沿用既有內容。
+需要人工判斷的資料（族群分組由 Claude 依觀察類股與新題材偵測調整）（國安基金、觀察類股、庫藏股、董監持股、護城河說明）不在這裡處理，沿用既有內容。
 """
 import json, os, re, sys, time, math, glob, traceback, urllib.request, urllib.parse
 from datetime import datetime, date, timedelta, timezone
