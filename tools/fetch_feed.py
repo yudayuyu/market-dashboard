@@ -1360,7 +1360,9 @@ def main():
     s50list()
     s50()
     w50()
-    if TODAY.weekday() <= 4 and ((load('rot') or {}).get('ran', '') < TODAY.isoformat() + ' 14' or os.environ.get('FORCE_ROT')):
+    _R = load('rot') or {}
+    _new = any(all(x is None for x in st.get('c', [])) for st in (_R.get('stk') or {}).values())  # 新加入的成分股
+    if _new or (TODAY.weekday() <= 4 and (_R.get('ran', '') < TODAY.isoformat() + ' 14' or os.environ.get('FORCE_ROT'))):
         rot()
     if 10 <= TODAY.day <= 16:
         revenue()
