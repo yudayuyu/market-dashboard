@@ -461,7 +461,7 @@ def twvix():
                         vals['%s-%02d-%02d' % (y, int(m), int(d))] = nums[-1]
             links = re.findall(r"['\"](/?[^'\"]*?(?:file|download)[^'\"]*?\.(?:txt|csv))['\"]", html, re.I)
             diag.append('下載檔:' + ','.join(links[:3]))
-            for ln in links[:2]:
+            for ln in links[:4]:
                 url = ln if ln.startswith('http') else 'https://www.taifex.com.tw' + ('' if ln.startswith('/') else '/') + ln
                 txt = get(url, raw=True).decode('big5', 'replace')
                 for line in txt.splitlines():
@@ -498,8 +498,14 @@ def twvix():
                 diag.append('%s分鐘檔錯誤:%s' % (t, repr(e)[:60]))
     if not vals:
         raise RuntimeError('抓不到台指 VIX｜' + '｜'.join(diag))
+    px = load('px-TWVIX', {'sym': 'TWVIX', 'name': '台指 VIX', 'closes': {}})
+    for k, v in vals.items():
+        if 5 < v < 150:
+            px['closes'][k] = round(v, 2)
+    px['closes'] = dict(sorted(px['closes'].items())[-520:])
+    save('px-TWVIX', px)
     n = 0
-    for t in recent_days(10):
+    for t in recent_days(60):
         if t in vals and 5 < vals[t] < 150:
             d = load('d-' + t)
             d['twvix'] = round(vals[t], 2)

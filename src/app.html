@@ -1668,7 +1668,7 @@ function repairCalc(){
  const I=[],add=(st,nm,ok,val,why)=>I.push({st,nm,ok,val,why});
  // 第一階段：止跌
  {const a=px('VIX').slice(-25),c=last(a),m=mx(a);add(1,'美國 VIX 從高點回落',c==null?null:(c<20||c<=m*0.8)?1:c>=m*0.95?-1:0,c==null?'—':`${fmt(c,1)}（25 日高 ${fmt(m,1)}）`,'低於 20 或比高點回落 2 成')}
- {const a=fs('twvix',15),c=last(a),m=mx(a);add(1,'台指 VIX 回落',c==null?null:c<=m*0.85?1:c>=m*0.97?-1:0,c==null?'—':`${fmt(c,1)}（近期高 ${fmt(m,1)}）`,'比近期高點回落 15%')}
+ {const pv=px('TWVIX'),a=(pv.length?pv:fs('twvix',99)).slice(-25),c=last(a),m=mx(a);add(1,'台指 VIX 回落',c==null?null:c<=m*0.85?1:c>=m*0.97?-1:0,c==null?'—':`${fmt(c,1)}（25 日高 ${fmt(m,1)}）`,'比 25 日高點回落 15%')}
  {const a=fs('limitDown',10),c5=a.slice(-5),avg=c5.length?c5.reduce((s,x)=>s+x[1],0)/c5.length:null,m=mx(a);add(1,'跌停家數收斂',avg==null?null:avg<=10&&(m==null||avg<m*0.5||m<=10)?1:avg>30?-1:0,avg==null?'—':`近 5 日平均 ${fmt(avg,0)} 家`,'近 5 日平均 10 家以下')}
  {const a=fs('maint',15),c=last(a),p=ago(a,5),lo=a.length?Math.min(...a.map(x=>x[1])):null;add(1,'融資維持率止跌回升',c==null||p==null?null:c-p>=1.5||c-lo>=4?1:c-p<=-1.5?-1:0,c==null?'—':`${fmt(c,1)}%（5 日 ${c-p>=0?'+':''}${fmt(c-p,1)}）`,'5 日回升 1.5 點以上')}
  {const a=fs('fiFut',8),c=last(a),p=ago(a,5);add(1,'外資期貨空單回補',c==null||p==null?null:c-p>=3000?1:c-p<=-3000?-1:0,c==null?'—':`淨 ${fmt(c)} 口（5 日 ${c-p>=0?'+':''}${fmt(c-p)}）`,'5 日淨部位增加 3,000 口以上')}
