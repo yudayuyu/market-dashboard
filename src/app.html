@@ -169,6 +169,13 @@ a[data-fund],.card a:not([class]),dialog a:not([class]),.card a:not([class]):vis
   </div>
  </div>
 
+<div id="t-intl" style="margin-top:14px;padding-top:10px;border-top:1px solid var(--line)">
+ <div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">國際領先轉弱：台股修正前的提前訊號</h3><span class="note" id="il-date"></span></div>
+ <div id="il-banner"></div>
+ <div id="il-table"></div>
+ <details style="margin-top:8px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">國際轉弱紀錄（2025/11 起，之後每天累積）</summary><div id="il-hist"></div></details>
+ <p class="note" style="margin-top:8px">觀察（2022 年修正）：那斯達克、費半、S&amp;P 500 在 2022 年 1 月下旬已轉中性偏空，美國 10 年期公債殖利率持續上升，韓股、櫃買與半導體強勢股也在 1 月左右開始轉弱，台股大盤之後才進入修正。判讀規則：股價指數收盤跌破季線（60 日）＝轉中性偏空；季線同時下彎、或已跌破年線＝偏空。美債殖利率站上季線且 60 日上升 ≥30bp＝升息壓力（≥50bp 為強）。6 項中 ≥3 項轉弱、加權卻仍在季線上方，就是「國際已提前轉弱」警訊。「比加權早」以日曆天計算，是這一段轉弱的起點和加權跌破季線那天相差的天數。</p>
+</div>
 </div>
 
  <div class="card" id="t-dash">
@@ -198,7 +205,7 @@ a[data-fund],.card a:not([class]),dialog a:not([class]),.card a:not([class]):vis
  </div>
 </div>
 
-<div class="card" id="t-play-card">
+<div class="card" id="t-play-card" hidden>
  <div class="row" style="justify-content:space-between;align-items:center"><h2 id="t-play-title" style="margin:0">此刻重點</h2><span id="t-phase"></span></div>
  <p class="note" id="t-play-why" style="margin:6px 0 0"></p>
  <div id="t-play-main"></div>
@@ -211,7 +218,7 @@ a[data-fund],.card a:not([class]),dialog a:not([class]),.card a:not([class]):vis
 <div class="card" id="t-remind-card" hidden><h2>部位提醒</h2><ul class="why" id="t-remind"></ul></div>
 
 
-<div class="card">
+<div class="card" hidden>
  <details id="t-man"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px"><b style="font-size:18px">手動補充</b><span class="note" id="t-feed">自動資料：尚未取得</span></summary>
  <p class="note">大部分欄位由每晚排程自動抓取或由網頁計算，<b>平常只需要填「今日觀察類股數」</b>。標「自動／計算」的欄位不用動；抓取失敗而空白的欄位才需要補，手動值會覆蓋自動值。</p>
  <p class="miss" id="t-missing"></p>
@@ -295,23 +302,13 @@ a[data-fund],.card a:not([class]),dialog a:not([class]),.card a:not([class]):vis
 <div class="card" id="t-rotrev"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">前 5 名族群：月營收</h2><span class="note">族群順序同上方（持續強勢優先）</span></div><p class="note" style="font-size:13px;margin:4px 0 8px">股價先轉強，再用月營收確認是真成長還是只是反彈：營收連續年增、近 3 月平均加速，才是有基本面支撐的轉強。</p><div id="rot-rev"></div></div>
 </section>
 <section class="view" id="v-tw">
-<div class="card" id="t-intl">
- <div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">國際領先轉弱：台股修正前的提前訊號</h2><span class="note" id="il-date"></span></div>
- <div id="il-banner"></div>
- <div id="il-table"></div>
- <details style="margin-top:8px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">國際轉弱紀錄（2025/11 起，之後每天累積）</summary><div id="il-hist"></div></details>
- <p class="note" style="margin-top:8px">觀察（2022 年修正）：那斯達克、費半、S&amp;P 500 在 2022 年 1 月下旬已轉中性偏空，美國 10 年期公債殖利率持續上升，韓股、櫃買與半導體強勢股也在 1 月左右開始轉弱，台股大盤之後才進入修正。判讀規則：股價指數收盤跌破季線（60 日）＝轉中性偏空；季線同時下彎、或已跌破年線＝偏空。美債殖利率站上季線且 60 日上升 ≥30bp＝升息壓力（≥50bp 為強）。6 項中 ≥3 項轉弱、加權卻仍在季線上方，就是「國際已提前轉弱」警訊。「比加權早」以日曆天計算，是這一段轉弱的起點和加權跌破季線那天相差的天數。</p>
-</div>
 <div class="card" id="t-inner">
  <div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">台股內部健康度：分歧、廣度、輪動</h2><span class="note" id="in-date"></span></div>
  <div id="in-banner"></div>
  <div id="in-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-top:8px"></div>
- <h3 style="margin:14px 0 4px;font-size:15px">櫃買／加權相對強弱線（分歧）</h3>
- <div id="in-rs"></div>
- <h3 style="margin:14px 0 4px;font-size:15px">加權 vs 站上季線家數比例（廣度背離）</h3>
+  <h3 style="margin:14px 0 4px;font-size:15px">加權 vs 站上季線家數比例（廣度背離）</h3>
  <div id="in-bchart"></div>
- <h3 style="margin:14px 0 4px;font-size:15px">領頭羊籃子（依目前主流挑選，等權重）</h3>
- <div id="in-lead"></div>
+  <div id="in-lead" hidden></div>
  <p class="note" style="margin-top:8px">觀察：加權與櫃買要同時看，兩者分歧是警訊；族群輪動異常（領頭羊轉弱、輪動失序、廣度收窄）是非常態的早期徵兆。判讀規則寫在每一格下方。週線資料：鉅亨網；廣度：你的 GitHub 儀表板；加權、櫃買：feed/lead。</p>
 </div>
 <div class="card" id="t-lead">
@@ -320,21 +317,11 @@ a[data-fund],.card a:not([class]),dialog a:not([class]),.card a:not([class]):vis
  <div id="ld-banner"></div>
  <div id="ld-table"></div>
  <div id="ld-chart" style="margin-top:8px"></div>
+ <h3 style="margin:14px 0 4px;font-size:15px">櫃買／加權相對強弱線（分歧）</h3>
+ <div id="in-rs"></div>
  <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><button type="button" class="btn" data-k="TPEX" data-kn="櫃買指數">櫃買 K 線</button><button type="button" class="btn" data-k="TAIEX" data-kn="加權指數">加權 K 線</button><a class="btn" href="https://yudayuyu.github.io/market-dashboard/" target="_blank" rel="noopener">開啟我的 GitHub 儀表板</a></div>
  <details style="margin-top:8px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">過去的時間差紀錄（2014 年起，季線與年線）</summary><div id="ld-hist"></div></details>
  <p class="note" id="ld-note">觀察：櫃買指數（中小型股）通常先跌破長均線，加權指數（權值股撐盤）晚幾天到幾週才跟著跌破。例如櫃買 3/28 先破 2 年線，加權 4/7 才破。櫃買先破、加權還沒破的這段時間，就是大盤轉弱的提前警告：右側停止新進場、左側開始準備現金。</p>
-</div>
-<div class="card">
- <div class="row" style="justify-content:space-between"><h2>台股前 50 大權值股與外資</h2><span class="note" id="w20-date"></span></div>
- <div class="kv" id="w20-sum"></div>
- <p id="w20-state" style="font-weight:700;margin:10px 0 4px"></p>
- <h3>外資資金流向</h3>
- <div class="kv" id="fi-kv"></div>
- <ul class="why" id="fi-read"></ul>
- <details style="margin-top:8px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">50 檔明細</summary>
- <div class="scroll"><table class="stack"><thead><tr><th>標的</th><th>收盤</th><th>漲跌</th><th>月線</th><th>季線</th><th>年線</th><th>排列・強弱</th><th>外資(張)</th></tr></thead><tbody id="w20-list"></tbody></table></div></details>
-
- <p class="note">強弱＝價格相對月／季／年線的位置，加上均線排列（多頭排列：月&gt;季&gt;年；空頭排列：月&lt;季&lt;年；高檔轉弱：月線跌破季線但季線仍在年線上；低檔轉強：月線站上季線但年線仍在上方）。月線、季線、年線取自權值 50 大的每日資料（月線 20 日、季線 60 日、年線 240 日）。權值股跌破年線比例是「前 100 大 30–40% 跌破長均線」的前 50 大近似值。漲跌只有前 20 大有每日價格可算，其餘顯示「—」；外資買賣超為最近一個有資料的交易日。</p>
 </div>
 </section>
 <section class="view" id="v-left">
@@ -504,6 +491,17 @@ a[data-fund],.card a:not([class]),dialog a:not([class]),.card a:not([class]):vis
  <div class="row" style="gap:6px;flex-wrap:wrap;margin:4px 0 8px"><span class="note">基本面卡（存活率・成長率・歷史基準點）：</span><input id="f-code" inputmode="numeric" placeholder="代號，如 3661" style="width:9em"><button type="button" id="f-go">開啟</button><span class="note" style="font-size:12px">或點下方股票名稱</span></div>
  <div class="zbar" id="w50-zbar"></div>
  <p class="note" id="w50-rule"></p>
+</div>
+<div class="card">
+ <div class="row" style="justify-content:space-between"><h2>權值 50 與外資資金流向</h2><span class="note" id="w20-date"></span></div>
+ <div class="kv" id="w20-sum"></div>
+ <p id="w20-state" style="font-weight:700;margin:10px 0 4px"></p>
+ <h3>外資資金流向</h3>
+ <div class="kv" id="fi-kv"></div>
+ <ul class="why" id="fi-read"></ul>
+ <table hidden><tbody id="w20-list"></tbody></table>
+
+ <p class="note">個股明細在下方「50 檔明細」。外資買賣超為最近一個有資料的交易日。</p>
 </div>
 <div class="two">
  <div class="card"><h2>冰水名單</h2><p class="note">跌破年線、價格落到 2 年線以下或 5 年線附近，且月線在季線下方。菱型第一批（試單 20%）考慮區，仍須通過結構三問與五警訊。</p><div class="zl" id="w50-ice"></div></div>
@@ -1725,11 +1723,11 @@ function renderRisk(){if(!$('#rk-gauge'))return;const {v,r,I,score}=riskCalc();$
   const pri=posture[0]==='積極'?['族群性・有量','持續強勢','轉強']:posture[0]==='警戒'?['持續強勢','族群性・有量','防禦']:posture[0]==='保守'?['防禦','持續強勢']:['指數 ETF／現金','防禦'];
   H+=`<p style="margin:0 0 4px">優先順序：<b>${pri.join(' → ')}</b></p>`;
   if(posture[0]==='留現金')H+=row('指數 ETF／現金',['0050','006208','現金'],'#cfd6f0','底部最重的三角型只用在不會歸零的指數型 ETF');
-  H+=row('族群性・有量',hot.slice(0,5),'#ff7a59','4 檔有 2 檔以上在漲且量放大，資金正在進來');
-  H+=row('持續強勢',cs.slice(0,5),'#ff9f43','站上 13 週線、13 週上漲、近 8 週多數排名在前半段');
-  H+=row('轉強',up.slice(0,5),'#f4c542','站上 13 週線，排名進步');
+  H+=row('族群性・有量',hot.slice(0,3),'#ff7a59','4 檔有 2 檔以上在漲且量放大，資金正在進來');
+  H+=row('持續強勢',cs.slice(0,3),'#ff9f43','站上 13 週線、13 週上漲、近 8 週多數排名在前半段');
+  H+=row('轉強',up.slice(0,3),'#f4c542','站上 13 週線，排名進步');
   H+=row('防禦',defs,'#7cc6ff','官方類股中的防禦型（金融、食品、電信等），弱勢市場的資金避風港');
-  H+=row('避開',dn.slice(0,6),'#8a93b8','仍在 13 週線下的弱勢族群，不攤平、不搶反彈');}
+  H+=row('避開',dn.slice(0,4),'#8a93b8','仍在 13 週線下的弱勢族群，不攤平、不搶反彈');}
  else H='<p class="note">族群資料載入中。</p>';
  $('#rk-sec').innerHTML=H+'<p class="note" style="font-size:12px;margin:6px 0 0">族群分類取自「輪動」分頁的計算；個股仍要回到基本面卡與右側型態確認。</p>';
  // items

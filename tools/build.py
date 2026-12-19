@@ -57,7 +57,7 @@ SHARED_DLG = dialogs('fdlg', 'kdlg')
 today = section('today')
 today = drop(today, '<div class="card" id="t-remind-card"')
 i = today.index('<details id="t-man">')
-today = today[:today.rindex('<div class="card">', 0, i)] + today[block(today, today.rindex('<div class="card">', 0, i)):]
+today = today[:today.rindex('<div class="card" hidden>', 0, i)] + today[block(today, today.rindex('<div class="card" hidden>', 0, i)):]
 today = drop(today, '<div class="card"><h2>近期紀錄</h2>')
 
 left = section('left')
@@ -78,11 +78,11 @@ right = re.sub(r'<dialog id="d-cand".*?</dialog>', '', right, flags=re.S)
 TABS = [
     # (檔名, 分頁名稱, HTML, 繪圖呼叫)
     ('risk', '風險總評', section('risk'), ['renderUS(merged().v)', 'renderRisk()', 'renderRiskHist()']),
-    ('today', '全市場動向', today, ['renderFive(mv)', 'renderUS(mv)', 'renderFrame(mv)', 'renderToday()']),
-    ('tw', '領先指標', section('tw'), ['renderW20(mv)', 'renderLead()', 'renderIntl()', 'renderInner()']),
+    ('today', '全市場動向', today, ['renderFive(mv)', 'renderUS(mv)', 'renderIntl()', 'renderFrame(mv)', 'renderToday()']),
+    ('tw', '領先指標', section('tw'), ['renderLead()', 'renderInner()']),
     ('rot', '輪動', section('rot'), ['renderHot()', 'renderInner()', 'renderRev()']),
     ('obs', '觀察類股', section('obs'), ['renderObs()']),
-    ('w50', '權值50大', section('w50'), ['renderW50()', 'renderRev()']),
+    ('w50', '權值50大', section('w50'), ['renderW20(mv)', 'renderW50()', 'renderRev()']),
     ('right', '右側', right, []),
     ('left', '左側', left, ['renderETF()', 'renderLeft()']),
 ]

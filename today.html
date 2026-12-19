@@ -2,7 +2,7 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>全市場動向｜非常態市場觀察</title>
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Text:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=76f532f5"></head>
+<link rel="stylesheet" href="assets/app.css?v=c6393b62"></head>
 <body data-tab="today"><main>
 <section class="view on" id="v-today">
 <div class="hero">
@@ -36,6 +36,13 @@
   </div>
  </div>
 
+<div id="t-intl" style="margin-top:14px;padding-top:10px;border-top:1px solid var(--line)">
+ <div class="row" style="justify-content:space-between;align-items:center"><h3 style="margin:0">國際領先轉弱：台股修正前的提前訊號</h3><span class="note" id="il-date"></span></div>
+ <div id="il-banner"></div>
+ <div id="il-table"></div>
+ <details style="margin-top:8px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">國際轉弱紀錄（2025/11 起，之後每天累積）</summary><div id="il-hist"></div></details>
+ <p class="note" style="margin-top:8px">觀察（2022 年修正）：那斯達克、費半、S&amp;P 500 在 2022 年 1 月下旬已轉中性偏空，美國 10 年期公債殖利率持續上升，韓股、櫃買與半導體強勢股也在 1 月左右開始轉弱，台股大盤之後才進入修正。判讀規則：股價指數收盤跌破季線（60 日）＝轉中性偏空；季線同時下彎、或已跌破年線＝偏空。美債殖利率站上季線且 60 日上升 ≥30bp＝升息壓力（≥50bp 為強）。6 項中 ≥3 項轉弱、加權卻仍在季線上方，就是「國際已提前轉弱」警訊。「比加權早」以日曆天計算，是這一段轉弱的起點和加權跌破季線那天相差的天數。</p>
+</div>
 </div>
 
  <div class="card" id="t-dash">
@@ -65,7 +72,7 @@
  </div>
 </div>
 
-<div class="card" id="t-play-card">
+<div class="card" id="t-play-card" hidden>
  <div class="row" style="justify-content:space-between;align-items:center"><h2 id="t-play-title" style="margin:0">此刻重點</h2><span id="t-phase"></span></div>
  <p class="note" id="t-play-why" style="margin:6px 0 0"></p>
  <div id="t-play-main"></div>
@@ -84,10 +91,10 @@
 </main>
 <dialog id="fdlg" aria-labelledby="f-title"><div class="kh"><b id="f-title" style="font-size:17px"></b><button type="button" id="f-close" aria-label="關閉">✕</button></div><div class="kb" id="f-body"></div></dialog>
 <dialog id="kdlg" aria-labelledby="k-title"><div class="kh"><b id="k-title" style="font-size:17px"></b><button type="button" id="k-close" aria-label="關閉">✕</button></div><div class="kb"><div class="seg row" style="gap:6px;margin-bottom:8px"></div><div id="k-body"></div></div></dialog>
-<script src="assets/core.js?v=76f532f5"></script>
+<script src="assets/core.js?v=c6393b62"></script>
 <script>
 // 這個分頁自己的繪圖；出錯只影響這一頁
-window.TAB_CALLS=[mv=>renderFive(mv),mv=>renderUS(mv),mv=>renderFrame(mv),mv=>renderToday()];
+window.TAB_CALLS=[mv=>renderFive(mv),mv=>renderUS(mv),mv=>renderIntl(),mv=>renderFrame(mv),mv=>renderToday()];
 
 </script>
 </body></html>
