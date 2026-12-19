@@ -1050,7 +1050,7 @@ function obsSignal(){const {n,z,k,a}=obsStreak();if(!a.length)return null;const 
  return ['正常','var(--cold)','今天有觀察類股，市場仍有新的強勢訊號']}
 function obsGrpToday(x){const m={};for(const[t,L]of[['★',x.main],['☆',x.minor]])for(const it of L){const g=it.g||'未分類';(m[g]=m[g]||[]).push([t,it])}return m}
 function obsChip(t,it){return `<span class="pill" style="background:${t==='★'?'var(--hot)':'#2a3a66'};color:${t==='★'?'#0b1433':'#e8ecff'};margin:2px 4px 2px 0;display:inline-block">${t} ${esc(it.c||'')} ${esc(it.n||'')}${it.note?'（'+esc(it.note)+'）':''}</span>${it.c?`<button type="button" class="kmini" data-sk="${esc(it.c)}" data-skn="${esc(it.n||'')}">K</button>`:''}`}
-const KSECN={"食品": 16, "塑膠": 17, "鋼鐵": 24, "建材營造": 28, "航運": 29, "金融保險": 31, "油電燃氣": 35, "半導體": 36, "電腦週邊": 37, "光電": 38, "通信網路": 39, "電子零組件": 40, "水泥": 15, "紡織纖維": 18, "電機機械": 19, "電器電纜": 20, "化學": 4, "生技醫療": 5, "玻璃陶瓷": 22, "造紙": 23, "橡膠": 25, "汽車": 26, "電子通路": 41, "資訊服務": 42, "其他電子": 43, "觀光餐旅": 30, "貿易百貨": 32, "其他": 33},KSEC=new Set(Object.keys(KSECN));
+const KSECN={"食品": 16, "塑膠": 17, "鋼鐵": 24, "建材營造": 28, "航運": 29, "金融保險": 31, "油電燃氣": 35, "半導體": 36, "電腦週邊": 37, "光電": 38, "通信網路": 39, "電子零組件": 40, "水泥": 15, "紡織纖維": 18, "電機機械": 19, "電器電纜": 20, "化學": 4, "玻璃陶瓷": 22, "造紙": 23, "橡膠": 25, "汽車": 26, "電子通路": 41, "資訊服務": 42, "其他電子": 43, "觀光餐旅": 30, "貿易百貨": 32, "其他": 33},KSEC=new Set(Object.keys(KSECN));
 const KC={};
 async function loadK(id){if(KC[id])return KC[id];let o=null;
  try{if(window.__GH){const r=await fetch('data/feed/kline/'+encodeURIComponent(id)+'.json?v='+(window.FEED_UPD||''));if(r.ok)o=await r.json()}
