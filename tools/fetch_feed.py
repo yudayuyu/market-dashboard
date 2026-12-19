@@ -637,7 +637,9 @@ def rot():
             continue
         wk = {}
         for d in sorted(kc):
-            wk[monday(date.fromisoformat(d)).isoformat()] = kc[d]
+            lab = [x for x in w if x <= d]  # 週標籤＝該週第一個交易日（遇週一休市為週二）
+            if lab and (date.fromisoformat(d) - date.fromisoformat(lab[-1])).days < 7:
+                wk[lab[-1]] = kc[d]
         for k, v in wk.items():
             if k in idx:
                 st['c'][idx[k]] = v
