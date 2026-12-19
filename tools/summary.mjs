@@ -51,7 +51,7 @@ L.push(`加權 ${f(V.taiex, 0)}・維持率 ${f(V.maint, 1)}%・跌停 ${V.limit
 L.push(`外資 ${V.fiNet == null ? '—' : (V.fiNet > 0 ? '買超 ' : '賣超 ') + f(Math.abs(V.fiNet), 1) + ' 億'}（連 ${Math.abs(V.fiStreak || 0)} ${V.fiStreak > 0 ? '買' : '賣'}）・期貨淨 ${f(V.fiFut)} 口`);
 L.push(`三循環：${out.cyc ? out.cyc.lows + '／3 走到低點' : '—'}・櫃買${out.otc || '—'}`);
 if (out.top.length) L.push('族群前 5：' + out.top.map(t => `${t.n}${t.hot ? '（有量）' : ''}`).join('、'));
-if (out.hot.length) L.push('新題材偵測（≥100 億）：' + out.hot.map(h => `${h.ind} ${h.s.length} 檔`).join('、'));
+if (out.hot.length) L.push('新題材偵測（≥100 億）：' + out.hot.slice().sort((a, b) => b.s.length - a.s.length).slice(0, 4).map(h => `${h.ind} ${h.s.length} 檔`).join('、') + (out.hot.length > 4 ? ` 等 ${out.hot.length} 個產業` : ''));
 if (out.adv[0]) L.push('建議：' + out.adv[0]);
 out.text = L.join('\n');
 out.built = new Date().toISOString();
