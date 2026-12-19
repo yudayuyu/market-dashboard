@@ -30,6 +30,16 @@ jobs:
       - name: 打包
         if: always()
         run: python3 tools/bundle.py
+      - uses: actions/setup-node@v4
+        if: always()
+        with:
+          node-version: '20'
+      - name: 每日摘要（用網頁判斷程式計算）
+        if: always()
+        continue-on-error: true
+        run: |
+          npm i --no-save --no-package-lock jsdom@24 >/dev/null 2>&1
+          node tools/summary.mjs
       - name: 存回 repository
         if: always()
         run: |
