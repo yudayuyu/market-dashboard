@@ -131,6 +131,7 @@ a[data-fund],.card a:not([class]),dialog a:not([class]),.card a:not([class]):vis
  <div id="rk-gauge"></div></div>
 <div class="card"><h2>建議：留在市場裡的資金</h2><div id="rk-adv"></div></div>
 <div class="card" id="t-trans"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">過渡帶判斷</h2><span id="tr-tag"></span></div><div id="tr-body"></div></div>
+<div class="card" id="t-rep"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">修復訊號</h2><span id="rp-tag"></span></div><div id="rp-body"></div></div>
 <div class="card"><h2>資金轉往哪類股</h2><div id="rk-sec"></div></div>
 <div class="card"><h2>近 3 年警戒時間點</h2><div id="rk-hist"></div></div>
 <div class="card"><h2>評分明細</h2><div id="rk-items"></div>
@@ -1662,6 +1663,43 @@ function riskCalc(){const v=merged().v,r=evaluate(v),s=set(),n=k=>num(v[k]);cons
  const ok=I.filter(x=>x.sc!=null),W=ok.reduce((a,x)=>a+x.w,0),score=W?Math.round(ok.reduce((a,x)=>a+x.sc*x.w,0)/W):null;
  return {v,r,I,score}}
 function riskLabel(sc){return sc>=75?['強','#2ecc71']:sc>=60?['偏強','#8bd96b']:sc>=45?['中性','#f4c542']:sc>=30?['偏弱','#ff9f43']:['極弱','#ff5a5f']}
+function repairCalc(){
+ const ks=Object.keys(S.feed||{}).sort(),fs=(k,n)=>ks.map(d=>[d,num(S.feed[d][k])]).filter(x=>x[1]!=null).slice(-n);
+ const last=a=>a.length?a.at(-1)[1]:null,mx=a=>a.length?Math.max(...a.map(x=>x[1])):null,ago=(a,n)=>a.length>n?a[a.length-1-n][1]:null;
+ const px=sym=>{const c=S.px&&S.px[sym]&&S.px[sym].closes;return c?Object.keys(c).sort().map(d=>[d,c[d]]):[]};
+ const I=[],add=(st,nm,ok,val,why)=>I.push({st,nm,ok,val,why});
+ // 第一階段：止跌
+ {const a=px('VIX').slice(-25),c=last(a),m=mx(a);add(1,'美國 VIX 從高點回落',c==null?null:(c<20||c<=m*0.8)?1:c>=m*0.95?-1:0,c==null?'—':`${fmt(c,1)}（25 日高 ${fmt(m,1)}）`,'低於 20 或比高點回落 2 成')}
+ {const a=fs('twvix',15),c=last(a),m=mx(a);add(1,'台指 VIX 回落',c==null?null:c<=m*0.85?1:c>=m*0.97?-1:0,c==null?'—':`${fmt(c,1)}（近期高 ${fmt(m,1)}）`,'比近期高點回落 15%')}
+ {const a=fs('limitDown',10),c5=a.slice(-5),avg=c5.length?c5.reduce((s,x)=>s+x[1],0)/c5.length:null,m=mx(a);add(1,'跌停家數收斂',avg==null?null:avg<=10&&(m==null||avg<m*0.5||m<=10)?1:avg>30?-1:0,avg==null?'—':`近 5 日平均 ${fmt(avg,0)} 家`,'近 5 日平均 10 家以下')}
+ {const a=fs('maint',15),c=last(a),p=ago(a,5),lo=a.length?Math.min(...a.map(x=>x[1])):null;add(1,'融資維持率止跌回升',c==null||p==null?null:c-p>=1.5||c-lo>=4?1:c-p<=-1.5?-1:0,c==null?'—':`${fmt(c,1)}%（5 日 ${c-p>=0?'+':''}${fmt(c-p,1)}）`,'5 日回升 1.5 點以上')}
+ {const a=fs('fiFut',8),c=last(a),p=ago(a,5);add(1,'外資期貨空單回補',c==null||p==null?null:c-p>=3000?1:c-p<=-3000?-1:0,c==null?'—':`淨 ${fmt(c)} 口（5 日 ${c-p>=0?'+':''}${fmt(c-p)}）`,'5 日淨部位增加 3,000 口以上')}
+ // 第二階段：修復
+ {const B=S.breadth,n=B&&B.d?B.d.length:0,p20=n?B.p20[n-1]:null,p20a=n>10?B.p20[n-11]:null,p60=n?B.p60[n-1]:null;add(2,'短線廣度先拉起來',p20==null||p20a==null?null:p20-p20a>=10||(p20>p60&&p20-p20a>0)?1:p20-p20a<=-10?-1:0,p20==null?'—':`站上 20 日線 ${fmt(p20,1)}%（10 日 ${p20-p20a>=0?'+':''}${fmt(p20-p20a,1)}）`,'10 日增加 10 點，或高過季線比例')}
+ {let cy=null;try{const L=leadSeries();cy=cyc3Arr(L.d.map((d,i)=>[d,L.tx[i]]))}catch(e){}
+  add(2,'短循環翻揚（10 日線）',cy&&cy.cy[0].d!=null?(cy.cy[0].d>0?1:cy.cy[0].d<0?-1:0):null,cy?['下彎','走平','上揚'][(cy.cy[0].d??0)+1]:'—','加權 10 日線上揚');
+  add(2,'中循環翻揚（10 週線）',cy&&cy.cy[1].d!=null?(cy.cy[1].d>0?1:cy.cy[1].d<0?-1:0):null,cy?['下彎','走平','上揚'][(cy.cy[1].d??0)+1]:'—','加權 10 週線上揚')}
+ {const L=leadSeries();if(L){const f=a=>{a=a.filter(x=>x!=null);const N=a.length,m=N>=60?a.slice(N-60).reduce((s,x)=>s+x,0)/60:null,r=N>20?(a[N-1]/a[N-21]-1)*100:null;return {up:m!=null&&a[N-1]>m,r}},P=f(L.tp),T=f(L.tx);
+  add(2,'櫃買反向領先',P.r==null?null:(P.up&&!T.up)||(P.r>T.r+2)?1:P.r<T.r-2?-1:0,`櫃買 20 日 ${P.r>=0?'+':''}${fmt(P.r,1)}%／加權 ${T.r>=0?'+':''}${fmt(T.r,1)}%`,'櫃買先站回季線，或 20 日漲幅贏加權')}}
+ {const a=fs('fiNet',5),sum=a.reduce((s,x)=>s+x[1],0);add(2,'外資現貨轉買',a.length<3?null:sum>0?1:sum<-300?-1:0,a.length?`近 5 日 ${sum>=0?'+':''}${fmt(sum,0)} 億`:'—','近 5 日合計買超')}
+ // 第三階段：確認上攻
+ {let ob=null;try{ob=obsStreak()}catch(e){}add(3,'觀察類股重新出現',ob&&ob.a.length?(ob.n===0?1:ob.n>=3?-1:0):null,ob&&ob.a.length?(ob.n?`連續 ${ob.n} 天沒有`:'今天有'):'—','出現觀察類股（不是稍微觀察）')}
+ {let tg=[];try{tg=topGroups(99)}catch(e){}const k=tg.filter(t=>t.o.c<=1&&t.o.sig&&t.o.sig.hot).length;add(3,'主流族群成形',tg.length?(k>=2?1:k===0?-1:0):null,tg.length?`${k} 個族群持續強勢或轉強且有量`:'—','2 個以上族群強勢且有量')}
+ {const L=leadSeries();if(L){const a=L.tx.filter(x=>x!=null),N=a.length,m60=N>=60?a.slice(N-60).reduce((s,x)=>s+x,0)/60:null,m240=N>=240?a.slice(N-240).reduce((s,x)=>s+x,0)/240:null,c=a[N-1];
+  add(3,'加權站回季線',m60==null?null:c>m60?1:c<m60*0.95?-1:0,`距季線 ${((c/m60-1)*100).toFixed(1)}%・距年線 ${((c/m240-1)*100).toFixed(1)}%`,'收盤站上 60 日線')}}
+ const sg=n=>{const a=I.filter(x=>x.st===n&&x.ok!=null);return {n:a.length,up:a.filter(x=>x.ok===1).length,dn:a.filter(x=>x.ok===-1).length}},g1=sg(1),g2=sg(2),g3=sg(3);
+ const p1=g1.n&&g1.up>=Math.ceil(g1.n*0.6),p2=p1&&g2.n&&g2.up>=Math.ceil(g2.n*0.6),p3=p2&&g3.n&&g3.up>=2;
+ const stage=p3?3:p2?2:p1?1:0,worse=g1.dn+g2.dn>=Math.ceil((g1.n+g2.n)*0.5);
+ return {I,g:[g1,g2,g3],stage,worse}}
+function renderRepair(){const el=$('#rp-body');if(!el)return;const R=repairCalc();
+ const ST=[['尚未止跌','#ff5a5f','恐慌或賣壓仍在，先不急著找底'],['第一階段：止跌','#ff9f43','恐慌退去、賣壓收斂，但還不是買點'],['第二階段：修復','#f4c542','短線指標先轉好，留意觀察名單與右側型態'],['第三階段：確認上攻','#2ecc71','有主流、有觀察類股，可依系統分批動作']],[t,c,why]=ST[R.stage];
+ $('#rp-tag').innerHTML=`<span class="pill" style="background:${c};color:#0b1433">${t}</span>`;
+ const ic=o=>o===1?['▲','#2ecc71','改善']:o===-1?['▼','#ff5a5f','惡化']:o===0?['■','#8a93b8','持平']:['·','#55607f','無資料'];
+ const NM=['','第一階段：止跌（恐慌退去）','第二階段：修復（短線先轉好）','第三階段：確認上攻（有主流）'];
+ el.innerHTML=`<div class="al" style="border-color:${c};margin:8px 0"><b style="color:${c}">${t}</b>　${why}${R.worse&&R.stage<2?'<br><span class="note">多數指標仍在惡化，修復尚未開始。</span>':''}</div>
+ <div style="display:flex;gap:4px;margin:6px 0 10px">${[1,2,3].map(n=>{const g=R.g[n-1],on=R.stage>=n;return `<div style="flex:1;padding:6px;border-radius:6px;text-align:center;font-size:12px;background:${on?ST[n][1]+'33':'rgba(255,255,255,.04)'};border:1px solid ${on?ST[n][1]:'var(--line)'}"><b>${['止跌','修復','確認上攻'][n-1]}</b><br>${g.up}／${g.n} 改善</div>`}).join('')}</div>
+ ${[1,2,3].map(n=>`<div style="margin-top:8px"><div class="note" style="font-size:12px;margin-bottom:2px">${NM[n]}</div>${R.I.filter(x=>x.st===n).map(x=>{const [a,col,lab]=ic(x.ok);return `<div style="display:flex;gap:8px;align-items:baseline;padding:5px 0;border-top:1px solid var(--line)"><b style="color:${col};width:16px;text-align:center">${a}</b><div style="flex:1;min-width:0"><div><b>${esc(x.nm)}</b> <span style="color:${col};font-size:12px">${lab}</span></div><div class="note" style="font-size:12px">${esc(x.val)}・標準：${esc(x.why)}</div></div></div>`}).join('')}</div>`).join('')}
+ <p class="note" style="font-size:12px;margin:8px 0 0">風險總評看「現在多危險」，修復訊號看「危險是不是正在解除」。看的是方向變化，不是水準；三個階段依序確認，前一階段成立才往下一階段判斷。</p>`}
 function renderRisk(){if(!$('#rk-gauge'))return;const {v,r,I,score}=riskCalc();$('#rk-date').textContent=v.date||'';
  if(score==null){$('#rk-gauge').innerHTML='<p class="note">資料不足，無法評分。</p>';return}
  const [lb,col]=riskLabel(score),RG=78,C=2*Math.PI*RG,frac=score/100;
@@ -1695,7 +1733,7 @@ function renderRisk(){if(!$('#rk-gauge'))return;const {v,r,I,score}=riskCalc();$
  else H='<p class="note">族群資料載入中。</p>';
  $('#rk-sec').innerHTML=H+'<p class="note" style="font-size:12px;margin:6px 0 0">族群分類取自「輪動」分頁的計算；個股仍要回到基本面卡與右側型態確認。</p>';
  // items
- try{const mv=merged().v;renderTrans(mv,evaluate(mv))}catch(e){console.error(e)}
+ try{const mv=merged().v;renderTrans(mv,evaluate(mv))}catch(e){console.error(e)}try{renderRepair()}catch(e){console.error(e)}
  $('#rk-items').innerHTML=I.map(x=>{const c=x.sc==null?'#8a93b8':riskLabel(x.sc)[1];return `<div style="padding:7px 0;border-top:1px solid var(--line)"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:nowrap"><span><b>${esc(x.nm)}</b> <span class="note" style="font-size:12px">權重 ${x.w}</span>${x.nm==='櫃買領先'?otcDot():''}</span><b style="color:${c}">${x.sc==null?'—':x.sc}</b></div><div style="height:8px;border-radius:4px;background:rgba(255,255,255,.07);margin:4px 0"><div style="height:8px;border-radius:4px;width:${x.sc??0}%;background:${c}"></div></div><div class="note" style="font-size:12px">${esc(x.val)}${x.note?'・'+esc(x.note):''}</div></div>`}).join('')}
 function renderToday(){
  const {v,src}=merged(),r=evaluate(v),s=set();
@@ -1820,7 +1858,7 @@ function stampCards(){
  const fD=mx(Object.values(S.f||{}).map(x=>x&&(x.cdate||x.date)));
  const rvM=mx(Object.values(S.rv||{}).map(x=>x&&x.m&&x.m[x.m.length-1]));
  const leadD=S.lead&&S.lead.d?S.lead.d[S.lead.d.length-1]:null,brD=S.breadth&&S.breadth.d?S.breadth.d[S.breadth.d.length-1]:null;
- const R=[['市場風險總評',dF],['建議：留在',dF],['資金轉往',dF],['評分明細',dF],['近 3 年警戒',leadD],['全球金融訊號',pxD('VIX','SPX','SOX','IXIC','DJI','DXY','TNX','GOLD','OIL')],['五層儀表板',dF],['過渡帶判斷',dF],['此刻重點',dF],['從訊號到行動',dF],
+ const R=[['市場風險總評',dF],['建議：留在',dF],['資金轉往',dF],['評分明細',dF],['近 3 年警戒',leadD],['全球金融訊號',pxD('VIX','SPX','SOX','IXIC','DJI','DXY','TNX','GOLD','OIL')],['五層儀表板',dF],['過渡帶判斷',dF],['修復訊號',dF],['此刻重點',dF],['從訊號到行動',dF],
   ['新題材偵測',S.hot&&S.hot.upd],['族群輪動',S.rot&&S.rot.upd],['前 5 名族群：月營收',rvM&&'營收 '+rvM],['月營收動能',rvM&&'營收 '+rvM],['國際領先轉弱',pxD('SOX','IXIC','SPX','KOSPI','TNX')],['台股內部健康度',mx([brD,S.otcma&&S.otcma.date])],['櫃買領先訊號',leadD],
   ['台股前 50 大權值股與外資',mx([fD,dF])],['左側的第一步',pxD('TAIEX')],['無觀察類股天數',S.obs&&S.obs.upd],['今日觀察類股',S.obs&&S.obs.upd],['族群性',S.obs&&S.obs.upd],['個股出現紀錄',S.obs&&S.obs.upd],['每日紀錄',S.obs&&S.obs.upd],
   ['前 50 大權值股水溫',fD],['冰水名單',fD],['冷水名單',fD],['50 檔明細',fD],['右側候選與型態判定',dF]];
