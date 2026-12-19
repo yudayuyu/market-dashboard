@@ -470,8 +470,8 @@ def twvix():
                         ds = re.sub(r'\D', '', c[0])
                         if len(ds) == 8 and ds.startswith('20'):
                             nums = [num(x) for x in c[1:] if num(x) is not None]
-                            if nums:
-                                vals['%s-%s-%s' % (ds[:4], ds[4:6], ds[6:])] = nums[-1]
+                            if nums:  # 欄位：時間、13:45 指數、收盤前 1 分鐘平均；取 13:45 指數
+                                vals['%s-%s-%s' % (ds[:4], ds[4:6], ds[6:])] = nums[1] if len(nums) >= 3 else nums[-1]
                 if not vals:
                     diag.append('檔案內容:' + txt[:200].replace('\n', '/'))
             diag.append('網頁筆數:%d' % len(vals))
