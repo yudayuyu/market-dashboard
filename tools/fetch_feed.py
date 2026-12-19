@@ -626,6 +626,21 @@ def rot():
                 s['c'][idx[k]] = r2(c)
                 if v is not None:
                     s['v'][idx[k]] = round(v / 1000)
+    # 有日 K（鉅亨網）的股票，週收盤以日 K 為準（Yahoo 偶有代號對應錯誤）
+    for code, st in R['stk'].items():
+        kp = os.path.join(FEED, 'kline', code + '.json')
+        if not os.path.exists(kp):
+            continue
+        try:
+            kc = json.load(open(kp, encoding='utf-8'))['closes']
+        except Exception:
+            continue
+        wk = {}
+        for d in sorted(kc):
+            wk[monday(date.fromisoformat(d)).isoformat()] = kc[d]
+        for k, v in wk.items():
+            if k in idx:
+                st['c'][idx[k]] = v
     # 類股指數：證交所當日收盤寫進本週
     try:
         t = recent_days(1)[0]
