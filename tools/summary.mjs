@@ -25,10 +25,11 @@ const out = dom.window.eval(`(()=>{
  let ob=null;try{ob=obsStreak()}catch(e){}
  let ol=null;try{ol=otcLight()}catch(e){}
  let tg=[];try{tg=topGroups(5).map(t=>({n:t.g.n,hot:!!(t.o.sig&&t.o.sig.hot),c:RCAT[t.o.c][0],r4:t.o.r4}))}catch(e){}
+ let br=null;try{const IC=innerCalc();br=IC&&IC.br?{y:!!IC.br.ylw,r:!!IC.br.red}:null}catch(e){}
  let rp=null;try{const R=repairCalc();rp={stage:R.stage,g:R.g.map(g=>g.up+'/'+g.n)}}catch(e){}
  const adv=[...document.querySelectorAll('#rk-adv li')].map(li=>li.textContent.trim());
  return {date:v.date,score:x.score,posture:P,label:riskLabel(x.score)[0],items:x.I.map(i=>[i.nm,i.sc,i.val]),
-  trans:T('#tr-tag'),adv,cyc:cy?{lows:cy.lows,all:cy.all}:null,rp,obs:ob?ob.n:null,otc:ol?ol[1]:null,top:tg,
+  trans:T('#tr-tag'),adv,cyc:cy?{lows:cy.lows,all:cy.all}:null,rp,br,obs:ob?ob.n:null,otc:ol?ol[1]:null,top:tg,
   v:{taiex:v.taiex,maint:v.maint,vix:v.vix,twvix:v.twvix,limitDown:v.limitDown,fiNet:v.fiNet,fiStreak:v.fiStreak,fiFut:v.fiFut,fund:v.fund}}})()`);
 // 新題材（市值 ≥100 億）
 const hot = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/feed/hot.json'), 'utf8'));
@@ -45,6 +46,8 @@ if (out.cyc && out.cyc.all) warn.push('🔴 加權出現三循環集中點（短
 const SN = ['尚未止跌', '第一階段：止跌', '第二階段：修復', '第三階段：確認上攻'];
 if (out.prev && out.prev.stage != null && out.stage != null && out.prev.stage !== out.stage) warn.push(`${out.stage > out.prev.stage ? '🟢' : '⚠'} 修復訊號：${SN[out.prev.stage]} → ${SN[out.stage]}`);
 if (out.prev && out.prev.posture !== out.posture) warn.push(`⚠ 建議姿態改變：${out.prev.posture} → ${out.posture}`);
+if (out.br && out.br.r) warn.push('🔴 紅燈：權值股背離＋櫃買跌破季線，開始減碼、拉高現金');
+else if (out.br && out.br.y) warn.push('🟡 黃燈：權值股快速轉弱、指數還撐著，停止追高、檢查持股');
 if (V.maint != null && V.maint < 140) warn.push(`⚠ 融資維持率 ${f(V.maint, 1)}%，低於 140%，斷頭壓力升高`);
 if (V.fund === false) warn.push('⚠ 國安基金狀態：未進場');
 L.push(`【每日市場摘要 ${out.date}】`);
