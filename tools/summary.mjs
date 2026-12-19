@@ -5,7 +5,7 @@ import { JSDOM, VirtualConsole } from 'jsdom';
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const bundle = fs.readFileSync(path.join(ROOT, 'data/feed/bundle.json'), 'utf8');
 let html = fs.readFileSync(path.join(ROOT, 'risk.html'), 'utf8');
-html = html.replace(/<link[^>]+stylesheet[^>]*>/g, '').replace(/<script src="assets\/core\.js[^"]*"><\/script>/, '<script>' + fs.readFileSync(path.join(ROOT, 'assets/core.js'), 'utf8').replace(/<\/script/g, '<\\/script') + '</script>');
+html = html.replace(/<link[^>]+stylesheet[^>]*>/g, '').replace(/<script src="assets\/core\.js[^"]*"><\/script>/, () => '<script>' + fs.readFileSync(path.join(ROOT, 'assets/core.js'), 'utf8').replace(/<\/script/g, () => '<\\/script') + '</script>');
 const vc = new VirtualConsole();
 vc.on('jsdomError', e => console.error('jsdom', e.message));
 const dom = new JSDOM(html, {
