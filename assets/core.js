@@ -444,18 +444,24 @@ function addKBtns(){for(const a of document.querySelectorAll('a[data-fund]')){co
   const b=document.createElement('button');b.type='button';b.className='kmini';b.dataset.sk=a.dataset.fund;b.dataset.skn=t;b.textContent='K';nx.after(b)}}
 function rsOf(c){const v=S.rs&&S.rs.r?S.rs.r[c]:null;return v==null?null:v}
 function rsColor(v){return v>=90?'#ff7a45':v>=80?'#f4c542':v>=50?'#8fd3ff':'#6b7599'}
-function rsBadge(c){const v=rsOf(c);if(v==null)return '';const col=rsColor(v);return `<span class="rsb" style="color:${col};border:1px solid ${col}66;background:${col}14" title="RS 評分：全市場近半年相對強弱排名">RS ${v}</span>`}
+function rsBadge(c){const v=rsOf(c);if(v==null)return '';const col=rsColor(v);return `<span class="rsb" style="color:${col};border:1px solid ${col}66;background:${col}14" title="RS 評分：全市場波段相對強度排名（RS5／20／60 加權）">RS ${v}</span>`}
 function addRsTags(){if(!S.rs)return;
- for(const b of document.querySelectorAll('.kmini[data-sk]')){if(b.closest('#rs-list')||b.nextElementSibling&&b.nextElementSibling.classList.contains('rsb'))continue;const h=rsBadge(b.dataset.sk);if(h)b.insertAdjacentHTML('afterend',h)}
+ for(const b of document.querySelectorAll('.kmini[data-sk]')){if(b.closest('#rs-list')||b.closest('#early-list')||b.nextElementSibling&&b.nextElementSibling.classList.contains('rsb'))continue;const h=rsBadge(b.dataset.sk);if(h)b.insertAdjacentHTML('afterend',h)}
  for(const b of document.querySelectorAll('.kmini[data-gk]')){if(b.textContent.trim()!=='族群 K'||(b.nextElementSibling&&b.nextElementSibling.classList.contains('rsb')))continue;const g=((S.rot&&S.rot.groups)||[]).find(x=>x.n===b.dataset.gk);if(!g)continue;const a=g.s.map(rsOf).filter(x=>x!=null);if(!a.length)continue;const v=Math.round(a.reduce((x,y)=>x+y,0)/a.length),col=rsColor(v);b.insertAdjacentHTML('afterend',`<span class="rsb" style="color:${col};border:1px solid ${col}66;background:${col}14" title="族群成分股 RS 評分平均">RS 均 ${v}</span>`)}}
 function renderRS(){const el=$('#rs-list');if(!el||!el.isConnected&&!document.body.contains(el))return;const R=S.rs;if(!R||!R.top){el.innerHTML='<p class="note">資料累積中。</p>';return}
  let th=100;try{th=+(localStorage.getItem('hotCap')??100)}catch(e){}
  const F=R.top.map(f=>({...f,s:f.s.filter(x=>x.cap==null?th===0:x.cap>=th)})).filter(f=>f.s.length).sort((a,b)=>b.s.length-a.s.length);
  el.innerHTML=`<p class="note" style="margin:0 0 6px">市值門檻 ${th?th+' 億':'全部'}（在上方新題材偵測切換）・共 ${F.reduce((a,f)=>a+f.s.length,0)} 檔</p>`+(F.length?F.map(f=>`<div style="margin:6px 0;padding:8px;border-radius:8px;border:1px solid #ff7a4555;background:rgba(255,122,69,.06)"><b>${esc(f.ind)}</b>　${f.s.length} 檔<div class="note" style="margin-top:4px">${f.s.map(x=>`${x.in?'':'⚠ '}${esc(x.c)} ${esc(x.n)}（RS ${x.rs}・3 個月 ${x.r3>=0?'+':''}${x.r3}%${x.cap!=null?'・'+(x.cap>=10000?(x.cap/10000).toFixed(1)+' 兆':x.cap+' 億'):''}）<button type="button" class="kmini" data-sk="${esc(x.c)}" data-skn="${esc(x.n)}">K</button>`).join('　')}</div></div>`).join(''):'<p class="note">這個市值門檻以上沒有 RS 90 分以上的股票。</p>')+`<p class="note" style="margin-top:6px">資料日 ${esc(R.date||'')}・全市場 ${R.n||'—'} 檔</p>`}
+function mktFilter(){const L=S.lead;if(!L||!L.tx)return null;const v=L.tx.filter(x=>x),ma=(n,k=0)=>v.slice(v.length-n-k,v.length-k).reduce((a,b)=>a+b,0)/n,m20=ma(20),m60=ma(60),u20=m20>ma(20,5),u60=m60>ma(60,5);
+ return m20>m60?['#2ecc71','大盤月線在季線上：正常執行']:(!u20&&!u60)?['#ff5a5f','大盤月線、季線同步向下：提高現金比例，訊號只觀察不追']:['#f4c542','大盤月線在季線下：可做 RS 強勢股，但降低部位']}
+function renderEarly(){const el=$('#early-list');if(!el)return;const R=S.rs;if(!R||!R.early){el.innerHTML='<p class="note">資料累積中，下次自動更新後就有。</p>';return}
+ const mf=mktFilter(),E=R.early,sg=v=>(v>=0?'+':'')+v.toFixed(1);
+ el.innerHTML=(mf?`<p style="margin:0 0 6px;color:${mf[0]};font-size:13px">● ${mf[1]}</p>`:'')+(E.length?E.map((x,i)=>`<div style="padding:7px 0;border-top:1px solid var(--line);font-size:13px"><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><b>${i+1}. ${x.in?'':'⚠ '}${esc(x.c)} ${esc(x.n)}</b><button type="button" class="kmini" data-sk="${esc(x.c)}" data-skn="${esc(x.n)}">K</button><span class="note" style="font-size:12px">${esc(x.ind)}${x.cap!=null?'・'+(x.cap>=10000?(x.cap/10000).toFixed(1)+' 兆':x.cap+' 億'):''}</span><span style="margin-left:auto;font-size:12px">${x.sig.slice(5).replace('-','/')} 訊號・${x.brk?'<span style="color:#ff6b6b">已突破前高</span>':'<span style="color:#8fd3ff">尚未突破</span>'}</span></div><div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:2px">綜合 <b>${sg(x.sc)}</b><span>RS5 ${sg(x.rs5)}</span><span>RS20 ${sg(x.rs20)}</span><span>RS60 ${sg(x.rs60)}</span><span class="note">距前高 ${x.dh}%・量比 ${x.vr}×</span></div></div>`).join(''):'<p class="note">近 5 個交易日沒有符合條件的股票。</p>')+
+ `<p class="note" style="font-size:12px;margin:8px 0 0">進場：①股價帶量（≥ 20 日均量 1.2 倍）突破訊號日前的 20 日高點；②或拉回月線、量縮後止跌轉強。停損：前波低點或進場價下方 2 倍 ATR。出場：RS5 跌破 0＝警戒；RS20 跌破 0 且 RS 線跌破 20 日均線＝減碼或出場；收盤跌破月線且 RS5 &lt; 0＝出場。點 K 線可看個股的 RS5／20／60 與目前訊號。以上是策略規則整理，尚未用歷史資料回測。</p>`}
 function taiexCloses(){const L=S.lead;if(L&&L.d&&L.tx){if(!S.__txc||S.__txc.n!==L.d.length){const o={};L.d.forEach((d,i)=>{if(L.tx[i])o[d]=L.tx[i]});S.__txc={n:L.d.length,closes:o}}return S.__txc}return S.px.TAIEX}
 function rsSeries(){const sym=String(KSYM),T=taiexCloses();if(!sym.startsWith('K')||!T||!T.closes||!KB)return null;const td=Object.keys(T.closes).sort();
  const tAt=d=>{let lo=0,hi=td.length-1,k=-1;while(lo<=hi){const m=(lo+hi)>>1;if(td[m]<=d){k=m;lo=m+1}else hi=m-1}return k<0?null:T.closes[td[k]]};
- const v=KB.bars.map(b=>{const t=tAt(b.d);return t?b.c/t*1e4:null}),n=KMODE==='w'?10:50,hw=KMODE==='w'?52:250;
+ const v=KB.bars.map(b=>{const t=tAt(b.d);return t?b.c/t*1e4:null}),n=KMODE==='w'?10:20,hw=KMODE==='w'?52:250;
  const ma=v.map((_,i)=>{if(i+1<n)return null;const a=v.slice(i+1-n,i+1);return a.some(x=>x==null)?null:a.reduce((x,y)=>x+y,0)/n});
  const nh=v.map((q,i)=>q!=null&&i>=20&&q>=Math.max(...v.slice(Math.max(0,i-hw+1),i+1).filter(x=>x!=null))*0.9999);
  return {v,ma,nh,n}}
@@ -474,14 +480,19 @@ function rsSvg(){const R=rsSeries();if(!R)return '';const H0=rsHist();const [s0,
  <path d="${path(MA)}" fill="none" stroke="#b48cff" stroke-width="1.3" stroke-dasharray="5 3"/><path d="${path(V)}" fill="none" stroke="#5fd4c4" stroke-width="1.8"/>
  ${NH.map((h,i)=>h&&V[i]!=null?`<circle cx="${x(i).toFixed(1)}" cy="${y(V[i]).toFixed(1)}" r="${nar?5:3}" fill="#2ecc71"/>`:'').join('')}</svg>`}
 function rsBlock(){const sym=String(KSYM);if(!sym.startsWith('K'))return '';const code=sym.slice(1),P=S.px[sym],T=taiexCloses();if(!P||!T||!T.closes)return '';
- const ds=Object.keys(P.closes).filter(d=>T.closes[d]).sort().slice(-250);if(ds.length<30)return '';
- const v=ds.map(d=>P.closes[d]/T.closes[d]*1e4),N=v.length,ma=v.map((_,i)=>i>=49?v.slice(i-49,i+1).reduce((a,b)=>a+b,0)/50:null);
- const mx=Math.max(...v),last=v[N-1],isHi=last>=mx*0.995,pHi=Math.max(...ds.map(d=>P.closes[d])),pxHi=P.closes[ds[N-1]]>=pHi*0.995;
- const sig=isHi&&!pxHi?['#2ecc71','RS 線創新高、股價還沒：領先股特徵']:pxHi&&!isHi?['#f4c542','股價創新高、RS 線沒跟上：只是跟著大盤漲']:isHi&&pxHi?['#2ecc71','股價與 RS 線同創新高：強勢']:last<(ma[N-1]??last)?['#ff5a5f','RS 線在 50 日均線下：落後大盤']:['#8fd3ff','RS 線在 50 日均線上：強於大盤'];
- const rv=rsOf(code);
+ const ds=Object.keys(P.closes).filter(d=>T.closes[d]).sort();if(ds.length<70)return '';const N=ds.length,cl=ds.map(d=>P.closes[d]),tx=ds.map(d=>T.closes[d]),rl=cl.map((c,i)=>c/tx[i]);
+ const rsn=n=>((cl[N-1]/cl[N-1-n])/(tx[N-1]/tx[N-1-n])-1)*100,r5=rsn(5),r20=rsn(20),r60=rsn(60),sc=r5*.2+r20*.5+r60*.3;
+ const ma=(a,n,k=0)=>a.slice(a.length-n-k,a.length-k).reduce((x,y)=>x+y,0)/n,m20=ma(cl,20),m60=ma(cl,60),rm20=ma(rl,20);
+ const O=P.ohlc||{},hiOf=d=>O[d]?O[d][1]:P.closes[d],pHi=Math.max(...ds.slice(N-21,N-1).map(hiOf)),c=cl[N-1];
+ const rsHi=rl[N-1]>Math.max(...rl.slice(N-21,N-1)),pxBrk=c>pHi,near=c>=pHi*.95&&c<=pHi,trend=c>m20&&m20>m60&&m20>ma(cl,20,5),rsUp=rm20>ma(rl,20,5),allPos=r5>0&&r20>0&&r60>0;
+ const sig=r20<0&&rl[N-1]<rm20?['#ff5a5f','RS20 跌破 0 且 RS 線在 20 日均線下：相對轉弱，減碼或出場']:c<m20&&r5<0?['#ff5a5f','收盤跌破月線且 RS5 < 0：出場訊號']:
+  rsHi&&near&&allPos&&trend&&rsUp?['#2ecc71','提前轉強：RS 線創 20 日新高、股價距前高 5% 內尚未突破']:rsHi&&pxBrk?['#2ecc71','RS 線與股價同創 20 日新高：強勢突破']:
+  r5<0&&r20>0?['#f4c542','RS5 跌破 0：短線轉弱，提高警戒']:rl[N-1]>=rm20?['#8fd3ff','RS 線在 20 日均線上：強於大盤']:['#ff5a5f','RS 線在 20 日均線下：落後大盤'];
+ const rv=rsOf(code),sg=v=>`<b style="color:${v>=0?'#ff6b6b':'#2ecc71'}">${v>=0?'+':''}${v.toFixed(1)}</b>`;
  return `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><b>RS 線（相對加權）</b>${rv!=null?rsBadge(code):''}<span style="color:${sig[0]};font-size:13px">${sig[1]}</span></div>
+ <div style="display:flex;flex-wrap:wrap;gap:12px;font-size:13px;margin-top:4px"><span>RS5 ${sg(r5)}</span><span>RS20 ${sg(r20)}</span><span>RS60 ${sg(r60)}</span><span>綜合 ${sg(sc)}</span><span class="note">距 20 日高 ${((c/pHi-1)*100).toFixed(1)}%</span></div>
  <div id="k-rs" style="margin-top:4px"></div>
- <p class="note" style="font-size:12px;margin:2px 0 0">實線＝個股相對加權的累積漲跌（畫面最左邊那天為 0%，+20% 表示這段期間贏加權 20 個百分點）、虛線＝${KMODE==='w'?'10 週':'50 日'}均線、綠點＝RS 線一年新高；跟上方 K 線同步縮放、平移，移動任一張圖的指標，兩張圖會在同一天顯示日期，提示框也有當天的 RS 評分。RS 線往上＝跑贏加權；RS 線比股價先創新高常是領先股。${rv!=null?`RS 評分 ${rv}＝近半年加權報酬贏過全市場 ${rv}% 的股票。`:''}</p></div>`}
+ <p class="note" style="font-size:12px;margin:2px 0 0">RS5／RS20／RS60＝這檔比加權多漲（＋）或少漲（－）的百分點；綜合＝RS5×20%＋RS20×50%＋RS60×30%（資料到 ${ds[N-1]}）。圖：實線＝個股相對加權的累積漲跌（畫面最左邊那天為 0%）、虛線＝${KMODE==='w'?'10 週':'20 日'}均線、綠點＝RS 線一年新高；跟上方 K 線同步縮放、平移，移動任一張圖的指標，兩張圖會在同一天顯示日期，提示框也有當天的 RS 評分。${rv!=null?`RS 評分 ${rv}＝綜合分數贏過全市場 ${rv}% 的股票。`:''}</p></div>`}
 function renderHot(){const el=$('#hot-list');if(!el||!el.isConnected&&!document.body.contains(el))return;const H=S.hot;
  if(!H){el.innerHTML='<p class="note">資料累積中。</p>';return}
  let th=100;try{th=+(localStorage.getItem('hotCap')??100)}catch(e){}
@@ -1275,14 +1286,14 @@ function stampCards(){
  const rvM=mx(Object.values(S.rv||{}).map(x=>x&&x.m&&x.m[x.m.length-1]));
  const leadD=S.lead&&S.lead.d?S.lead.d[S.lead.d.length-1]:null,brD=S.breadth&&S.breadth.d?S.breadth.d[S.breadth.d.length-1]:null;
  const R=[['市場風險總評',dF],['建議：留在',dF],['資金轉往',dF],['評分明細',dF],['近 3 年警戒',leadD],['全球金融訊號',pxD('VIX','SPX','SOX','IXIC','DJI','DXY','TNX','GOLD','OIL')],['五層儀表板',dF],['過渡帶判斷',dF],['修復訊號',dF],['此刻重點',dF],['從訊號到行動',dF],
-  ['新題材偵測',S.hot&&S.hot.upd],['RS 強勢股',S.rs&&S.rs.date],['族群輪動',S.rot&&S.rot.upd],['前 5 名族群：月營收',rvM&&'營收 '+rvM],['月營收動能',rvM&&'營收 '+rvM],['國際領先轉弱',pxD('SOX','IXIC','SPX','KOSPI','TNX')],['台股內部健康度',mx([brD,S.otcma&&S.otcma.date])],['櫃買領先訊號',leadD],
+  ['新題材偵測',S.hot&&S.hot.upd],['RS 強勢股',S.rs&&S.rs.date],['RS 提前轉強',S.rs&&S.rs.date],['族群輪動',S.rot&&S.rot.upd],['前 5 名族群：月營收',rvM&&'營收 '+rvM],['月營收動能',rvM&&'營收 '+rvM],['國際領先轉弱',pxD('SOX','IXIC','SPX','KOSPI','TNX')],['台股內部健康度',mx([brD,S.otcma&&S.otcma.date])],['櫃買領先訊號',leadD],
   ['台股前 50 大權值股與外資',mx([fD,dF])],['左側的第一步',pxD('TAIEX')],['無觀察類股天數',S.obs&&S.obs.upd],['今日觀察類股',S.obs&&S.obs.upd],['族群性',S.obs&&S.obs.upd],['個股出現紀錄',S.obs&&S.obs.upd],['每日紀錄',S.obs&&S.obs.upd],
   ['前 50 大權值股水溫',fD],['冰水名單',fD],['冷水名單',fD],['50 檔明細',fD],['右側候選與型態判定',dF]];
  for(const h of document.querySelectorAll('.card h2')){
   if(h.dataset.t==null||h.id)h.dataset.t=[...h.childNodes].filter(n=>!(n.classList&&n.classList.contains('upd'))).map(n=>n.textContent).join('').trim();const t=h.dataset.t,m=h.id==='t-play-title'?[0,dF]:R.find(r=>t.startsWith(r[0]));if(!m)continue;
   let sp=h.querySelector('.upd');if(!sp){sp=document.createElement('span');sp.className='upd';sp.style.cssText='font-size:12px;font-weight:400;color:#8a93b8;margin-left:8px;white-space:nowrap';h.appendChild(sp)}
   const v=m[1];sp.textContent=v?(String(v).startsWith('營收')?String(v).replace(/-(\d+)$/,'/$1'):'更新 '+String(v).slice(5).replace('-','/')):'無資料'}}
-function render(){const mv=merged().v;renderW50();setTimeout(()=>{try{renderRisk();renderRiskHist()}catch(e){console.error(e)}},0);try{renderETF()}catch(e){console.error(e)}try{renderFrame(mv)}catch(e){console.error(e)}try{renderObs()}catch(e){console.error(e)}renderFive(mv);renderUS(mv);renderW20(mv);renderLead();renderIntl();renderInner();try{renderRev()}catch(e){console.error(e)}renderToday();renderLeft();renderRight();renderHold();renderMoney();try{renderHot()}catch(e){console.error(e)}try{renderRS()}catch(e){console.error(e)}setTimeout(()=>{try{addKBtns();addRsTags()}catch(e){}},0);setTimeout(()=>{try{stampCards()}catch(e){console.error(e)}},0)}
+function render(){const mv=merged().v;renderW50();setTimeout(()=>{try{renderRisk();renderRiskHist()}catch(e){console.error(e)}},0);try{renderETF()}catch(e){console.error(e)}try{renderFrame(mv)}catch(e){console.error(e)}try{renderObs()}catch(e){console.error(e)}renderFive(mv);renderUS(mv);renderW20(mv);renderLead();renderIntl();renderInner();try{renderRev()}catch(e){console.error(e)}renderToday();renderLeft();renderRight();renderHold();renderMoney();try{renderHot()}catch(e){console.error(e)}try{renderRS()}catch(e){console.error(e)}try{renderEarly()}catch(e){console.error(e)}setTimeout(()=>{try{addKBtns();addRsTags()}catch(e){}},0);setTimeout(()=>{try{stampCards()}catch(e){console.error(e)}},0)}
 
 
 // ---------- GitHub 版：讀 data/feed/bundle.json ----------

@@ -33,6 +33,8 @@ const out = dom.window.eval(`(()=>{
   v:{taiex:v.taiex,maint:v.maint,vix:v.vix,twvix:v.twvix,limitDown:v.limitDown,fiNet:v.fiNet,fiStreak:v.fiStreak,fiFut:v.fiFut,fund:v.fund}}})()`);
 // 新題材（市值 ≥100 億）
 const hot = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/feed/hot.json'), 'utf8'));
+let rsd={};try{rsd=JSON.parse(fs.readFileSync(path.join(ROOT, 'data/feed/rs.json'), 'utf8'))}catch(e){}
+out.early=(rsd.early||[]).filter(x=>!x.brk).slice(0,5).map(x=>x.n||x.c);
 out.hot = (hot.flags || []).map(f => ({ ind: f.ind, s: f.s.filter(x => !x.in && (x.cap || 0) >= 100).map(x => x.n) })).filter(f => f.s.length >= 3);
 // 前一交易日分數（比較用）
 const prev = fs.existsSync(path.join(ROOT, 'data/feed/summary.json')) ? JSON.parse(fs.readFileSync(path.join(ROOT, 'data/feed/summary.json'), 'utf8')) : null;
@@ -59,6 +61,7 @@ L.push(`加權 ${f(V.taiex, 0)}・維持率 ${f(V.maint, 1)}%・跌停 ${V.limit
 L.push(`外資 ${V.fiNet == null ? '—' : (V.fiNet > 0 ? '買超 ' : '賣超 ') + f(Math.abs(V.fiNet), 1) + ' 億'}（連 ${Math.abs(V.fiStreak || 0)} ${V.fiStreak > 0 ? '買' : '賣'}）・期貨淨 ${f(V.fiFut)} 口`);
 L.push(`三循環：${out.cyc ? out.cyc.lows + '／3 走到低點' : '—'}・櫃買${out.otc || '—'}`);
 if (out.top.length) L.push('族群前 5：' + out.top.map(t => `${t.n}${t.hot ? '（有量）' : ''}`).join('、'));
+if (out.early.length) L.push('RS 提前轉強（尚未突破）：' + out.early.join('、'));
 if (out.hot.length) L.push('新題材偵測（≥100 億）：' + out.hot.slice().sort((a, b) => b.s.length - a.s.length).slice(0, 4).map(h => `${h.ind} ${h.s.length} 檔`).join('、') + (out.hot.length > 4 ? ` 等 ${out.hot.length} 個產業` : ''));
 if (out.adv[0]) L.push('建議：' + out.adv[0]);
 out.text = L.join('\n');

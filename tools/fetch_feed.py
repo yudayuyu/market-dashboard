@@ -1338,6 +1338,9 @@ def klines():
     N = names()
     codes = list(R['stk'])
     codes += [x['code'] for x in load('s50')['list']]
+    for x in (load('rs') or {}).get('early') or []:
+        codes.append(x['c'])
+        N.setdefault(x['c'], x.get('n', ''))
     O = load('obs') or {}
     for day in (O.get('days') or {}).values():
         for k in ('main', 'minor'):
@@ -1374,40 +1377,17 @@ def klines():
 
 # ---------------------------------------------------------------- 10. RS 評分（全市場 1～99）
 
-@step('RS 評分（全市場近半年相對強弱）')
+@step('RS 評分（全市場波段相對強度）與提前轉強名單')
 def rs_rating():
-    L = load('lead')
-    days = L['d']
-    H = load('_ch', {'d': [], 'c': {}})
-    if not H['d']:
-        raise RuntimeError('沒有今日全市場收盤')
-    dl = H['d'][-1]
-    i = days.index(dl) if dl in days else len(days) - 1
-    refs = {k: days[i - k] for k in (21, 63, 126) if i - k >= 0}
-    C = load('_rs', {})
-    for k, d in refs.items():
-        if d not in C:
-            sn = snap(d)
-            if len(sn) < 1000:
-                raise RuntimeError('%s 全市場收盤不足' % d)
-            C[d] = {c: v[0] for c, v in sn.items() if re.match(r'^[1-9]\d{3}$', c)}
-    C = {d: v for d, v in C.items() if d in refs.values()}
-    save('_rs', C)
-    perf = {}
-    for code, cs in H['c'].items():
-        c0 = cs.get(dl)
-        if not c0:
-            continue
-        r = {}
-        for k, d in refs.items():
-            p = C.get(d, {}).get(code)
-            if p:
-                r[k] = c0 / p - 1
-        if 21 in r and 63 in r and 126 in r:
-            perf[code] = 0.2 * r[21] + 0.4 * r[63] + 0.4 * r[126]
-    order = sorted(perf, key=lambda c: perf[c])
-    n = len(order)
-    score = {c: max(1, min(99, int(j / (n - 1) * 98) + 1)) for j, c in enumerate(order)}
+    M = mkt_load()
+    dates = sorted(M)
+    TX = taiex_map()
+    i = len(dates) - 1
+    dl = dates[i]
+    sw = swing_scores(M, dates, i, TX)
+    if not sw:
+        raise RuntimeError('%s 資料不足' % dl)
+    score = pct_rank({c: v[0] for c, v in sw.items()})
     B = basic()
     R = load('rot')
     ing = {c for g in R['groups'] for c in g['s']}
@@ -1419,12 +1399,131 @@ def rs_rating():
         ind = IND.get(b.get('ind'), '其他')
         if ind == '生技醫療':
             continue
-        cap = round(b['sh'] * H['c'][c][dl] / 1e8) if b.get('sh') else None
-        by.setdefault(ind, []).append({'c': c, 'n': b.get('name', ''), 'rs': sc, 'cap': cap, 'r3': round((H['c'][c][dl] / C[refs[63]][c] - 1) * 100, 1), 'in': c in ing})
+        cap = round(b['sh'] * M[dl][c] / 1e8) if b.get('sh') else None
+        by.setdefault(ind, []).append({'c': c, 'n': b.get('name', ''), 'rs': sc, 'cap': cap, 'r3': sw[c][3], 'in': c in ing})
     top = sorted(({'ind': k, 's': sorted(v, key=lambda x: -(x['cap'] or 0))} for k, v in by.items()), key=lambda x: -len(x['s']))
-    save('rs', {'date': dl, 'n': n, 'refs': refs, 'r': score, 'top': top,
-                'rule': '近半年加權報酬（近 1 個月 20%、近 3 個月 40%、近 6 個月 40%）在全市場上市櫃股票中的百分位，1～99'})
-    LOG['note'].append('RS 評分：%d 檔，90 分以上 %d 檔' % (n, sum(1 for v in score.values() if v >= 90)))
+    early, chk = early_list(M, dates, TX, sw, B, ing)
+    save('rs', {'date': dl, 'n': len(score), 'r': score, 'x': {c: [v[1], v[2], v[3]] for c, v in sw.items()},
+                'top': top, 'early': early, 'chk': chk,
+                'rule': 'RS5／RS20／RS60＝個股相對加權的 5、20、60 日報酬差；綜合分數＝RS5×20%＋RS20×50%＋RS60×30%；RS 評分＝綜合分數在全市場上市櫃股票中的百分位，1～99'})
+    LOG['note'].append('RS 評分：%d 檔，90 分以上 %d 檔；提前轉強 %d 檔（初篩 %d）' % (len(score), sum(1 for v in score.values() if v >= 90), len(early), chk.get('pre', 0)))
+
+
+def taiex_map():
+    L = load('lead')
+    return {d: v for d, v in zip(L['d'], L['tx']) if v}
+
+
+def pct_rank(sc):
+    order = sorted(sc, key=lambda c: sc[c])
+    n = len(order)
+    return {c: max(1, min(99, int(j / (n - 1) * 98) + 1)) for j, c in enumerate(order)}
+
+
+def swing_scores(M, dates, i, TX):
+    """{代號: (綜合分數, RS5, RS20, RS60)}，RSn＝(個股 n 日報酬÷加權 n 日報酬－1)×100"""
+    if i < 60:
+        return None
+    t = dates[i]
+    tx = TX.get(t)
+    if not tx:
+        return None
+    out = {}
+    for code, c0 in M[t].items():
+        r = []
+        for n in (5, 20, 60):
+            d = dates[i - n]
+            p, q = M.get(d, {}).get(code), TX.get(d)
+            if not p or not q:
+                break
+            r.append(round(((c0 / p) / (tx / q) - 1) * 100, 2))
+        if len(r) == 3:
+            out[code] = (round(r[0] * .2 + r[1] * .5 + r[2] * .3, 2), r[0], r[1], r[2])
+    return out if len(out) >= 500 else None
+
+
+def early_pre(M, dates, TX, i):
+    """收盤價初篩：第 i 天出現「RS 線創 20 日新高、股價距 20 日高 5% 內但未突破」"""
+    sw = swing_scores(M, dates, i, TX)
+    if not sw:
+        return {}
+    ds = dates[i - 65:i + 1]
+    ma = lambda a, n, k=0: sum(a[len(a) - n - k:len(a) - k]) / n
+    out = {}
+    for code, v in sw.items():
+        sc, r5, r20, r60 = v
+        if not (r5 > 0 and r20 > 0 and r60 > 0 and sc > 0):
+            continue
+        cl = [M[d].get(code) for d in ds]
+        tx = [TX.get(d) for d in ds]
+        if None in cl or None in tx:
+            continue
+        rl = [c / t for c, t in zip(cl, tx)]
+        if rl[-1] <= max(rl[-21:-1]) or not ma(rl, 20) > ma(rl, 20, 5):
+            continue
+        c, m20, m60 = cl[-1], ma(cl, 20), ma(cl, 60)
+        if not (c > m20 > m60 and m20 > ma(cl, 20, 5)):
+            continue
+        hi = max(cl[-21:-1])
+        if hi * 0.95 <= c <= hi:
+            out[code] = v
+    return out
+
+
+def early_list(M, dates, TX, sw, B, ing, look=5):
+    """近 look 個交易日內出現提前轉強訊號的股票，依今天的綜合分數取前 20 名"""
+    i = len(dates) - 1
+    sig = {}
+    for j in range(i - look + 1, i + 1):
+        for code in early_pre(M, dates, TX, j):
+            sig[code] = dates[j]
+    pre = sorted((c for c in sig if c in sw), key=lambda c: -sw[c][0])
+    out, unit = [], None
+    for code in pre[:60]:
+        if len(out) >= 20:
+            break
+        try:
+            rows = cnyes_v('TWS:%s:STOCK' % code, 60)
+        except Exception:
+            continue
+        idx = [k for k, r in enumerate(rows) if r[0] == sig[code]]
+        if not idx or idx[0] < 21:
+            continue
+        k = idx[0]
+        hi = max(r[2] for r in rows[k - 20:k])
+        c = rows[k][4]
+        vs = [r[5] for r in rows]
+        va = sum(vs[k - 20:k]) / 20
+        if not (hi * 0.95 <= c <= hi) or not va or vs[k] < va:
+            continue
+        if unit is None:
+            unit = 1000 if va * c < 5e6 else 1
+        turn = sum(r[4] * r[5] for r in rows[k - 19:k + 1]) / 20 * unit
+        if turn < 3e7:
+            continue
+        b = B.get(code) or {}
+        ind = IND.get(b.get('ind'), '其他')
+        if ind == '生技醫療':
+            continue
+        now = rows[-1][4]
+        sc, r5, r20, r60 = sw[code]
+        out.append({'c': code, 'n': b.get('name', ''), 'ind': ind, 'sig': sig[code], 'sc': sc, 'rs5': r5, 'rs20': r20, 'rs60': r60,
+                    'dh': round((c / hi - 1) * 100, 1), 'hi': hi, 'brk': now > hi, 'vr': round(vs[k] / va, 2), 'turn': round(turn / 1e8, 2),
+                    'cap': round(b['sh'] * now / 1e8) if b.get('sh') else None, 'in': code in ing})
+    return out, {'pre': len(pre), 'unit': unit, 'look': look}
+
+
+def cnyes_v(sym, days):
+    now = int(time.time())
+    j = get('https://ws.api.cnyes.com/ws/api/v1/charting/history?resolution=D&symbol=%s&from=%d&to=%d' % (sym, now, now - days * 86400), gap=0.4)
+    d = j.get('data') or {}
+    out = []
+    for k, t in enumerate(d.get('t') or []):
+        o, h, l, c, v = (d.get(x)[k] if d.get(x) else None for x in ('o', 'h', 'l', 'c', 'v'))
+        if None in (o, h, l, c, v):
+            continue
+        out.append((datetime.fromtimestamp(t + 8 * 3600, timezone.utc).date().isoformat(), o, h, l, c, v))
+    return sorted(out)
 
 
 # ---------------------------------------------------------------- 11. 全市場收盤歷史（每月一檔）與每日 RS 評分歷史
@@ -1488,36 +1587,21 @@ def mkt_backfill(budget=900):
     LOG['note'].append('全市場收盤歷史：本次補 %d 天，尚缺 %d 天' % (n, left))
 
 
-def rs_scores(M, dates, i):
-    t = dates[i]
-    refs = {k: dates[i - k] for k in (21, 63, 126) if i - k >= 0}
-    if 126 not in refs:
-        return None
-    perf = {}
-    for code, c0 in M[t].items():
-        r = {}
-        for k, d in refs.items():
-            p = M.get(d, {}).get(code)
-            if p:
-                r[k] = c0 / p - 1
-        if 21 in r and 63 in r and 126 in r:
-            perf[code] = 0.2 * r[21] + 0.4 * r[63] + 0.4 * r[126]
-    order = sorted(perf, key=lambda c: perf[c])
-    n = len(order)
-    if n < 500:
-        return None
-    return {c: max(1, min(99, int(j / (n - 1) * 98) + 1)) for j, c in enumerate(order)}
+def rs_scores(M, dates, i, TX):
+    sw = swing_scores(M, dates, i, TX)
+    return pct_rank({c: v[0] for c, v in sw.items()}) if sw else None
 
 
 @step('RS 評分歷史（寫入各股 K 線檔）')
 def rs_history():
     M = mkt_load()
     dates = sorted(M)
-    if len(dates) < 130:
+    if len(dates) < 70:
         raise RuntimeError('全市場歷史只有 %d 天，還在回補' % len(dates))
+    TX = taiex_map()
     hist = {}
     for i in range(max(0, len(dates) - 260), len(dates)):
-        sc = rs_scores(M, dates, i)
+        sc = rs_scores(M, dates, i, TX)
         if sc:
             hist[dates[i]] = sc
     n = 0
@@ -1559,10 +1643,10 @@ def main():
     tpex_ohlc()
     sec_all()
     hot()
+    mkt_backfill()
     rs_rating()
     bk_weekly()
     klines()
-    mkt_backfill()
     rs_history()
     rv_create()
     fq_fill()

@@ -80,7 +80,7 @@ TABS = [
     ('risk', '風險總評', section('risk'), ['renderUS(merged().v)', 'renderRisk()', 'renderRiskHist()']),
     ('today', '全市場動向', today, ['renderFive(mv)', 'renderUS(mv)', 'renderIntl()', 'renderFrame(mv)', 'renderToday()']),
     ('tw', '領先指標', section('tw'), ['renderLead()', 'renderInner()']),
-    ('rot', '輪動', section('rot'), ['renderHot()', 'renderRS()', 'renderInner()', 'renderRev()']),
+    ('rot', '輪動', section('rot'), ['renderHot()', 'renderEarly()', 'renderRS()', 'renderInner()', 'renderRev()']),
     ('obs', '觀察類股', section('obs'), ['renderObs()']),
     ('w50', '權值50大', section('w50'), ['renderW20(mv)', 'renderW50()', 'renderRev()']),
     ('right', '右側', right, []),
