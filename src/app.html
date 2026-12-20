@@ -827,7 +827,7 @@ function kNote(){if(String(KSYM).startsWith('BK'))return kNoteBB();if(String(KSY
  st.push(`距近 3 月高點 -${dd.toFixed(1)}%`+(dd>=20?'（熊市級跌幅，非常態）':dd>=10?'（修正）':''));
  return `<div class="note" style="display:flex;gap:12px;flex-wrap:wrap;font-size:12px;margin-top:4px"><span style="color:#ff5a5f">■ 漲</span><span style="color:#2ecc71">■ 跌</span><span style="color:#f4c542">── 月線</span><span style="color:#5aa9ff">── 季線</span><span style="color:#c38bff">- - 年線</span></div>
  <p style="margin:8px 0 0"><b>非常態觀察：</b>${st.map(esc).join('；')}</p>
- <p class="note" style="margin:6px 0 0">${real>=n*.9?`開高低收為真實行情（${KSYM==='TAIEX'?'你的 GitHub 儀表板／證交所':KSYM==='TPEX'?'鉅亨網／櫃買中心':'Yahoo Finance'}）。`:real?`其中 ${real} 天為真實開高低收，其餘以收盤價組成。`:'目前只有收盤價：開盤用前一日收盤，影線為收盤高低，沒有盤中真實高低點。'}操作：拖曳左右平移、滑鼠滾輪或雙指縮放，也可按上方按鈕。</p>`;
+ <p class="note" style="margin:6px 0 0">${real>=n*.9?`開高低收為真實行情（${KSYM==='TAIEX'?'你的 GitHub 儀表板／證交所':KSYM==='TPEX'?'鉅亨網／櫃買中心':/^[KGQ]/.test(String(KSYM))?'鉅亨網':'Yahoo Finance'}）。`:real?`其中 ${real} 天為真實開高低收，其餘以收盤價組成。`:'目前只有收盤價：開盤用前一日收盤，影線為收盤高低，沒有盤中真實高低點。'}操作：拖曳左右平移、滑鼠滾輪或雙指縮放，也可按上方按鈕。</p>`;
 }
 function kDraw(){$('#k-chart').innerHTML=kSvg();const t=KB.bars.length,[a,b]=KV;$('#k-pan').max=Math.max(0,t-(b-a));$('#k-pan').value=a;$('#k-pan').disabled=(b-a)>=t}
 function kSet(span,end){const t=KB.bars.length;span=Math.max(10,Math.min(t,Math.round(span)));end=Math.max(span,Math.min(t,Math.round(end??KV[1])));KV=[end-span,end];kDraw()}
@@ -1078,7 +1078,7 @@ function rsOf(c){const v=S.rs&&S.rs.r?S.rs.r[c]:null;return v==null?null:v}
 function rsColor(v){return v>=90?'#ff7a45':v>=80?'#f4c542':v>=50?'#8fd3ff':'#6b7599'}
 function rsBadge(c){const v=rsOf(c);if(v==null)return '';const col=rsColor(v);return `<span class="rsb" style="color:${col};border:1px solid ${col}66;background:${col}14" title="RS 評分：全市場一年相對強弱排名">RS ${v}</span>`}
 function addRsTags(){if(!S.rs)return;
- for(const b of document.querySelectorAll('.kmini[data-sk]')){if(b.nextElementSibling&&b.nextElementSibling.classList.contains('rsb'))continue;const h=rsBadge(b.dataset.sk);if(h)b.insertAdjacentHTML('afterend',h)}
+ for(const b of document.querySelectorAll('.kmini[data-sk]')){if(b.closest('#rs-list')||b.nextElementSibling&&b.nextElementSibling.classList.contains('rsb'))continue;const h=rsBadge(b.dataset.sk);if(h)b.insertAdjacentHTML('afterend',h)}
  for(const b of document.querySelectorAll('.kmini[data-gk]')){if(b.textContent.trim()!=='族群 K'||(b.nextElementSibling&&b.nextElementSibling.classList.contains('rsb')))continue;const g=((S.rot&&S.rot.groups)||[]).find(x=>x.n===b.dataset.gk);if(!g)continue;const a=g.s.map(rsOf).filter(x=>x!=null);if(!a.length)continue;const v=Math.round(a.reduce((x,y)=>x+y,0)/a.length),col=rsColor(v);b.insertAdjacentHTML('afterend',`<span class="rsb" style="color:${col};border:1px solid ${col}66;background:${col}14" title="族群成分股 RS 評分平均">RS 均 ${v}</span>`)}}
 function renderRS(){const el=$('#rs-list');if(!el||!el.isConnected&&!document.body.contains(el))return;const R=S.rs;if(!R||!R.top){el.innerHTML='<p class="note">資料累積中。</p>';return}
  let th=100;try{th=+(localStorage.getItem('hotCap')??100)}catch(e){}
@@ -1087,7 +1087,7 @@ function renderRS(){const el=$('#rs-list');if(!el||!el.isConnected&&!document.bo
 function rsBlock(){const sym=String(KSYM);if(!sym.startsWith('K'))return '';const code=sym.slice(1),P=S.px[sym],T=S.px.TAIEX;if(!P||!T||!T.closes)return '';
  const ds=Object.keys(P.closes).filter(d=>T.closes[d]).sort().slice(-250);if(ds.length<30)return '';
  const v=ds.map(d=>P.closes[d]/T.closes[d]*1e4),N=v.length,ma=v.map((_,i)=>i>=49?v.slice(i-49,i+1).reduce((a,b)=>a+b,0)/50:null);
- const mx=Math.max(...v),mn=Math.min(...v),W=600,H=130,x=i=>8+i*(W-16)/(N-1),y=u=>8+(mx-u)/(mx-mn||1)*(H-24);
+ const mx=Math.max(...v),mn=Math.min(...v),W=600,H=200,x=i=>8+i*(W-16)/(N-1),y=u=>8+(mx-u)/(mx-mn||1)*(H-24);
  const hiI=v.indexOf(mx),last=v[N-1],isHi=last>=mx*0.995,pHi=Math.max(...ds.map(d=>P.closes[d])),pxHi=P.closes[ds[N-1]]>=pHi*0.995;
  const sig=isHi&&!pxHi?['#2ecc71','RS 線創新高、股價還沒：領先股特徵']:pxHi&&!isHi?['#f4c542','股價創新高、RS 線沒跟上：只是跟著大盤漲']:isHi&&pxHi?['#2ecc71','股價與 RS 線同創新高：強勢']:last<(ma[N-1]??last)?['#ff5a5f','RS 線在 50 日均線下：落後大盤']:['#8fd3ff','RS 線在 50 日均線上：強於大盤'];
  const rv=rsOf(code);
