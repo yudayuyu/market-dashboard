@@ -444,7 +444,7 @@ function addKBtns(){for(const a of document.querySelectorAll('a[data-fund]')){co
   const b=document.createElement('button');b.type='button';b.className='kmini';b.dataset.sk=a.dataset.fund;b.dataset.skn=t;b.textContent='K';nx.after(b)}}
 function rsOf(c){const v=S.rs&&S.rs.r?S.rs.r[c]:null;return v==null?null:v}
 function rsColor(v){return v>=90?'#ff7a45':v>=80?'#f4c542':v>=50?'#8fd3ff':'#6b7599'}
-function rsBadge(c){const v=rsOf(c);if(v==null)return '';const col=rsColor(v);return `<span class="rsb" style="color:${col};border:1px solid ${col}66;background:${col}14" title="RS 評分：全市場一年相對強弱排名">RS ${v}</span>`}
+function rsBadge(c){const v=rsOf(c);if(v==null)return '';const col=rsColor(v);return `<span class="rsb" style="color:${col};border:1px solid ${col}66;background:${col}14" title="RS 評分：全市場近半年相對強弱排名">RS ${v}</span>`}
 function addRsTags(){if(!S.rs)return;
  for(const b of document.querySelectorAll('.kmini[data-sk]')){if(b.closest('#rs-list')||b.nextElementSibling&&b.nextElementSibling.classList.contains('rsb'))continue;const h=rsBadge(b.dataset.sk);if(h)b.insertAdjacentHTML('afterend',h)}
  for(const b of document.querySelectorAll('.kmini[data-gk]')){if(b.textContent.trim()!=='族群 K'||(b.nextElementSibling&&b.nextElementSibling.classList.contains('rsb')))continue;const g=((S.rot&&S.rot.groups)||[]).find(x=>x.n===b.dataset.gk);if(!g)continue;const a=g.s.map(rsOf).filter(x=>x!=null);if(!a.length)continue;const v=Math.round(a.reduce((x,y)=>x+y,0)/a.length),col=rsColor(v);b.insertAdjacentHTML('afterend',`<span class="rsb" style="color:${col};border:1px solid ${col}66;background:${col}14" title="族群成分股 RS 評分平均">RS 均 ${v}</span>`)}}
@@ -481,7 +481,7 @@ function rsBlock(){const sym=String(KSYM);if(!sym.startsWith('K'))return '';cons
  const rv=rsOf(code);
  return `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><b>RS 線（相對加權）</b>${rv!=null?rsBadge(code):''}<span style="color:${sig[0]};font-size:13px">${sig[1]}</span></div>
  <div id="k-rs" style="margin-top:4px"></div>
- <p class="note" style="font-size:12px;margin:2px 0 0">實線＝個股相對加權的累積漲跌（畫面最左邊那天為 0%，+20% 表示這段期間贏加權 20 個百分點）、虛線＝${KMODE==='w'?'10 週':'50 日'}均線、綠點＝RS 線一年新高；跟上方 K 線同步縮放、平移，移動任一張圖的指標，兩張圖會在同一天顯示日期，提示框也有當天的 RS 評分。RS 線往上＝跑贏加權；RS 線比股價先創新高常是領先股。${rv!=null?`RS 評分 ${rv}＝一年加權報酬贏過全市場 ${rv}% 的股票。`:''}</p></div>`}
+ <p class="note" style="font-size:12px;margin:2px 0 0">實線＝個股相對加權的累積漲跌（畫面最左邊那天為 0%，+20% 表示這段期間贏加權 20 個百分點）、虛線＝${KMODE==='w'?'10 週':'50 日'}均線、綠點＝RS 線一年新高；跟上方 K 線同步縮放、平移，移動任一張圖的指標，兩張圖會在同一天顯示日期，提示框也有當天的 RS 評分。RS 線往上＝跑贏加權；RS 線比股價先創新高常是領先股。${rv!=null?`RS 評分 ${rv}＝近半年加權報酬贏過全市場 ${rv}% 的股票。`:''}</p></div>`}
 function renderHot(){const el=$('#hot-list');if(!el||!el.isConnected&&!document.body.contains(el))return;const H=S.hot;
  if(!H){el.innerHTML='<p class="note">資料累積中。</p>';return}
  let th=100;try{th=+(localStorage.getItem('hotCap')??100)}catch(e){}

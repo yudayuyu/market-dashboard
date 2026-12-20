@@ -1374,7 +1374,7 @@ def klines():
 
 # ---------------------------------------------------------------- 10. RS 評分（全市場 1～99）
 
-@step('RS 評分（全市場一年相對強弱）')
+@step('RS 評分（全市場近半年相對強弱）')
 def rs_rating():
     L = load('lead')
     days = L['d']
@@ -1383,7 +1383,7 @@ def rs_rating():
         raise RuntimeError('沒有今日全市場收盤')
     dl = H['d'][-1]
     i = days.index(dl) if dl in days else len(days) - 1
-    refs = {k: days[i - k] for k in (63, 126, 189, 252) if i - k >= 0}
+    refs = {k: days[i - k] for k in (21, 63, 126) if i - k >= 0}
     C = load('_rs', {})
     for k, d in refs.items():
         if d not in C:
@@ -1403,10 +1403,8 @@ def rs_rating():
             p = C.get(d, {}).get(code)
             if p:
                 r[k] = c0 / p - 1
-        if 63 in r and 126 in r:
-            r12 = r.get(252, r.get(189, r[126]))
-            r9 = r.get(189, r[126])
-            perf[code] = 0.4 * r[63] + 0.2 * r[126] + 0.2 * r9 + 0.2 * r12
+        if 21 in r and 63 in r and 126 in r:
+            perf[code] = 0.2 * r[21] + 0.4 * r[63] + 0.4 * r[126]
     order = sorted(perf, key=lambda c: perf[c])
     n = len(order)
     score = {c: max(1, min(99, int(j / (n - 1) * 98) + 1)) for j, c in enumerate(order)}
@@ -1425,7 +1423,7 @@ def rs_rating():
         by.setdefault(ind, []).append({'c': c, 'n': b.get('name', ''), 'rs': sc, 'cap': cap, 'r3': round((H['c'][c][dl] / C[refs[63]][c] - 1) * 100, 1), 'in': c in ing})
     top = sorted(({'ind': k, 's': sorted(v, key=lambda x: -(x['cap'] or 0))} for k, v in by.items()), key=lambda x: -len(x['s']))
     save('rs', {'date': dl, 'n': n, 'refs': refs, 'r': score, 'top': top,
-                'rule': '一年加權報酬（近 3 個月 40%，前三季各 20%）在全市場上市櫃股票中的百分位，1～99'})
+                'rule': '近半年加權報酬（近 1 個月 20%、近 3 個月 40%、近 6 個月 40%）在全市場上市櫃股票中的百分位，1～99'})
     LOG['note'].append('RS 評分：%d 檔，90 分以上 %d 檔' % (n, sum(1 for v in score.values() if v >= 90)))
 
 
@@ -1492,8 +1490,8 @@ def mkt_backfill(budget=900):
 
 def rs_scores(M, dates, i):
     t = dates[i]
-    refs = {k: dates[i - k] for k in (63, 126, 189, 252) if i - k >= 0}
-    if 63 not in refs or 126 not in refs:
+    refs = {k: dates[i - k] for k in (21, 63, 126) if i - k >= 0}
+    if 126 not in refs:
         return None
     perf = {}
     for code, c0 in M[t].items():
@@ -1502,10 +1500,8 @@ def rs_scores(M, dates, i):
             p = M.get(d, {}).get(code)
             if p:
                 r[k] = c0 / p - 1
-        if 63 in r and 126 in r:
-            r9 = r.get(189, r[126])
-            r12 = r.get(252, r9)
-            perf[code] = 0.4 * r[63] + 0.2 * r[126] + 0.2 * r9 + 0.2 * r12
+        if 21 in r and 63 in r and 126 in r:
+            perf[code] = 0.2 * r[21] + 0.4 * r[63] + 0.4 * r[126]
     order = sorted(perf, key=lambda c: perf[c])
     n = len(order)
     if n < 500:
