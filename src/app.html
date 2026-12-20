@@ -113,6 +113,8 @@ ul.why{margin:6px 0 0;padding-left:1.2em;font-size:14px}
 .kbtn{display:block;margin-top:4px;min-height:30px;padding:2px 10px;font-size:12px;border-radius:6px}
 #kdlg{border:0;border-radius:12px;padding:0;background:var(--bg2,#14204a);color:var(--ink);width:min(760px,96vw);max-height:92vh}
 #kdlg::backdrop{background:#000a}
+#kdlg.max{width:100vw;max-width:100vw;height:100vh;max-height:100vh;border-radius:0;margin:0}
+#kdlg.max .kb{max-width:1400px;margin:0 auto}
 @media(max-width:600px){nav.tabs a{font-size:12.5px;padding:6px 1px;line-height:1.25;text-align:center;word-break:keep-all}nav.tabs a[data-v=today]{flex:1.25}}
 
 a[data-fund],.card a:not([class]),dialog a:not([class]),.card a:not([class]):visited{color:#ffd166;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}
@@ -631,7 +633,7 @@ a[data-fund],.card a:not([class]),dialog a:not([class]),.card a:not([class]):vis
 </main>
 
 <dialog id="fdlg" aria-labelledby="f-title"><div class="kh"><b id="f-title" style="font-size:17px"></b><button type="button" id="f-close" aria-label="關閉">✕</button></div><div class="kb" id="f-body"></div></dialog>
-<dialog id="kdlg" aria-labelledby="k-title"><div class="kh"><b id="k-title" style="font-size:17px"></b><button type="button" id="k-close" aria-label="關閉">✕</button></div><div class="kb"><div class="seg row" style="gap:6px;margin-bottom:8px"></div><div id="k-body"></div></div></dialog>
+<dialog id="kdlg" aria-labelledby="k-title"><div class="kh"><b id="k-title" style="font-size:17px"></b><span style="flex:1"></span><button type="button" id="k-max" aria-label="放到最大" title="放到最大" style="margin-right:6px">⛶</button><button type="button" id="k-close" aria-label="關閉">✕</button></div><div class="kb"><div class="seg row" style="gap:6px;margin-bottom:8px"></div><div id="k-body"></div></div></dialog>
 <script>
 {
 // ---------- utils ----------
@@ -829,17 +831,18 @@ function kNote(){if(String(KSYM).startsWith('BK'))return kNoteBB();if(String(KSY
  <p style="margin:8px 0 0"><b>非常態觀察：</b>${st.map(esc).join('；')}</p>
  <p class="note" style="margin:6px 0 0">${real>=n*.9?`開高低收為真實行情（${KSYM==='TAIEX'?'你的 GitHub 儀表板／證交所':KSYM==='TPEX'?'鉅亨網／櫃買中心':/^[KGQ]/.test(String(KSYM))?'鉅亨網':'Yahoo Finance'}）。`:real?`其中 ${real} 天為真實開高低收，其餘以收盤價組成。`:'目前只有收盤價：開盤用前一日收盤，影線為收盤高低，沒有盤中真實高低點。'}操作：拖曳左右平移、滑鼠滾輪或雙指縮放，也可按上方按鈕。</p>`;
 }
-function kDraw(){$('#k-chart').innerHTML=kSvg();const t=KB.bars.length,[a,b]=KV;$('#k-pan').max=Math.max(0,t-(b-a));$('#k-pan').value=a;$('#k-pan').disabled=(b-a)>=t}
+function kDraw(){$('#k-chart').innerHTML=kSvg();try{const r=document.getElementById('k-rs');if(r)r.innerHTML=rsSvg()}catch(e){console.error(e)}const t=KB.bars.length,[a,b]=KV;$('#k-pan').max=Math.max(0,t-(b-a));$('#k-pan').value=a;$('#k-pan').disabled=(b-a)>=t}
 function kSet(span,end){const t=KB.bars.length;span=Math.max(10,Math.min(t,Math.round(span)));end=Math.max(span,Math.min(t,Math.round(end??KV[1])));KV=[end-span,end];kDraw()}
 function openK(){const d=$('#kdlg');const isBK=/^(BK|RC)/.test(String(KSYM));KB=kBars(KSYM,KMODE);const t=KB.bars.length;const def=String(KSYM).startsWith('RC')?Math.min(t,innerWidth<600?60:t):isBK?t:KMODE==='w'?Math.min(t,104):Math.min(t,250);KV=[t-def,t];
  $('#k-title').textContent=KNM+' K 線';
  $('#kdlg .seg').innerHTML=isBK?'<span class="note">週 K</span><span style="flex:1"></span>'+[['52','1年'],['104','2年'],['260','5年'],['all','全部']].map(([n,tt])=>`<button type="button" data-kr="${n}">${tt}</button>`).join('')+'<button type="button" data-kz="out" aria-label="縮小">－</button><button type="button" data-kz="in" aria-label="放大">＋</button>':[['d','日K'],['w','週K']].map(([m,tt])=>`<button type="button" data-km="${m}" class="${KMODE===m?'on':''}">${tt}</button>`).join('')+'<span style="flex:1"></span>'+(KMODE==='w'?[['26','半年'],['52','1年'],['all','全部']]:[['21','1月'],['63','3月'],['126','半年'],['250','1年'],['all','全部']]).map(([n,tt])=>`<button type="button" data-kr="${n}">${tt}</button>`).join('')+'<button type="button" data-kz="out" aria-label="縮小">－</button><button type="button" data-kz="in" aria-label="放大">＋</button>';
- $('#k-body').innerHTML='<div id="k-chart"></div><input type="range" id="k-pan" min="0" step="1" style="width:100%;margin-top:6px" aria-label="平移">'+kNote()+(()=>{try{return rsBlock()}catch(e){return ''}})();kDraw();if(!d.open)d.showModal()}
+ $('#k-body').innerHTML='<div id="k-chart"></div><input type="range" id="k-pan" min="0" step="1" style="width:100%;margin-top:6px" aria-label="平移">'+(()=>{try{return rsBlock()}catch(e){return ''}})()+kNote();kDraw();if(!d.open)d.showModal()}
 document.addEventListener('click',e=>{const rk=e.target.closest('[data-rck]');if(rk){openRC(rk.dataset.rck);return}const b=e.target.closest('[data-k]');if(b){KSYM=b.dataset.k;KNM=b.dataset.kn;KMODE='d';openK();return}
  const m=e.target.closest('[data-km]');if(m){KMODE=m.dataset.km;openK();return}
  const r=e.target.closest('[data-kr]');if(r){kSet(r.dataset.kr==='all'?KB.bars.length:+r.dataset.kr,KB.bars.length);return}
  const z=e.target.closest('[data-kz]');if(z){const sp=KV[1]-KV[0];kSet(z.dataset.kz==='in'?sp/1.5:sp*1.5);return}
- if(e.target.closest('#k-close')||e.target.id==='kdlg')$('#kdlg').close()});
+ if(e.target.closest('#k-max')){const d=$('#kdlg'),on=d.classList.toggle('max');e.target.closest('#k-max').textContent=on?'🗗':'⛶';e.target.closest('#k-max').title=on?'還原大小':'放到最大';return}
+ if(e.target.closest('#k-close')||e.target.id==='kdlg'){$('#kdlg').close();$('#kdlg').classList.remove('max');const mb=$('#k-max');if(mb)mb.textContent='⛶'}});
 document.addEventListener('input',e=>{if(e.target.id==='k-pan'){const sp=KV[1]-KV[0];kSet(sp,+e.target.value+sp)}});
 document.addEventListener('wheel',e=>{const sv=e.target.closest&&e.target.closest('#k-svg');if(!sv)return;e.preventDefault();const r=sv.getBoundingClientRect(),f=(e.clientX-r.left)/r.width,sp=KV[1]-KV[0],ns=Math.max(10,Math.min(KB.bars.length,Math.round(sp*(e.deltaY>0?1.2:1/1.2))));const pivot=KV[0]+f*sp;kSet(ns,pivot+(1-f)*ns)},{passive:false});
 {const P=new Map();let st=null;
@@ -1084,16 +1087,32 @@ function renderRS(){const el=$('#rs-list');if(!el||!el.isConnected&&!document.bo
  let th=100;try{th=+(localStorage.getItem('hotCap')??100)}catch(e){}
  const F=R.top.map(f=>({...f,s:f.s.filter(x=>x.cap==null?th===0:x.cap>=th)})).filter(f=>f.s.length).sort((a,b)=>b.s.length-a.s.length);
  el.innerHTML=`<p class="note" style="margin:0 0 6px">市值門檻 ${th?th+' 億':'全部'}（在上方新題材偵測切換）・共 ${F.reduce((a,f)=>a+f.s.length,0)} 檔</p>`+(F.length?F.map(f=>`<div style="margin:6px 0;padding:8px;border-radius:8px;border:1px solid #ff7a4555;background:rgba(255,122,69,.06)"><b>${esc(f.ind)}</b>　${f.s.length} 檔<div class="note" style="margin-top:4px">${f.s.map(x=>`${x.in?'':'⚠ '}${esc(x.c)} ${esc(x.n)}（RS ${x.rs}・3 個月 ${x.r3>=0?'+':''}${x.r3}%${x.cap!=null?'・'+(x.cap>=10000?(x.cap/10000).toFixed(1)+' 兆':x.cap+' 億'):''}）<button type="button" class="kmini" data-sk="${esc(x.c)}" data-skn="${esc(x.n)}">K</button>`).join('　')}</div></div>`).join(''):'<p class="note">這個市值門檻以上沒有 RS 90 分以上的股票。</p>')+`<p class="note" style="margin-top:6px">資料日 ${esc(R.date||'')}・全市場 ${R.n||'—'} 檔</p>`}
-function rsBlock(){const sym=String(KSYM);if(!sym.startsWith('K'))return '';const code=sym.slice(1),P=S.px[sym],T=S.px.TAIEX;if(!P||!T||!T.closes)return '';
+function taiexCloses(){const L=S.lead;if(L&&L.d&&L.tx){if(!S.__txc||S.__txc.n!==L.d.length){const o={};L.d.forEach((d,i)=>{if(L.tx[i])o[d]=L.tx[i]});S.__txc={n:L.d.length,closes:o}}return S.__txc}return S.px.TAIEX}
+function rsSeries(){const sym=String(KSYM),T=taiexCloses();if(!sym.startsWith('K')||!T||!T.closes||!KB)return null;const td=Object.keys(T.closes).sort();
+ const tAt=d=>{let lo=0,hi=td.length-1,k=-1;while(lo<=hi){const m=(lo+hi)>>1;if(td[m]<=d){k=m;lo=m+1}else hi=m-1}return k<0?null:T.closes[td[k]]};
+ const v=KB.bars.map(b=>{const t=tAt(b.d);return t?b.c/t*1e4:null}),n=KMODE==='w'?10:50,hw=KMODE==='w'?52:250;
+ const ma=v.map((_,i)=>{if(i+1<n)return null;const a=v.slice(i+1-n,i+1);return a.some(x=>x==null)?null:a.reduce((x,y)=>x+y,0)/n});
+ const nh=v.map((q,i)=>q!=null&&i>=20&&q>=Math.max(...v.slice(Math.max(0,i-hw+1),i+1).filter(x=>x!=null))*0.9999);
+ return {v,ma,nh,n}}
+function rsSvg(){const R=rsSeries();if(!R)return '';const [s0,s1]=KV,B=KB.bars.slice(s0,s1),V=R.v.slice(s0,s1),MA=R.ma.slice(s0,s1),NH=R.nh.slice(s0,s1);
+ const all=[...V,...MA].filter(x=>x!=null);if(!all.length)return '';
+ const nar=innerWidth<600,FS=nar?20:11,W=720,H=nar?260:130,PL=6,PR=nar?96:58,PT=8,PB=nar?30:18,N=B.length,bw=(W-PL-PR)/N,lo=Math.min(...all),hi=Math.max(...all);
+ const x=i=>PL+bw*(i+.5),y=q=>PT+(H-PT-PB)*(1-(q-lo)/((hi-lo)||1));
+ const path=a=>{let d='',pen=false;a.forEach((q,i)=>{if(q==null){pen=false;return}d+=(pen?'L':'M')+x(i).toFixed(1)+' '+y(q).toFixed(1);pen=true});return d};
+ const ticks=[0,.5,1].map(t=>lo+(hi-lo)*t);
+ return `<svg viewBox="0 0 ${W} ${H}"${hxAttr(B.map((b,i)=>x(i)),B.map((b,i)=>`${b.d}\nRS ${V[i]==null?'—':V[i].toFixed(1)}${MA[i]!=null?'　均線 '+MA[i].toFixed(1):''}${NH[i]?'\n一年新高':''}`),PT,H-PB)} style="width:100%;height:auto;display:block" role="img" aria-label="RS 線">
+ ${ticks.map(t=>`<line x1="${PL}" x2="${W-PR}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${W-PR+4}" y="${y(t)+4}" font-size="${FS}" fill="var(--mut)">${t.toFixed(1)}</text>`).join('')}
+ <path d="${path(MA)}" fill="none" stroke="#b48cff" stroke-width="1.3" stroke-dasharray="5 3"/><path d="${path(V)}" fill="none" stroke="#5fd4c4" stroke-width="1.8"/>
+ ${NH.map((h,i)=>h?`<circle cx="${x(i).toFixed(1)}" cy="${y(V[i]).toFixed(1)}" r="${nar?5:3}" fill="#2ecc71"/>`:'').join('')}</svg>`}
+function rsBlock(){const sym=String(KSYM);if(!sym.startsWith('K'))return '';const code=sym.slice(1),P=S.px[sym],T=taiexCloses();if(!P||!T||!T.closes)return '';
  const ds=Object.keys(P.closes).filter(d=>T.closes[d]).sort().slice(-250);if(ds.length<30)return '';
  const v=ds.map(d=>P.closes[d]/T.closes[d]*1e4),N=v.length,ma=v.map((_,i)=>i>=49?v.slice(i-49,i+1).reduce((a,b)=>a+b,0)/50:null);
- const mx=Math.max(...v),mn=Math.min(...v),W=600,H=200,x=i=>8+i*(W-16)/(N-1),y=u=>8+(mx-u)/(mx-mn||1)*(H-24);
- const hiI=v.indexOf(mx),last=v[N-1],isHi=last>=mx*0.995,pHi=Math.max(...ds.map(d=>P.closes[d])),pxHi=P.closes[ds[N-1]]>=pHi*0.995;
+ const mx=Math.max(...v),last=v[N-1],isHi=last>=mx*0.995,pHi=Math.max(...ds.map(d=>P.closes[d])),pxHi=P.closes[ds[N-1]]>=pHi*0.995;
  const sig=isHi&&!pxHi?['#2ecc71','RS 線創新高、股價還沒：領先股特徵']:pxHi&&!isHi?['#f4c542','股價創新高、RS 線沒跟上：只是跟著大盤漲']:isHi&&pxHi?['#2ecc71','股價與 RS 線同創新高：強勢']:last<(ma[N-1]??last)?['#ff5a5f','RS 線在 50 日均線下：落後大盤']:['#8fd3ff','RS 線在 50 日均線上：強於大盤'];
  const rv=rsOf(code);
  return `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><b>RS 線（個股 ÷ 加權）</b>${rv!=null?rsBadge(code):''}<span style="color:${sig[0]};font-size:13px">${sig[1]}</span></div>
- <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;margin-top:4px" data-hx="rs"><polyline fill="none" stroke="#b48cff" stroke-dasharray="4 3" stroke-width="1.2" points="${ma.map((u,i)=>u==null?'':x(i).toFixed(1)+','+y(u).toFixed(1)).join(' ')}"/><polyline fill="none" stroke="#5fd4c4" stroke-width="1.8" points="${v.map((u,i)=>x(i).toFixed(1)+','+y(u).toFixed(1)).join(' ')}"/><circle cx="${x(hiI)}" cy="${y(mx)}" r="3.5" fill="#2ecc71"/><text x="${W-8}" y="${H-4}" text-anchor="end" font-size="11" fill="#8a93b8">${ds[0].slice(2).replace(/-/g,'/')} ～ ${ds[N-1].slice(2).replace(/-/g,'/')}・實線 RS、虛線 50 日均線、綠點＝一年新高</text></svg>
- <p class="note" style="font-size:12px;margin:2px 0 0">RS 線往上＝跑贏加權；RS 線比股價先創新高常是領先股。${rv!=null?`RS 評分 ${rv}＝一年加權報酬贏過全市場 ${rv}% 的股票。`:''}</p></div>`}
+ <div id="k-rs" style="margin-top:4px"></div>
+ <p class="note" style="font-size:12px;margin:2px 0 0">實線＝RS、虛線＝${KMODE==='w'?'10 週':'50 日'}均線、綠點＝RS 一年新高；跟上方 K 線同步縮放、平移，手指或滑鼠移到圖上可看日期與數值。RS 線往上＝跑贏加權；RS 線比股價先創新高常是領先股。${rv!=null?`RS 評分 ${rv}＝一年加權報酬贏過全市場 ${rv}% 的股票。`:''}</p></div>`}
 function renderHot(){const el=$('#hot-list');if(!el||!el.isConnected&&!document.body.contains(el))return;const H=S.hot;
  if(!H){el.innerHTML='<p class="note">資料累積中。</p>';return}
  let th=100;try{th=+(localStorage.getItem('hotCap')??100)}catch(e){}
