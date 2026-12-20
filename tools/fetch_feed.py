@@ -1338,7 +1338,8 @@ def klines():
     N = names()
     codes = list(R['stk'])
     codes += [x['code'] for x in load('s50')['list']]
-    for x in (load('rs') or {}).get('early') or []:
+    RS = load('rs') or {}
+    for x in (RS.get('early') or []) + [y for f in RS.get('top') or [] for y in f['s']] + [y for f in (load('hot') or {}).get('flags') or [] for y in f['s']]:
         codes.append(x['c'])
         N.setdefault(x['c'], x.get('n', ''))
     O = load('obs') or {}
