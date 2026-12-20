@@ -1429,6 +1429,114 @@ def rs_rating():
     LOG['note'].append('RS 評分：%d 檔，90 分以上 %d 檔' % (n, sum(1 for v in score.values() if v >= 90)))
 
 
+# ---------------------------------------------------------------- 11. 全市場收盤歷史（每月一檔）與每日 RS 評分歷史
+
+MDIR = os.path.join(FEED, 'mkt')
+
+
+def mkt_load():
+    out = {}
+    for p in sorted(glob.glob(os.path.join(MDIR, '*.json'))):
+        try:
+            m = json.load(open(p, encoding='utf-8'))
+        except Exception:
+            continue
+        for j, d in enumerate(m['d']):
+            out[d] = {c: v[j] for c, v in m['c'].items() if j < len(v) and v[j] is not None}
+    return out
+
+
+def mkt_save(day_map):
+    os.makedirs(MDIR, exist_ok=True)
+    by = {}
+    for d, cs in day_map.items():
+        by.setdefault(d[:7], {})[d] = cs
+    for ym, days in by.items():
+        ds = sorted(days)
+        codes = sorted({c for v in days.values() for c in v})
+        m = {'d': ds, 'c': {c: [days[d].get(c) for d in ds] for c in codes}}
+        with open(os.path.join(MDIR, ym + '.json'), 'w', encoding='utf-8') as f:
+            json.dump(m, f, ensure_ascii=False, separators=(',', ':'))
+
+
+@step('全市場收盤歷史回補（RS 歷史用）')
+def mkt_backfill(budget=900):
+    L = load('lead')
+    want = L['d'][-520:]
+    M = mkt_load()
+    H = load('_ch', {'d': [], 'c': {}})
+    for d in H['d']:
+        if d not in M:
+            M[d] = {c: v[d] for c, v in H['c'].items() if v.get(d) and re.match(r'^[1-9]\d{3}$', c)}
+    for d, cs in load('_rs', {}).items():
+        M.setdefault(d, cs)
+    miss = [d for d in reversed(want) if d not in M]
+    t0, n = time.time(), 0
+    changed = {}
+    for d in miss:
+        if time.time() - t0 > budget:
+            break
+        sn = snap(d)
+        time.sleep(1.5)
+        if len(sn) < 1000:
+            continue
+        cs = {c: v[0] for c, v in sn.items() if re.match(r'^[1-9]\d{3}$', c)}
+        M[d] = cs
+        n += 1
+        if n % 20 == 0:
+            mkt_save(M)
+    mkt_save(M)
+    left = len([d for d in want if d not in M])
+    LOG['note'].append('全市場收盤歷史：本次補 %d 天，尚缺 %d 天' % (n, left))
+
+
+def rs_scores(M, dates, i):
+    t = dates[i]
+    refs = {k: dates[i - k] for k in (63, 126, 189, 252) if i - k >= 0}
+    if 63 not in refs or 126 not in refs:
+        return None
+    perf = {}
+    for code, c0 in M[t].items():
+        r = {}
+        for k, d in refs.items():
+            p = M.get(d, {}).get(code)
+            if p:
+                r[k] = c0 / p - 1
+        if 63 in r and 126 in r:
+            r9 = r.get(189, r[126])
+            r12 = r.get(252, r9)
+            perf[code] = 0.4 * r[63] + 0.2 * r[126] + 0.2 * r9 + 0.2 * r12
+    order = sorted(perf, key=lambda c: perf[c])
+    n = len(order)
+    if n < 500:
+        return None
+    return {c: max(1, min(99, int(j / (n - 1) * 98) + 1)) for j, c in enumerate(order)}
+
+
+@step('RS 評分歷史（寫入各股 K 線檔）')
+def rs_history():
+    M = mkt_load()
+    dates = sorted(M)
+    if len(dates) < 130:
+        raise RuntimeError('全市場歷史只有 %d 天，還在回補' % len(dates))
+    hist = {}
+    for i in range(max(0, len(dates) - 260), len(dates)):
+        sc = rs_scores(M, dates, i)
+        if sc:
+            hist[dates[i]] = sc
+    n = 0
+    for p in glob.glob(os.path.join(KDIR, '*.json')):
+        code = os.path.basename(p)[:-5]
+        if not re.match(r'^\d{4}$', code):
+            continue
+        k = json.load(open(p, encoding='utf-8'))
+        k['rs'] = {d: sc[code] for d, sc in sorted(hist.items()) if code in sc}
+        with open(p, 'w', encoding='utf-8') as f:
+            json.dump(k, f, ensure_ascii=False, separators=(',', ':'))
+        n += 1
+    LOG['note'].append('RS 評分歷史：%d 天（%s～%s），寫入 %d 檔' % (len(hist), min(hist) if hist else '—', max(hist) if hist else '—', n))
+
+
 # ---------------------------------------------------------------- 主程式
 
 def main():
@@ -1458,6 +1566,8 @@ def main():
     rs_rating()
     bk_weekly()
     klines()
+    mkt_backfill()
+    rs_history()
     rv_create()
     fq_fill()
     # 國安基金：沿用前一天的設定（人工判斷）
