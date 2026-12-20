@@ -1388,6 +1388,12 @@ def rs_rating():
     if not sw:
         raise RuntimeError('%s 資料不足' % dl)
     score = pct_rank({c: v[0] for c, v in sw.items()})
+    yr = dates[-250:]
+    hd = {}
+    for c in sw:
+        hs = [M[d][c] for d in yr if M[d].get(c)]
+        if hs:
+            hd[c] = round((M[dl][c] / max(hs) - 1) * 100, 1)
     B = basic()
     R = load('rot')
     ing = {c for g in R['groups'] for c in g['s']}
@@ -1400,10 +1406,13 @@ def rs_rating():
         if ind == '生技醫療':
             continue
         cap = round(b['sh'] * M[dl][c] / 1e8) if b.get('sh') else None
-        by.setdefault(ind, []).append({'c': c, 'n': b.get('name', ''), 'rs': sc, 'cap': cap, 'r3': sw[c][3], 'in': c in ing})
+        by.setdefault(ind, []).append({'c': c, 'n': b.get('name', ''), 'rs': sc, 'cap': cap, 'r3': sw[c][3], 'hd': hd.get(c), 'in': c in ing})
     top = sorted(({'ind': k, 's': sorted(v, key=lambda x: -(x['cap'] or 0))} for k, v in by.items()), key=lambda x: -len(x['s']))
     early, chk = early_list(M, dates, TX, sw, B, ing)
-    save('rs', {'date': dl, 'n': len(score), 'r': score, 'x': {c: [v[1], v[2], v[3]] for c, v in sw.items()},
+    for x in early:
+        x['hd'] = hd.get(x['c'])
+        x['rs'] = score.get(x['c'])
+    save('rs', {'date': dl, 'n': len(score), 'r': score, 'x': {c: [v[1], v[2], v[3], hd.get(c)] for c, v in sw.items()},
                 'top': top, 'early': early, 'chk': chk,
                 'rule': 'RS5／RS20／RS60＝個股相對加權的 5、20、60 日報酬差；綜合分數＝RS5×20%＋RS20×50%＋RS60×30%；RS 評分＝綜合分數在全市場上市櫃股票中的百分位，1～99'})
     LOG['note'].append('RS 評分：%d 檔，90 分以上 %d 檔；提前轉強 %d 檔（初篩 %d）' % (len(score), sum(1 for v in score.values() if v >= 90), len(early), chk.get('pre', 0)))
