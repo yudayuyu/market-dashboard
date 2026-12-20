@@ -2,10 +2,11 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>輪動｜非常態市場觀察</title>
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Text:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=f67343ae"></head>
+<link rel="stylesheet" href="assets/app.css?v=5c92fcbb"></head>
 <body data-tab="rot"><main>
 <section class="view on" id="v-rot">
 <div class="card" id="t-hot"><h2>新題材偵測</h2><p class="note" style="margin:0 0 6px">每天掃描全市場：近 20 個交易日上漲，且漲幅 ≥25% 或近 5 日漲停 2 次以上的股票，依官方產業分組。同產業有 3 檔以上不在概念股族群名單時列出，代表可能有新題材。</p><div id="hot-list"></div></div>
+<div class="card" id="t-rs"><h2>RS 強勢股（評分 90 以上）</h2><p class="note" style="margin:0 0 6px">RS 評分＝過去一年加權報酬（近 3 個月佔 40%，前三季各 20%）在全市場上市櫃約 1,900 檔中的排名，1～99 分；90 分以上＝贏過 9 成股票。依產業分組，市值門檻與新題材偵測相同。⚠ ＝不在族群名單。</p><div id="rs-list"></div></div>
 <div class="card" id="t-rot">
  <div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">族群輪動：資金往哪裡去</h2><span class="note" id="rt-date"></span></div>
  <p class="note" style="margin:4px 0 0;font-size:13px">每一列是一個類股或族群，每一格是一週的「4 週漲幅排名」。列的順序先看<b>強勢類型</b>：持續強勢（修正時也撐住）排最上面，其次轉強、跌深反彈、弱勢；右欄「↑↓」是 4 週排名變化。</p>
@@ -21,10 +22,10 @@
 </main>
 <dialog id="fdlg" aria-labelledby="f-title"><div class="kh"><b id="f-title" style="font-size:17px"></b><button type="button" id="f-close" aria-label="關閉">✕</button></div><div class="kb" id="f-body"></div></dialog>
 <dialog id="kdlg" aria-labelledby="k-title"><div class="kh"><b id="k-title" style="font-size:17px"></b><button type="button" id="k-close" aria-label="關閉">✕</button></div><div class="kb"><div class="seg row" style="gap:6px;margin-bottom:8px"></div><div id="k-body"></div></div></dialog>
-<script src="assets/core.js?v=f67343ae"></script>
+<script src="assets/core.js?v=5c92fcbb"></script>
 <script>
 // 這個分頁自己的繪圖；出錯只影響這一頁
-window.TAB_CALLS=[mv=>renderHot(),mv=>renderInner(),mv=>renderRev()];
+window.TAB_CALLS=[mv=>renderHot(),mv=>renderRS(),mv=>renderInner(),mv=>renderRev()];
 
 </script>
 </body></html>

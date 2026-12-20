@@ -1372,6 +1372,63 @@ def klines():
     LOG['note'].append('日 K 更新 %d 檔%s' % (n, '；失敗 ' + ','.join(bad[:20]) if bad else ''))
 
 
+# ---------------------------------------------------------------- 10. RS 評分（全市場 1～99）
+
+@step('RS 評分（全市場一年相對強弱）')
+def rs_rating():
+    L = load('lead')
+    days = L['d']
+    H = load('_ch', {'d': [], 'c': {}})
+    if not H['d']:
+        raise RuntimeError('沒有今日全市場收盤')
+    dl = H['d'][-1]
+    i = days.index(dl) if dl in days else len(days) - 1
+    refs = {k: days[i - k] for k in (63, 126, 189, 252) if i - k >= 0}
+    C = load('_rs', {})
+    for k, d in refs.items():
+        if d not in C:
+            sn = snap(d)
+            if len(sn) < 1000:
+                raise RuntimeError('%s 全市場收盤不足' % d)
+            C[d] = {c: v[0] for c, v in sn.items() if re.match(r'^[1-9]\d{3}$', c)}
+    C = {d: v for d, v in C.items() if d in refs.values()}
+    save('_rs', C)
+    perf = {}
+    for code, cs in H['c'].items():
+        c0 = cs.get(dl)
+        if not c0:
+            continue
+        r = {}
+        for k, d in refs.items():
+            p = C.get(d, {}).get(code)
+            if p:
+                r[k] = c0 / p - 1
+        if 63 in r and 126 in r:
+            r12 = r.get(252, r.get(189, r[126]))
+            r9 = r.get(189, r[126])
+            perf[code] = 0.4 * r[63] + 0.2 * r[126] + 0.2 * r9 + 0.2 * r12
+    order = sorted(perf, key=lambda c: perf[c])
+    n = len(order)
+    score = {c: max(1, min(99, int(j / (n - 1) * 98) + 1)) for j, c in enumerate(order)}
+    B = basic()
+    R = load('rot')
+    ing = {c for g in R['groups'] for c in g['s']}
+    by = {}
+    for c, sc in score.items():
+        if sc < 90:
+            continue
+        b = B.get(c) or {}
+        ind = IND.get(b.get('ind'), '其他')
+        if ind == '生技醫療':
+            continue
+        cap = round(b['sh'] * H['c'][c][dl] / 1e8) if b.get('sh') else None
+        by.setdefault(ind, []).append({'c': c, 'n': b.get('name', ''), 'rs': sc, 'cap': cap, 'r3': round((H['c'][c][dl] / C[refs[63]][c] - 1) * 100, 1), 'in': c in ing})
+    top = sorted(({'ind': k, 's': sorted(v, key=lambda x: -(x['cap'] or 0))} for k, v in by.items()), key=lambda x: -len(x['s']))
+    save('rs', {'date': dl, 'n': n, 'refs': refs, 'r': score, 'top': top,
+                'rule': '一年加權報酬（近 3 個月 40%，前三季各 20%）在全市場上市櫃股票中的百分位，1～99'})
+    LOG['note'].append('RS 評分：%d 檔，90 分以上 %d 檔' % (n, sum(1 for v in score.values() if v >= 90)))
+
+
 # ---------------------------------------------------------------- 主程式
 
 def main():
@@ -1398,6 +1455,7 @@ def main():
     tpex_ohlc()
     sec_all()
     hot()
+    rs_rating()
     bk_weekly()
     klines()
     rv_create()
