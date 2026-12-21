@@ -377,7 +377,7 @@ a[data-fund],.card a:not([class]),dialog a:not([class]),.card a:not([class]):vis
 <dialog id="d-watch" class="dlg"><form method="dialog" id="f-watch">
  <h2>觀察標的</h2>
  <div class="grid">
-  <label class="f">代號<input name="code" required></label><label class="f">名稱<input name="name"></label>
+  <label class="f">代號<input name="code" required inputmode="numeric" placeholder="只打代號，名稱自動帶入"></label><label class="f">名稱<input name="name" placeholder="自動帶入"></label>
   <label class="f">市值層<select name="tier"><option value="50">前 50 大</option><option value="100">51–100 大</option><option value="other">100 名以外</option></select></label>
   <label class="f">選股邏輯<select name="logic"><option value="cap">權值股（地基）</option><option value="grow">成長股（攻）</option><option value="yield">高殖利率（守）</option><option value="pb">淨值比 &lt;1（價值）</option></select></label>
   <label class="f">危機型態<select name="type"><option value="">未分類</option><option value="1">一 急跌</option><option value="2">二 流動性</option><option value="3">三 慢熊</option><option value="4">四 局部崩塌</option><option value="5">五 轉型陣痛</option><option value="6">六 一次性衝擊</option></select></label>
@@ -1081,6 +1081,7 @@ document.addEventListener('click',e=>{const a=e.target.closest('[data-sk]');if(a
 function addKBtns(){for(const a of document.querySelectorAll('a[data-fund]')){const t=a.textContent.trim();if(/基本面/.test(t))continue;const nx=a.nextElementSibling&&a.nextElementSibling.matches('small')?a.nextElementSibling:a;if(nx.nextElementSibling&&nx.nextElementSibling.classList.contains('kmini'))continue;
   const b=document.createElement('button');b.type='button';b.className='kmini';b.dataset.sk=a.dataset.fund;b.dataset.skn=t;b.textContent='K';nx.after(b)}}
 {let pend=false;const run=()=>{pend=false;try{addKBtns();addRsTags()}catch(e){}};new MutationObserver(ms=>{if(pend)return;if(ms.every(m=>[...m.addedNodes].every(n=>n.nodeType!==1||n.matches('.kmini,.rsb,.rsdeep'))))return;pend=true;requestAnimationFrame(run)}).observe(document.documentElement,{childList:true,subtree:true})}
+function nameOf(c){c=String(c||'').trim();if(!c)return '';const r=S.rs&&S.rs.nm&&S.rs.nm[c];if(r)return r;const st=S.rot&&S.rot.stk&&S.rot.stk[c];if(st&&st.n)return st.n;const w=S.s50&&S.s50.list&&S.s50.list.find(x=>x.code===c);if(w)return w.name;const p=S.px&&S.px['K'+c];return p&&p.name||''}
 function rsOf(c){const v=S.rs&&S.rs.r?S.rs.r[c]:null;return v==null?null:v}
 function rsColor(v){return v>=90?'#ff7a45':v>=80?'#f4c542':v>=50?'#8fd3ff':'#6b7599'}
 function hdOf(c){const x=S.rs&&S.rs.x&&S.rs.x[c];return x&&x[3]!=null?x[3]:null}
@@ -1899,7 +1900,7 @@ function renderRight(){
 function pl(p){const q=num(p.qty)||0,pr=num(p.price)||0,n=num(p.xprice)??num(p.now);if(n==null)return null;const cost=set().cost/1000*pr*q;return {v:(n-pr)*q-(p.xprice?cost:0),r:(n-pr)/pr*100}}
 function renderHold(){
  const P=kind('pos'),open=P.filter(p=>!p.xwhy),done=P.filter(p=>p.xwhy);
- const row=p=>{const x=pl(p),due=p.cycle?addMonths(p.date,+p.cycle):'',d=daysTo(due);return `<tr><td><b>${esc(p.code)}</b> ${esc(p.name)} <a href="#" data-fund="${esc(p.code)}" class="note" style="font-size:12px">基本面</a></td><td>${esc(p.strat)}${p.batch?'<div class="note">'+esc(p.batch)+'</div>':''}</td><td>${fmt(num(p.price),2)} × ${fmt(num(p.qty))}</td><td>${fmt(num(p.now),2)}</td><td class="${x&&x.v<0?'bad':'good'}">${x?fmt(x.v)+'（'+x.r.toFixed(1)+'%）':'—'}</td><td>${due||'—'}${d!=null?`<div class="note ${d<0?'bad':''}">${d<0?'已過 '+(-d)+' 天':'剩 '+d+' 天'}</div>`:''}</td><td>${esc(p.tp)}${p.stop?'<div class="note">停損 '+esc(p.stop)+'</div>':''}</td><td><button data-ed="pos" data-id="${esc(p.id)}">編輯</button></td></tr>`};
+ const row=p=>{const x=pl(p),due=p.cycle?addMonths(p.date,+p.cycle):'',d=daysTo(due),nm=p.name||nameOf(p.code);return `<tr><td><b>${esc(p.code)}</b> ${esc(nm)} <button type="button" class="kmini" data-sk="${esc(p.code)}" data-skn="${esc(nm)}">K</button> <a href="#" data-fund="${esc(p.code)}" class="note" style="font-size:12px">基本面</a></td><td>${esc(p.strat)}${p.batch?'<div class="note">'+esc(p.batch)+'</div>':''}</td><td>${fmt(num(p.price),2)} × ${fmt(num(p.qty))}</td><td>${fmt(num(p.now),2)}</td><td class="${x&&x.v<0?'bad':'good'}">${x?fmt(x.v)+'（'+x.r.toFixed(1)+'%）':'—'}</td><td>${due||'—'}${d!=null?`<div class="note ${d<0?'bad':''}">${d<0?'已過 '+(-d)+' 天':'剩 '+d+' 天'}</div>`:''}</td><td>${esc(p.tp)}${p.stop?'<div class="note">停損 '+esc(p.stop)+'</div>':''}</td><td><button data-ed="pos" data-id="${esc(p.id)}">編輯</button></td></tr>`};
  const emp=n=>`<tr><td colspan="${n}" class="note">沒有部位</td></tr>`;
  $('#h-left').innerHTML=open.filter(p=>p.acct==='L').map(row).join('')||emp(8);
  $('#h-right').innerHTML=open.filter(p=>p.acct==='R').map(row).join('')||emp(8);
@@ -1909,7 +1910,7 @@ function renderHold(){
  $('#h-warn').innerHTML=warn.map(w=>`<p class="bad" style="margin:4px 0">${esc(w)}</p>`).join('');
  const withPl=open.map(p=>({p,x:pl(p)})).filter(o=>o.x);const win=withPl.filter(o=>o.x.v>0).sort((a,b)=>b.x.v-a.x.v),lose=withPl.filter(o=>o.x.v<0).sort((a,b)=>a.x.v-b.x.v);
  $('#h-pair').innerHTML=win.length&&lose.length?`<p>獲利 <b>${esc(win[0].p.code)}</b>（+${fmt(win[0].x.v)}）了結部分，同步停損虧損 <b>${esc(lose[0].p.code)}</b>（${fmt(lose[0].x.v)}）。換回的現金：轉到勝率更高的新標的，或回補績效好的部位。</p>`:'<p class="note">目前沒有可配對的獲利與虧損部位。</p>';
- $('#h-closed').innerHTML=done.map(p=>{const x=pl(p);return `<tr><td><b>${esc(p.code)}</b> ${esc(p.name)} <a href="#" data-fund="${esc(p.code)}" class="note" style="font-size:12px">基本面</a></td><td>${p.acct==='L'?'左側':'右側'}</td><td>${esc(p.date)} @ ${esc(p.price)}</td><td>${esc(p.xdate)} @ ${esc(p.xprice)}</td><td class="${x&&x.v<0?'bad':'good'}">${x?fmt(x.v):'—'}</td><td>${esc(p.xwhy)}</td><td><button data-ed="pos" data-id="${esc(p.id)}">編輯</button></td></tr>`}).join('')||emp(7);
+ $('#h-closed').innerHTML=done.map(p=>{const x=pl(p),nm=p.name||nameOf(p.code);return `<tr><td><b>${esc(p.code)}</b> ${esc(nm)} <button type="button" class="kmini" data-sk="${esc(p.code)}" data-skn="${esc(nm)}">K</button> <a href="#" data-fund="${esc(p.code)}" class="note" style="font-size:12px">基本面</a></td><td>${p.acct==='L'?'左側':'右側'}</td><td>${esc(p.date)} @ ${esc(p.price)}</td><td>${esc(p.xdate)} @ ${esc(p.xprice)}</td><td class="${x&&x.v<0?'bad':'good'}">${x?fmt(x.v):'—'}</td><td>${esc(p.xwhy)}</td><td><button data-ed="pos" data-id="${esc(p.id)}">編輯</button></td></tr>`}).join('')||emp(7);
 }
 function renderMoney(){
  const s=set(),{v}=merged(),r=evaluate(v);
@@ -1961,6 +1962,7 @@ function openDlg(kindName,dlg,form,id){const o=id?S.items[id]:{};form.reset();fo
 const DL={watch:['#d-watch','#f-watch'],cand:['#d-cand','#f-cand'],pos:['#d-pos','#f-pos']};
 $('#b-addw').onclick=()=>openDlg('watch',$('#d-watch'),$('#f-watch'));
 $('#b-addc').onclick=()=>openDlg('cand',$('#d-cand'),$('#f-cand'));
+{const f=$('#f-pos');if(f){const fill=()=>{const c=f.elements.code.value.trim(),n=nameOf(c),el=f.elements.name;if(n&&(!el.value||el.dataset.auto==='1')){el.value=n;el.dataset.auto='1'}};f.elements.code.addEventListener('input',fill);f.elements.code.addEventListener('change',fill);f.elements.name.addEventListener('input',()=>{f.elements.name.dataset.auto=''})}}
 $('#b-addp').onclick=()=>openDlg('pos',$('#d-pos'),$('#f-pos'));
 document.addEventListener('click',e=>{const b=e.target.closest('[data-ed]');if(!b)return;const [d,f]=DL[b.dataset.ed];openDlg(b.dataset.ed,$(d),$(f),b.dataset.id)});
 $('#f-cash').addEventListener('submit',e=>{e.preventDefault();const o=formObj(e.target);if(!o.ym)return;const r=evaluate(merged().v);put('cash-'+o.ym,{kind:'cash',...o,tier:r.tier??0})});

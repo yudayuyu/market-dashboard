@@ -1339,6 +1339,9 @@ def klines():
     codes = list(R['stk'])
     codes += [x['code'] for x in load('s50')['list']]
     RS = load('rs') or {}
+    for c in RS.get('big') or []:
+        codes.append(c)
+        N.setdefault(c, (RS.get('nm') or {}).get(c, ''))
     for x in (RS.get('early') or []) + [y for f in RS.get('top') or [] for y in f['s']] + [y for f in (load('hot') or {}).get('flags') or [] for y in f['s']]:
         codes.append(x['c'])
         N.setdefault(x['c'], x.get('n', ''))
@@ -1413,7 +1416,9 @@ def rs_rating():
     for x in early:
         x['hd'] = hd.get(x['c'])
         x['rs'] = score.get(x['c'])
-    save('rs', {'date': dl, 'n': len(score), 'r': score, 'x': {c: [v[1], v[2], v[3], hd.get(c)] for c, v in sw.items()},
+    nm = {c: (B.get(c) or {}).get('name', '') for c in M[dl] if (B.get(c) or {}).get('name')}
+    big = sorted(c for c in M[dl] if (B.get(c) or {}).get('sh') and B[c]['sh'] * M[dl][c] >= 1e10 and IND.get(B[c].get('ind')) != '生技醫療')
+    save('rs', {'date': dl, 'n': len(score), 'r': score, 'nm': nm, 'big': big, 'x': {c: [v[1], v[2], v[3], hd.get(c)] for c, v in sw.items()},
                 'top': top, 'early': early, 'chk': chk,
                 'rule': 'RS5／RS20／RS60＝個股相對加權的 5、20、60 日報酬差；綜合分數＝RS5×20%＋RS20×50%＋RS60×30%；RS 評分＝綜合分數在全市場上市櫃股票中的百分位，1～99'})
     LOG['note'].append('RS 評分：%d 檔，90 分以上 %d 檔；提前轉強 %d 檔（初篩 %d）' % (len(score), sum(1 for v in score.values() if v >= 90), len(early), chk.get('pre', 0)))
