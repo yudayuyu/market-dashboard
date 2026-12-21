@@ -424,7 +424,7 @@ const KSECN={"食品": 16, "塑膠": 17, "鋼鐵": 24, "建材營造": 28, "航�
 const KC={};
 async function loadK(id){if(KC[id])return KC[id];let o=null;
  try{if(window.__GH){const r=await fetch('data/feed/kline/'+encodeURIComponent(id)+'.json?v='+(window.FEED_UPD||''));if(r.ok)o=await r.json()}
-  else if(typeof db!=='undefined'&&db){const sn=await db.doc('kline/'+id).get();if(sn.exists)o=sn.data()}}catch(e){console.error(e)}
+  else if(typeof db!=='undefined'&&db){let sn=await db.doc('kline/'+id).get();if(!sn.exists&&/^[0-9A-Z]+$/.test(id))sn=await db.doc('kline/p-'+id).get();if(sn.exists)o=sn.data()}}catch(e){console.error(e)}
  if(o&&o.closes)KC[id]=o;return o&&o.closes?o:null}
 function kMsg(t){$('#k-title').textContent=t;$('#kdlg .seg').innerHTML='';$('#k-body').innerHTML='<p class="note" style="padding:20px">'+esc(t)+'</p>';if(!$('#kdlg').open)$('#kdlg').showModal()}
 async function openStockK(code,name){kMsg('載入 '+name+' K 線…');const o=await loadK(code);if(!o){kMsg(name+' '+code+'：K 線資料還沒建立，下次自動更新後就有。');return}
