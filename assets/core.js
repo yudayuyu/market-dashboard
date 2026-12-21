@@ -442,6 +442,7 @@ document.addEventListener('click',e=>{const a=e.target.closest('[data-sk]');if(a
  const q=e.target.closest('[data-seck]');if(q){e.preventDefault();openSecK(q.dataset.seck)}});
 function addKBtns(){for(const a of document.querySelectorAll('a[data-fund]')){const t=a.textContent.trim();if(/基本面/.test(t))continue;const nx=a.nextElementSibling&&a.nextElementSibling.matches('small')?a.nextElementSibling:a;if(nx.nextElementSibling&&nx.nextElementSibling.classList.contains('kmini'))continue;
   const b=document.createElement('button');b.type='button';b.className='kmini';b.dataset.sk=a.dataset.fund;b.dataset.skn=t;b.textContent='K';nx.after(b)}}
+{let pend=false;const run=()=>{pend=false;try{addKBtns();addRsTags()}catch(e){}};new MutationObserver(ms=>{if(pend)return;if(ms.every(m=>[...m.addedNodes].every(n=>n.nodeType!==1||n.matches('.kmini,.rsb,.rsdeep'))))return;pend=true;requestAnimationFrame(run)}).observe(document.documentElement,{childList:true,subtree:true})}
 function rsOf(c){const v=S.rs&&S.rs.r?S.rs.r[c]:null;return v==null?null:v}
 function rsColor(v){return v>=90?'#ff7a45':v>=80?'#f4c542':v>=50?'#8fd3ff':'#6b7599'}
 function hdOf(c){const x=S.rs&&S.rs.x&&S.rs.x[c];return x&&x[3]!=null?x[3]:null}
