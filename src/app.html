@@ -1074,7 +1074,8 @@ async function openGroupK(gn){const g=((S.rot&&S.rot.groups)||[]).find(x=>x.n===
  const ds=[...new Set(L.flatMap(o=>Object.keys(o.ohlc||{})))].sort();const base=L.map(o=>{const d=ds.find(x=>o.ohlc[x]);return d?o.ohlc[d][3]:null});
  const cl={},oh={};for(const d of ds){const v=L.map((o,i)=>o.ohlc[d]&&base[i]?o.ohlc[d].map(x=>x/base[i]*100):null).filter(Boolean);if(v.length*2<L.length)continue;
   const av=j=>v.reduce((a,x)=>a+x[j],0)/v.length;let O=av(0),H=av(1),Lo=av(2),C=av(3);H=Math.max(H,O,C);Lo=Math.min(Lo,O,C);oh[d]=[O,H,Lo,C].map(x=>+x.toFixed(2));cl[d]=oh[d][3]}
- const sym='G'+gn;S.px[sym]={sym,name:gn,closes:cl,ohlc:oh};KSYM=sym;KNM=gn+' 族群（等權重，起點＝100，'+L.length+' 檔）';KMODE='d';openK()}
+ const rh={};{const all=[...new Set(L.flatMap(o=>Object.keys(o.rs||{})))];for(const d of all){const a=L.map(o=>o.rs&&o.rs[d]).filter(x=>x!=null);if(a.length*2>=L.length)rh[d]=Math.round(a.reduce((x,y)=>x+y,0)/a.length)}}
+ const sym='G'+gn;S.px[sym]={sym,name:gn,closes:cl,ohlc:oh,rsh:Object.keys(rh).length?rh:null};KSYM=sym;KNM=gn+' 族群（等權重，起點＝100，'+L.length+' 檔）';KMODE='d';openK()}
 document.addEventListener('click',e=>{const a=e.target.closest('[data-sk]');if(a){e.preventDefault();openStockK(a.dataset.sk,a.dataset.skn||'');return}
  const g=e.target.closest('[data-gk]');if(g){e.preventDefault();openGroupK(g.dataset.gk);return}
  const q=e.target.closest('[data-seck]');if(q){e.preventDefault();openSecK(q.dataset.seck)}});
@@ -1105,7 +1106,7 @@ function renderEarly(){const el=$('#early-list');if(!el)return;const R=S.rs;if(!
  el.innerHTML=deepBar()+(mf?`<p style="margin:0 0 6px;color:${mf[0]};font-size:13px">● ${mf[1]}</p>`:'')+(E.length?E.map((x,i)=>`<div style="padding:7px 0;border-top:1px solid var(--line);font-size:13px"><div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><b>${i+1}. ${x.in?'':'⚠ '}${esc(x.c)} ${esc(x.n)}</b><button type="button" class="kmini" data-sk="${esc(x.c)}" data-skn="${esc(x.n)}">K</button>${rsTxt(x.rs??rsOf(x.c))}${deepTag(x.hd??hdOf(x.c))}<span class="note" style="font-size:12px">${esc(x.ind)}${x.cap!=null?'・'+(x.cap>=10000?(x.cap/10000).toFixed(1)+' 兆':x.cap+' 億'):''}</span><span style="margin-left:auto;font-size:12px">${x.sig.slice(5).replace('-','/')} 訊號・${x.brk?'<span style="color:#ff6b6b">已突破前高</span>':'<span style="color:#8fd3ff">尚未突破</span>'}</span></div><div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:2px">綜合 <b style="color:${rsColor(x.rs??rsOf(x.c)??50)}">${(x.sc>=0?'+':'')+x.sc.toFixed(1)}</b><span>RS5 ${sg(x.rs5)}</span><span>RS20 ${sg(x.rs20)}</span><span>RS60 ${sg(x.rs60)}</span><span class="note">距前高 ${x.dh}%・量比 ${x.vr}×</span></div></div>`).join(''):'<p class="note">近 5 個交易日沒有符合條件的股票'+(dOff&&R.early.length?'（已篩掉跌深反彈）':'')+'。</p>')+
  `<p class="note" style="font-size:12px;margin:8px 0 0">進場：①股價帶量（≥ 20 日均量 1.2 倍）突破訊號日前的 20 日高點；②或拉回月線、量縮後止跌轉強。停損：前波低點或進場價下方 2 倍 ATR。出場：RS5 跌破 0＝警戒；RS20 跌破 0 且 RS 線跌破 20 日均線＝減碼或出場；收盤跌破月線且 RS5 &lt; 0＝出場。點 K 線可看個股的 RS5／20／60 與目前訊號。以上是策略規則整理，尚未用歷史資料回測。</p>`}
 function taiexCloses(){const L=S.lead;if(L&&L.d&&L.tx){if(!S.__txc||S.__txc.n!==L.d.length){const o={};L.d.forEach((d,i)=>{if(L.tx[i])o[d]=L.tx[i]});S.__txc={n:L.d.length,closes:o}}return S.__txc}return S.px.TAIEX}
-function rsSeries(){const sym=String(KSYM),T=taiexCloses();if(!sym.startsWith('K')||!T||!T.closes||!KB)return null;const td=Object.keys(T.closes).sort();
+function rsSeries(){const sym=String(KSYM),T=taiexCloses();if(!'KGQ'.includes(sym[0])||!T||!T.closes||!KB)return null;const td=Object.keys(T.closes).sort();
  const tAt=d=>{let lo=0,hi=td.length-1,k=-1;while(lo<=hi){const m=(lo+hi)>>1;if(td[m]<=d){k=m;lo=m+1}else hi=m-1}return k<0?null:T.closes[td[k]]};
  const v=KB.bars.map(b=>{const t=tAt(b.d);return t?b.c/t*1e4:null}),n=KMODE==='w'?10:20,hw=KMODE==='w'?52:250;
  const ma=v.map((_,i)=>{if(i+1<n)return null;const a=v.slice(i+1-n,i+1);return a.some(x=>x==null)?null:a.reduce((x,y)=>x+y,0)/n});
@@ -1125,7 +1126,7 @@ function rsSvg(){const R=rsSeries();if(!R)return '';const H0=rsHist();const [s0,
  ${ticks.map(t=>`<line x1="${PL}" x2="${W-PR}" y1="${y(t)}" y2="${y(t)}" stroke="${t===0?'rgba(255,255,255,.35)':'var(--line)'}"/><text x="${W-PR+4}" y="${y(t)+4}" font-size="${FS}" fill="${t>0?'#ff6b6b':t<0?'#2ecc71':'var(--mut)'}">${t===0?'0%':sg(t)}</text>`).join('')}
  <path d="${path(MA)}" fill="none" stroke="#b48cff" stroke-width="1.3" stroke-dasharray="5 3"/><path d="${path(V)}" fill="none" stroke="#5fd4c4" stroke-width="1.8"/>
  ${NH.map((h,i)=>h&&V[i]!=null?`<circle cx="${x(i).toFixed(1)}" cy="${y(V[i]).toFixed(1)}" r="${nar?5:3}" fill="#2ecc71"/>`:'').join('')}</svg>`}
-function rsBlock(){const sym=String(KSYM);if(!sym.startsWith('K'))return '';const code=sym.slice(1),P=S.px[sym],T=taiexCloses();if(!P||!T||!T.closes)return '';
+function rsBlock(){const sym=String(KSYM),kd=sym[0];if(!'KGQ'.includes(kd))return '';const code=sym.slice(1),P=S.px[sym],T=taiexCloses();if(!P||!T||!T.closes)return '';
  const ds=Object.keys(P.closes).filter(d=>T.closes[d]).sort();if(ds.length<70)return '';const N=ds.length,cl=ds.map(d=>P.closes[d]),tx=ds.map(d=>T.closes[d]),rl=cl.map((c,i)=>c/tx[i]);
  const rsn=n=>((cl[N-1]/cl[N-1-n])/(tx[N-1]/tx[N-1-n])-1)*100,r5=rsn(5),r20=rsn(20),r60=rsn(60),sc=r5*.2+r20*.5+r60*.3;
  const ma=(a,n,k=0)=>a.slice(a.length-n-k,a.length-k).reduce((x,y)=>x+y,0)/n,m20=ma(cl,20),m60=ma(cl,60),rm20=ma(rl,20);
@@ -1134,11 +1135,11 @@ function rsBlock(){const sym=String(KSYM);if(!sym.startsWith('K'))return '';cons
  const sig=r20<0&&rl[N-1]<rm20?['#ff5a5f','RS20 跌破 0 且 RS 線在 20 日均線下：相對轉弱，減碼或出場']:c<m20&&r5<0?['#ff5a5f','收盤跌破月線且 RS5 < 0：出場訊號']:
   rsHi&&near&&allPos&&trend&&rsUp?['#2ecc71','提前轉強：RS 線創 20 日新高、股價距前高 5% 內尚未突破']:rsHi&&pxBrk?['#2ecc71','RS 線與股價同創 20 日新高：強勢突破']:
   r5<0&&r20>0?['#f4c542','RS5 跌破 0：短線轉弱，提高警戒']:rl[N-1]>=rm20?['#8fd3ff','RS 線在 20 日均線上：強於大盤']:['#ff5a5f','RS 線在 20 日均線下：落後大盤'];
- const rv=rsOf(code),sg=v=>`<b style="color:${v>=0?'#ff6b6b':'#2ecc71'}">${v>=0?'+':''}${v.toFixed(1)}</b>`;
- return `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><b>RS 線（相對加權）</b>${rv!=null?rsBadge(code).replace(/<span class="rsdeep"[\s\S]*$/,''):''}<span style="color:${sig[0]};font-size:13px">${sig[1]}</span></div>
+ const gm=kd==='G'?(((S.rot&&S.rot.groups)||[]).find(x=>x.n===code)||{s:[]}).s:null,ga=gm?gm.map(rsOf).filter(x=>x!=null):[],rv=kd==='K'?rsOf(code):ga.length?Math.round(ga.reduce((x,y)=>x+y,0)/ga.length):null,who=kd==='K'?'這檔':kd==='G'?'這個族群（等權重）':'這個類股指數',sg=v=>`<b style="color:${v>=0?'#ff6b6b':'#2ecc71'}">${v>=0?'+':''}${v.toFixed(1)}</b>`;
+ return `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><b>RS 線（相對加權）</b>${rv==null?'':kd==='K'?rsBadge(code).replace(/<span class="rsdeep"[\s\S]*$/,''):`<span class="rsb" style="color:${rsColor(rv)};border:1px solid ${rsColor(rv)}66;background:${rsColor(rv)}14" title="族群成分股 RS 評分平均">RS 均 ${rv}</span>`}<span style="color:${sig[0]};font-size:13px">${sig[1]}</span></div>
  <div style="display:flex;flex-wrap:wrap;gap:12px;font-size:13px;margin-top:4px"><span>RS5 ${sg(r5)}</span><span>RS20 ${sg(r20)}</span><span>RS60 ${sg(r60)}</span><span>綜合 ${sg(sc)}</span><span class="note">距 20 日高 ${((c/pHi-1)*100).toFixed(1)}%・距一年高 ${yh.toFixed(1)}%</span>${deepTag(+yh.toFixed(1))}</div>
  <div id="k-rs" style="margin-top:4px"></div>
- <p class="note" style="font-size:12px;margin:2px 0 0">RS5／RS20／RS60＝這檔比加權多漲（＋）或少漲（－）的百分點；綜合＝RS5×20%＋RS20×50%＋RS60×30%（資料到 ${ds[N-1]}）。圖：實線＝個股相對加權的累積漲跌（畫面最左邊那天為 0%）、虛線＝${KMODE==='w'?'10 週':'20 日'}均線、綠點＝RS 線一年新高；跟上方 K 線同步縮放、平移，移動任一張圖的指標，兩張圖會在同一天顯示日期，提示框也有當天的 RS 評分。${rv!=null?`RS 評分 ${rv}＝綜合分數贏過全市場 ${rv}% 的股票。`:''}</p></div>`}
+ <p class="note" style="font-size:12px;margin:2px 0 0">RS5／RS20／RS60＝${who}比加權多漲（＋）或少漲（－）的百分點；綜合＝RS5×20%＋RS20×50%＋RS60×30%（資料到 ${ds[N-1]}）。圖：實線＝個股相對加權的累積漲跌（畫面最左邊那天為 0%）、虛線＝${KMODE==='w'?'10 週':'20 日'}均線、綠點＝RS 線一年新高；跟上方 K 線同步縮放、平移，移動任一張圖的指標，兩張圖會在同一天顯示日期，提示框也有當天的 RS 評分${kd==='G'?'（成分股平均）':''}。${rv==null?'':kd==='K'?`RS 評分 ${rv}＝綜合分數贏過全市場 ${rv}% 的股票。`:`RS 均 ${rv}＝成分股 RS 評分的平均。`}</p></div>`}
 function renderHot(){const el=$('#hot-list');if(!el||!el.isConnected&&!document.body.contains(el))return;const H=S.hot;
  if(!H){el.innerHTML='<p class="note">資料累積中。</p>';return}
  let th=100;try{th=+(localStorage.getItem('hotCap')??100)}catch(e){}
