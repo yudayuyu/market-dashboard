@@ -136,7 +136,7 @@ a[data-fund],.card a:not([class]),dialog a:not([class]),.card a:not([class]):vis
 <div class="card" id="t-trans"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">過渡帶判斷</h2><span id="tr-tag"></span></div><div id="tr-body"></div></div>
 <div class="card" id="t-rep"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">修復訊號</h2><span id="rp-tag"></span></div><div id="rp-body"></div></div>
 <div class="card"><h2>資金轉往哪類股</h2><div id="rk-sec"></div></div>
-<div class="card"><h2>近 3 年警戒時間點</h2><div id="rk-hist"></div></div>
+<div class="card"><h2>近 3 年警戒時間點（簡化分數）</h2><div id="rk-hist"></div></div>
 <div class="card"><h2>評分明細</h2><div id="rk-items"></div>
  <p class="note" style="font-size:12px;margin:8px 0 0">分數 0～100，越低代表市場狀況越差。各項依權重加總；沒有資料的項目不計入、權重按比例重分。0–29 極弱、30–44 偏弱、45–59 中性、60–74 偏強、75 以上強。這是依網頁內已建立的觀察指標自動計算的參考分數，不是投資建議。</p></div>
 </section>
@@ -1719,11 +1719,12 @@ function renderRiskHist(){const el=$('#rk-hist');if(!el)return;const H=riskHist(
  const bands=[[70,100,0],[50,70,1],[30,50,2],[0,30,3]].map(([a,b,k])=>`<rect x="${PL}" y="${y(b)}" width="${Wd-PL-PR}" height="${y(a)-y(b)}" fill="${PC[k]}" opacity=".10"/>`).join('');
  const yrs=[];H.forEach((h,i)=>{if(i>0&&h.d.slice(0,4)!==H[i-1].d.slice(0,4))yrs.push([i,h.d.slice(0,4)])});
  const chart=`<svg viewBox="0 0 ${Wd} ${Ht}"${hxAttr(H.map((h,i)=>x(i)),H.map(h=>`${h.d}
-分數 ${h.sc}・${PN[postureOf(h.sc)]}
+簡化分數 ${h.sc}・${PN[postureOf(h.sc)]}
 加權 ${fmt(h.c,0)}`),PT,Ht-PB)} style="width:100%;height:auto;display:block">${bands}${[30,50,70].map(v=>`<line x1="${PL}" x2="${Wd-PR}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(255,255,255,.18)" stroke-dasharray="3 3"/><text x="2" y="${y(v)+6}" font-size="${FZ}" fill="#8a93b8">${v}</text>`).join('')}${ev.map(e=>`<rect x="${x(e.s)}" y="${PT}" width="${Math.max(1.5,x(e.e)-x(e.s))}" height="${Ht-PT-PB}" fill="${PC[e.w]}" opacity=".18"/>`).join('')}<path d="${path}" fill="none" stroke="#e8ecff" stroke-width="${nar?2.4:1.4}"/>${yrs.map(([i,t])=>`<text x="${x(i)+2}" y="${Ht-6}" font-size="${FZ}" fill="#8a93b8">${t}</text>`).join('')}<circle cx="${x(n-1)}" cy="${y(H.at(-1).sc)}" r="4" fill="${PC[postureOf(H.at(-1).sc)]}"/></svg>`;
+ let cmp='';try{const q=riskCalc().score;if(q!=null)cmp=`<p class="note" style="margin:0 0 6px">今天的完整分數（10 項）<b>${q}・${PN[postureOf(q)]}</b>，簡化分數（3 項）<b>${H.at(-1).sc}・${PN[postureOf(H.at(-1).sc)]}</b>。操作以完整分數為準；簡化分數只用來跟過去比較。</p>`}catch(e){}
  const pc=(a,b)=>((a/b-1)*100).toFixed(1)+'%',fd=d=>d.slice(2).replace(/-/g,'/');
  const rows=ev.slice().reverse().map(e=>{const a=H[e.s],b=H[e.e],aft=H[Math.min(H.length-1,e.e+60)],ongoing=e.e===H.length-1||H.length-1-e.e<=5;return `<tr><td><span class="pill" style="background:${PC[e.w]};color:#0b1433;white-space:nowrap">${PN[e.w]}</span></td><td style="white-space:nowrap">${fd(a.d)}<div class="note" style="font-size:12px">～${ongoing?'持續中':fd(b.d)}</div></td><td>${e.e-e.s+1}</td><td>${e.min}<div class="note" style="font-size:12px">${fd(e.minD)}</div></td><td class="bad">${pc(e.lo,a.c)}</td><td class="${ongoing?'':aft.c>=b.c?'good':'bad'}">${ongoing?'—':pc(aft.c,b.c)}</td></tr>`}).join('');
- el.innerHTML=chart+`<p class="note" style="font-size:12px;margin:4px 0 8px">白線為每日歷史分數，底色區塊為「警戒或以下」期間（黃＝警戒、橘＝保守、紅＝留現金，取期間最差的級別）。</p><div class="scroll"><table style="font-size:13px"><thead><tr><th>最差</th><th>期間</th><th>天數</th><th>最低分</th><th>期間加權最大跌幅</th><th>結束後 3 個月</th></tr></thead><tbody>${rows||'<tr><td colspan="6" class="note">近 3 年沒有</td></tr>'}</tbody></table></div><p class="note" style="font-size:12px;margin:6px 0 0">歷史分數只用有 3 年以上歷史資料的三項指標重算：水溫（加權 10 日／50 日／200 日線方向與價格位置）、市場廣度（站上季線比例）、櫃買領先（櫃買與加權對年線）。融資維持率、VIX、美股、外資、觀察類股等沒有足夠歷史，所以歷史分數和上方今天的總分不完全相同，只用來看「什麼時候轉入警戒」。不到 3 天的短暫跌入不列。</p>`}
+ el.innerHTML=cmp+chart+`<p class="note" style="font-size:12px;margin:4px 0 8px">白線為每日歷史分數，底色區塊為「警戒或以下」期間（黃＝警戒、橘＝保守、紅＝留現金，取期間最差的級別）。</p><div class="scroll"><table style="font-size:13px"><thead><tr><th>最差</th><th>期間</th><th>天數</th><th>最低分</th><th>期間加權最大跌幅</th><th>結束後 3 個月</th></tr></thead><tbody>${rows||'<tr><td colspan="6" class="note">近 3 年沒有</td></tr>'}</tbody></table></div><p class="note" style="font-size:12px;margin:6px 0 0">歷史分數只用有 3 年以上歷史資料的三項指標重算：水溫（加權 10 日／50 日／200 日線方向與價格位置）、市場廣度（站上季線比例）、櫃買領先（櫃買與加權對年線）。融資維持率、VIX、美股、外資、觀察類股等沒有足夠歷史，所以歷史分數和上方今天的總分不完全相同，只用來看「什麼時候轉入警戒」。不到 3 天的短暫跌入不列。</p>`}
 function riskCalc(){const v=merged().v,r=evaluate(v),s=set(),n=k=>num(v[k]);const I=[];
  const add=(nm,w,sc,val,note)=>{if(sc==null||isNaN(sc))I.push({nm,w,sc:null,val:'無資料',note});else I.push({nm,w,sc:Math.max(0,Math.min(100,Math.round(sc))),val,note})};
  add('水溫（大盤位置）',18,r.z==null?null:[8,28,55,80,95][r.z],r.z==null?'—':ZONES[r.z][0]+'區','冰水最低、滾水最高');
