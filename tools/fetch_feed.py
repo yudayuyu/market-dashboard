@@ -1435,10 +1435,53 @@ def rs_rating():
         x['rs'] = score.get(x['c'])
     nm = {c: (B.get(c) or {}).get('name', '') for c in M[dl] if (B.get(c) or {}).get('name')}
     big = sorted(c for c in M[dl] if (B.get(c) or {}).get('sh') and B[c]['sh'] * M[dl][c] >= 1e10 and IND.get(B[c].get('ind')) != '生技醫療')
-    save('rs', {'date': dl, 'n': len(score), 'r': score, 'nm': nm, 'big': big, 'x': {c: [v[1], v[2], v[3], hd.get(c)] for c, v in sw.items()},
+    try:
+        ldr = leader_basket(M, dates, TX, B, score)
+    except Exception as e:
+        ldr = (load('rs') or {}).get('ldr')
+        LOG['note'].append('動態領頭羊計算失敗，沿用上次：' + repr(e)[:120])
+    save('rs', {'ldr': ldr, 'date': dl, 'n': len(score), 'r': score, 'nm': nm, 'big': big, 'x': {c: [v[1], v[2], v[3], hd.get(c)] for c, v in sw.items()},
                 'top': top, 'early': early, 'chk': chk,
                 'rule': 'RS5／RS20／RS60＝個股相對加權的 5、20、60 日報酬差；綜合分數＝RS5×20%＋RS20×50%＋RS60×30%；RS 評分＝綜合分數在全市場上市櫃股票中的百分位，1～99'})
     LOG['note'].append('RS 評分：%d 檔，90 分以上 %d 檔；提前轉強 %d 檔（初篩 %d）' % (len(score), sum(1 for v in score.values() if v >= 90), len(early), chk.get('pre', 0)))
+
+
+def leader_basket(M, dates, TX, B, score, n=10, capmin=1000):
+    """動態領頭羊：每月第一個交易日，用前一交易日的 RS 評分，從市值 1000 億以上（生技除外）選最強 10 檔，等權重持有到月底，串成指數"""
+    ds = [d for d in dates if d in TX][-400:]
+    N = len(ds)
+    ix, cur, months = {}, None, []
+    v = 100.0
+    for i in range(61, N):
+        if cur is None or ds[i][:7] != ds[i - 1][:7]:
+            sw = swing_scores(M, ds, i - 1, TX)
+            if sw:
+                t = ds[i - 1]
+                pr = pct_rank({c: x[0] for c, x in sw.items()})
+                pool = [c for c in sw if (B.get(c) or {}).get('sh') and IND.get(B[c].get('ind')) != '生技醫療' and B[c]['sh'] * M[t][c] >= capmin * 1e8]
+                cur = sorted(pool, key=lambda c: -sw[c][0])[:n]
+                months.append({'d': ds[i], 's': [[c, B[c]['name'], pr[c]] for c in cur]})
+        if not cur:
+            continue
+        r = []
+        for c in cur:
+            a, b = M[ds[i - 1]].get(c), M[ds[i]].get(c)
+            if a and b:
+                x = b / a - 1
+                r.append(x if abs(x) <= .105 else 0)  # 減資、分割等價格跳動不計
+        if r:
+            v *= 1 + sum(r) / len(r)
+        ix[ds[i]] = round(v, 2)
+    if len(ix) < 100 or not months or len(months[-1]['s']) < n:
+        raise RuntimeError('資料不足')
+    now = []
+    for c, nm, r0 in months[-1]['s']:
+        cl = [M[d].get(c) for d in ds[-65:]]
+        cl = [x for x in cl if x]
+        c0 = M[ds[-21]].get(c)
+        now.append({'c': c, 'n': nm, 'r0': r0, 'rs': score.get(c), 'r4': round((cl[-1] / c0 - 1) * 100, 1) if c0 and cl else None,
+                    'ab': bool(cl) and cl[-1] >= sum(cl) / len(cl)})
+    return {'ix': ix, 'd': months[-1]['d'], 'now': now, 'hist': months[-6:], 'cap': capmin}
 
 
 def taiex_map():
