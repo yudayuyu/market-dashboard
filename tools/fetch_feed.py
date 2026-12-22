@@ -749,13 +749,30 @@ BASIC = {}
 
 
 def basic():
+    """公司基本資料（名稱、股本、產業別）。抓不到時改用上次存下的 _basic.json，不使用只抓到一半的資料"""
     if not BASIC:
+        old = load('_basic', {}) or {}
+        out = {}
         for u, otc in (('https://openapi.twse.com.tw/v1/opendata/t187ap03_L', False), ('https://www.tpex.org.tw/openapi/v1/mopsfin_t187ap03_O', True)):
-            for r in get(u):
-                c = code_of(r)
-                BASIC[c] = {'otc': otc, 'name': (r.get('公司簡稱') or r.get('CompanyAbbreviation') or '').strip(),
-                            'sh': num(r.get('已發行普通股數或TDR原股發行股數') or r.get('IssueShares')),
-                            'ind': str(r.get('產業別') or r.get('SecuritiesIndustryCode') or '').strip()}
+            part = {}
+            try:
+                for r in get(u, tries=5):
+                    c = code_of(r)
+                    part[c] = {'otc': otc, 'name': (r.get('公司簡稱') or r.get('CompanyAbbreviation') or '').strip(),
+                               'sh': num(r.get('已發行普通股數或TDR原股發行股數') or r.get('IssueShares')),
+                               'ind': str(r.get('產業別') or r.get('SecuritiesIndustryCode') or '').strip()}
+            except Exception as e:
+                part = {}
+                print('basic', repr(e)[:160])
+            if len(part) < 500:
+                part = {c: x for c, x in old.items() if x['otc'] == otc}
+                if len(part) < 500:
+                    raise RuntimeError('公司基本資料抓取失敗：' + u)
+                LOG['note'].append('公司基本資料改用上次存檔（%s）' % ('上櫃' if otc else '上市'))
+            out.update(part)
+        BASIC.update(out)
+        with open(os.path.join(FEED, '_basic.json'), 'w', encoding='utf-8') as f:
+            json.dump(out, f, ensure_ascii=False, separators=(',', ':'))
     return BASIC
 
 
