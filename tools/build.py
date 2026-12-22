@@ -7,6 +7,7 @@
   <tab>.html       每個分頁一個檔案，各自只放自己的內容與繪圖呼叫
   index.html       外殼：上方分頁列＋內嵌分頁
 breadth.html（原本的廣度儀表板）不經過這支程式，保持原樣。
+Claude 版（單一檔）由 tools/claude_web.py 產生：src/app.html ＋ breadth.html。
 """
 import re, json, os, sys
 
