@@ -744,7 +744,7 @@ function evaluate(v){
  let verdict,state,act=[];
  if(n>=3){const k=tri.lastIndexOf(true);const zn=z==null?'':ZONES[z][0];verdict=k>=0?`出手：左側三角型第 ${k+1} 批條件成立`:z===0?'出手準備：冰水強訊號，等三角型觸發':`出手準備：儀表板 ${n} 層亮，水溫${zn||'未定'}，等三角型觸發`;state=n===5?'五層全亮':z===0?'冰水強訊號':`儀表板強訊號（亮 ${n} 層）・水溫${zn}，尚未進入冰水`;act.push('三角型（指數）20／30／50：'+tri.map((t,i)=>`第${i+1}批${t?'✓':'—'}`).join('　'));act.push('個股用菱型 20／50／30；先檢查觀察名單裡的結構三問與五警訊。');act.push('大跌事件請到「左側」分頁做六型態分類與決策七問。')}
  else if(z===4){verdict='轉：右側活躍，檢查停利與下一棒';state='滾水・右側非常態';act.push('左側不加碼；右側部位依型態檢查移動／百分比／再平衡停利。');if(noObs>=2)act.push('連續無觀察類股，可能進入上方過渡帶：停止新進場。')}
- else if(n>=1||(z>=3&&noObs>=2)){verdict='今天不交易';state=n>=1?`警戒・過渡帶（亮 ${n} 層）`:'上方過渡帶';act.push('只暫停出手：觀察名單、每週檢視、每月現金流照常。');if(n>=1)act.push('左側先準備現金，現金流依年線、2 年線升檔。')}
+ else if(n>=1||(z>=3&&noObs>=2)){verdict='今天不交易';state=n>=1?`警戒（亮 ${n} 層）`:'上方過渡帶';act.push('只暫停出手：觀察名單、每週檢視、每月現金流照常。');if(n>=1)act.push('左側先準備現金，現金流依年線、2 年線升檔。')}
  else if(z==null){verdict='輸入今天的數據';state=''}
  else{verdict='等：常態，維持紀律';state=`常態・${ZONES[z][0]}`;act.push('左側等待，現金流走常態檔；右側照型態一／二／三操作。')}
  {const J=innerCalc();if(J&&J.tot>=2)act.push(`台股內部 ${J.tot}／3 組亮燈（分歧、廣度、輪動）：非常態早期徵兆（見「領先指標」分頁）。`)}
@@ -1680,20 +1680,20 @@ function renderTrans(v,r){if(!$('#tr-body'))return;const z=r.z,c=num(v.taiex),m1
  const rr=((S.s50&&S.s50.list)||[]).map((x,i)=>w50row(x,i+1)).filter(q=>q.c&&q.L&&q.L.m240),bp=rr.length?Math.round(rr.filter(q=>q.c<q.L.m240).length/rr.length*100):null,w20=S.w20y;let LC=null;try{LC=leadCalc()}catch(e){}const otcLead=!!(LC&&LC.top);
  const idxUp=c&&m1&&c>m1,brk=(w20??0)>=30||(bp??0)>=30||otcLead,s2=idxUp&&brk;
  const cnt=days.map(d=>d.main.length),dec=cnt.length>=3&&cnt.at(-1)<=cnt[0]&&cnt.at(-1)<=1,s3=dec||nob>=1;
- let pos,why;
+ let pos,why;const cn='常態'+(z===1?'・偏冷':z===3?'・偏熱':'');
  if(z===0){pos=1;why='冰水區：左側非常態'}else if(z===4){pos=3;why='滾水區：右側非常態'}
  else if(z!=null&&z<=1&&s1){pos=0;why='下方過渡帶：盤整期無主流股，不能動作'}
  else if(z!=null&&z>=3&&(s1||s2)){pos=4;why='上方過渡帶：市場轉弱被指數撐著，不能動作'}
- else{pos=2;why='常態'+(z!=null?`（${ZONES[z][0]}區）`:'')+(s1||s2?'，但已出現過渡帶訊號，留意':'')}
+ else{pos=2;why=cn+(z!=null?`（${ZONES[z][0]}區）`:'')+'：水溫沒有到極端，不代表市場安全，買賣多寡看上方風險總評'+(s1||s2?'，但已出現過渡帶訊號，留意':'')}
  const seg=[['過渡帶','#f4b400',1.6],['冰水','#4a8bd6',1],['常態','#5b6386',3.6],['滾水','#c62828',1],['過渡帶','#f4b400',1.6]];
- $('#tr-tag').innerHTML=`<span class="pill" style="background:${seg[pos][1]};color:${pos===2?'#fff':'#0b1433'}">${pos===0?'下方過渡帶':pos===4?'上方過渡帶':seg[pos][0]}</span>`;
- const bar=`<div style="display:flex;border-radius:8px;overflow:hidden;margin:8px 0 2px;font-size:12px;font-weight:700">${seg.map(([t,col,w],i)=>`<div style="flex:${w};background:${col};color:${i===2?'#e8ecff':'#0b1433'};text-align:center;padding:7px 0;${i===pos?'box-shadow:inset 0 0 0 3px #fff':'opacity:.55'}">${i===pos?'▼ ':''}${t}</div>`).join('')}</div><div class="row note" style="justify-content:space-between;font-size:11px"><span>盤整期無主流股</span><span>市場轉弱被指數撐著</span></div>`;
+ $('#tr-tag').innerHTML=`<span class="pill" style="background:${seg[pos][1]};color:${pos===2?'#fff':'#0b1433'}">${pos===0?'下方過渡帶':pos===4?'上方過渡帶':pos===2?cn:seg[pos][0]}</span>`;
+ const bar=`<div style="display:flex;border-radius:8px;overflow:hidden;margin:8px 0 2px;font-size:12px;font-weight:700">${seg.map(([t,col,w],i)=>`<div style="flex:${w};background:${col};color:${i===2?'#e8ecff':'#0b1433'};text-align:center;padding:7px 0;${i===pos?'box-shadow:inset 0 0 0 3px #fff':'opacity:.55'}">${i===pos?'▼ ':''}${i===2&&pos===2?cn:t}</div>`).join('')}</div><div class="row note" style="justify-content:space-between;font-size:11px"><span>盤整期無主流股</span><span>市場轉弱被指數撐著</span></div>`;
  const L=(ok,t,val,m)=>`<div style="display:flex;gap:8px;margin:6px 0"><b style="min-width:1.2em;color:${ok?'var(--hot)':'var(--cold)'}">${ok?'!':'✓'}</b><div><b>${t}</b> <span class="pill" style="font-size:11px;background:${ok?'var(--hot)':'var(--cold)'};color:#0b1433">${ok?'已出現':'未出現'}</span>　${val}<div class="note" style="font-size:12px">${m}</div></div></div>`;
  $('#tr-body').innerHTML=bar+`<p style="margin:8px 0 4px"><b>${why}</b></p>`+
   L(s1,'訊號一　無觀察類股',nob==null?'尚無紀錄':`${nob?`連續 ${nob} 天沒有觀察類股`:`最近記錄日（${days.at(-1).d?days.at(-1).d.slice(5).replace('-','/'):''}）有 ${cnt.at(-1)} 檔觀察類股`}・近 5 個記錄日有族群表態：${hotG.length?hotG.join('、'):'無'}`,s1?'沒有族群同步表態、沒有標的帶量走出型態，指數與個股的體感對不上':nob==null?'':(nob?'只有 1 天沒有觀察類股，還不算警訊':'有族群同步表態，沒有這個警訊')+'。出現條件：連續 2 天以上沒有觀察類股，或近 5 個記錄日沒有任何族群有 2 檔以上')+
   L(s2,'訊號二　指數與個股背離',`加權${idxUp?'在年線上':'已在年線下'}・前 50 大 ${bp==null?(w20==null?'—':w20+'%'):bp+'%'} 破年線${otcLead?'・櫃買先破長均':''}`,s2?'大盤被少數權值股撐在高檔，但中小型股一檔一檔破位、跌破該守的均線':'沒有這個警訊。出現條件：加權在年線上，但前 50 大有 30% 以上跌破年線，或櫃買先跌破長均')+
   L(s3,'訊號三　每日觀察類股警訊',cnt.length?`近 ${cnt.length} 個記錄日觀察類股數：${cnt.join('→')}`:'尚無紀錄',s3?'觀察類股數減少或沒有，每一次都不一樣，但客觀資訊上都有警訊，從每日的觀察類股中注意':cnt.length?'最近記錄日仍有觀察類股，檔數沒有縮到 1 檔以下，沒有這個警訊':'')+
-  `<p class="note" style="font-size:12px;margin:6px 0 0">過渡帶＝常態與非常態之間，不能動作的區間：暫停新進場，不是清空；觀察名單、每月現金流照常。訊號一在下方（冷水以下）出現＝盤整期無主流股；訊號一或二在上方（熱水以上）出現＝市場轉弱被指數撐著。</p>`}
+  `<p class="note" style="font-size:12px;margin:6px 0 0"><b>過渡帶是什麼？</b>市場「看不清楚、先不要買」的時候，有兩種：<br>・<b>下方過渡帶</b>（市場偏冷時）：指數在低檔盤整，沒有族群帶頭漲，買了只是陪著盤整。出現訊號一就算。<br>・<b>上方過渡帶</b>（市場偏熱時）：指數看起來還高，但只靠少數權值股撐著，其他股票已經一檔檔轉弱。出現訊號一或二就算。<br><b>遇到時怎麼做？</b>停止買新的股票；手上持股不用全部賣掉；觀察名單照看、每月固定投入照常。</p>`}
 function riskHist(){const L=leadSeries();if(!L||L.d.length<300)return null;const key=L.d.length+L.d.at(-1)+(S.breadth?S.breadth.d.length:0);if(S.__rh&&S.__rh.key===key)return S.__rh.v;
  const st=set(),d=L.d,tx=L.tx,tp=L.tp,N=d.length,pre=[0];for(let i=0;i<N;i++)pre.push(pre[i]+tx[i]);const pp=[0];for(let i=0;i<N;i++)pp.push(pp[i]+tp[i]);
  const MA=(P,i,n)=>i+1>=n?(P[i+1]-P[i+1-n])/n:null,dir=(i,n)=>{const a=MA(pre,i,n),b=i>=5?MA(pre,i-5,n):null;if(a==null||b==null)return null;const r=(a-b)/b;return r>0.001?1:r<-0.001?-1:0};
