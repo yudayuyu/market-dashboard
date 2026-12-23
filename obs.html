@@ -2,20 +2,20 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>觀察類股｜非常態市場觀察</title>
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Text:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=49e90bd9"></head>
+<link rel="stylesheet" href="assets/app.css?v=339c2398"></head>
 <body data-tab="obs"><main>
 <section class="view on" id="v-obs">
-<div class="card"><h2>無觀察類股天數</h2><div id="obs-streak"></div>
-<p class="note" style="margin-top:8px">觀察類股＝當天帶量突破、創短期新高的族群或個股。<b>連續沒有觀察類股是市場能量耗盡的訊號。</b>單日完全沒有 → 市場當天行情差，通常是短期放緩；出現數天沒有 → 中期低點訊號；連續下跌破底、帶量滑價，且連續多次沒有 → 長期低點訊號。<br>案例：2024 年全年只有 11 天沒有觀察類股，集中在 7～8 月急跌之前，正是當年唯一一次符合左側進場的時機。2025 年 3～4 月觀察類股越來越少，甚至連續 12 天沒有，之後迎來 4 月全市場跌停，對應當年最大的崩跌與底部。</p></div>
+<div class="card"><h2>無觀察類股天數</h2><div id="obs-streak"></div><div id="obs-bar" style="margin-top:10px"></div>
+<details style="margin-top:8px"><summary class="note" style="cursor:pointer">怎麼判讀</summary><p class="note" style="margin-top:4px">觀察類股＝當天帶量突破、創短期新高的族群或個股。<b>連續沒有觀察類股是市場能量耗盡的訊號。</b>單日完全沒有 → 市場當天行情差，通常是短期放緩；出現數天沒有 → 中期低點訊號；連續下跌破底、帶量滑價，且連續多次沒有 → 長期低點訊號。<br>案例：2024 年全年只有 11 天沒有觀察類股，集中在 7～8 月急跌之前，正是當年唯一一次符合左側進場的時機。2025 年 3～4 月觀察類股越來越少，甚至連續 12 天沒有，之後迎來 4 月全市場跌停，對應當年最大的崩跌與底部。</p></details></div>
 <div class="card"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">今日觀察類股</h2><span class="note" id="obs-date"></span></div><div id="obs-today"></div></div>
 <div class="card"><h2>族群性：密切注意</h2><p class="note" style="margin:0 0 6px">同一天有 2 檔以上屬同族群（觀察＋稍微觀察合計），或近 5 個記錄日同族群累計出現 2 檔以上。</p><div id="obs-grp"></div></div>
-<div class="card"><h2>個股出現紀錄</h2><p class="note" style="margin:0 0 6px">依最近出現日期排序；★＝觀察類股、☆＝稍微觀察。</p><div class="scroll"><table><thead><tr><th>個股</th><th>族群</th><th>首次記錄</th><th>最近記錄</th><th>次數</th><th>紀錄</th></tr></thead><tbody id="obs-stk"></tbody></table></div></div>
-<div class="card"><h2>每日紀錄</h2><div class="scroll"><table><thead><tr><th>日期</th><th>觀察類股</th><th>稍微觀察</th><th>族群性</th></tr></thead><tbody id="obs-hist"></tbody></table></div></div>
+<div class="card"><h2>個股出現紀錄</h2><p class="note" style="margin:0 0 6px">每一欄是一個記錄日，右邊最新。<span style="color:var(--hot)">●</span> 觀察類股　<span style="color:#7fb2ff">○</span> 稍微觀察。連續出現的排前面。</p><div id="obs-dot"></div><details style="margin-top:8px"><summary class="note" style="cursor:pointer">完整表格</summary><div class="scroll"><table><thead><tr><th>個股</th><th>族群</th><th>首次記錄</th><th>最近記錄</th><th>次數</th><th>紀錄</th></tr></thead><tbody id="obs-stk"></tbody></table></div></details></div>
+<div class="card"><details><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center;gap:10px"><h2 style="margin:0">每日紀錄</h2><span class="note">逐日名單（點開）</span></summary><div class="scroll"><table><thead><tr><th>日期</th><th>觀察類股</th><th>稍微觀察</th><th>族群性</th></tr></thead><tbody id="obs-hist"></tbody></table></div></details></div>
 </section>
 </main>
 <dialog id="fdlg" aria-labelledby="f-title"><div class="kh"><b id="f-title" style="font-size:17px"></b><button type="button" id="f-close" aria-label="關閉">✕</button></div><div class="kb" id="f-body"></div></dialog>
 <dialog id="kdlg" aria-labelledby="k-title"><div class="kh"><b id="k-title" style="font-size:17px"></b><span style="flex:1"></span><button type="button" id="k-max" aria-label="放到最大" title="放到最大" style="margin-right:6px">⛶</button><button type="button" id="k-close" aria-label="關閉">✕</button></div><div class="kb"><div class="seg row" style="gap:6px;margin-bottom:8px"></div><div id="k-body"></div></div></dialog>
-<script src="assets/core.js?v=49e90bd9"></script>
+<script src="assets/core.js?v=339c2398"></script>
 <script>
 // 這個分頁自己的繪圖；出錯只影響這一頁
 window.TAB_CALLS=[mv=>renderObs()];

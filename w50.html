@@ -2,7 +2,7 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>權值50大｜非常態市場觀察</title>
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Text:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=49e90bd9"></head>
+<link rel="stylesheet" href="assets/app.css?v=339c2398"></head>
 <body data-tab="w50"><main>
 <section class="view on" id="v-w50">
 
@@ -10,7 +10,8 @@
  <div class="row" style="justify-content:space-between"><h2>前 50 大權值股水溫</h2><span class="note" id="w50-date"></span></div>
  <div class="row" style="gap:6px;flex-wrap:wrap;margin:4px 0 8px"><span class="note">基本面卡（存活率・成長率・歷史基準點）：</span><input id="f-code" inputmode="numeric" placeholder="代號，如 3661" style="width:9em"><button type="button" id="f-go">開啟</button><span class="note" style="font-size:12px">或點下方股票名稱</span></div>
  <div class="zbar" id="w50-zbar"></div>
- <p class="note" id="w50-rule"></p>
+ <div id="w50-map"></div>
+ <details><summary class="note" style="cursor:pointer">分區標準</summary><p class="note" id="w50-rule"></p></details>
 </div>
 <div class="card">
  <div class="row" style="justify-content:space-between"><h2>權值 50 與外資資金流向</h2><span class="note" id="w20-date"></span></div>
@@ -27,20 +28,19 @@
  <div class="card"><h2>冰水名單</h2><p class="note">跌破年線、價格落到 2 年線以下或 5 年線附近，且月線在季線下方。菱型第一批（試單 20%）考慮區，仍須通過結構三問與五警訊。</p><div class="zl" id="w50-ice"></div></div>
  <div class="card"><h2>冷水名單</h2><p class="note">跌破年線但還在 2 年線之上，或均線呈空頭排列。放進觀察名單，等更深的位置或轉機訊號。</p><div class="zl" id="w50-cold"></div></div>
 </div>
-<div class="card">
- <div class="row" style="justify-content:space-between;align-items:end">
-  <h2>50 檔明細</h2>
+<div class="card"><details id="w50-dt"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center;gap:10px"><h2 style="margin:0">50 檔明細</h2><span class="note">均線、外資、庫藏股、營收、本益比（點開）</span></summary>
+ <div class="row" style="justify-content:flex-end;align-items:end">
   <label class="f" style="min-width:12em">排序<select id="w50-sort"><option value="rank">市值排名</option><option value="d240">距年線（低→高）</option><option value="d1200">距 5 年線（低→高）</option><option value="fi">外資近期（賣超多→少）</option><option value="roe">ROE（高→低）</option><option value="pe">本益比（低→高）</option></select></label>
  </div>
  <div class="scroll"><table class="stack" id="w-table"><thead><tr><th>標的</th><th>收盤</th><th>水溫</th><th>月／季／年</th><th>2 年線</th><th>5 年線</th><th>10 年線</th><th>排列・強弱</th><th>外資</th><th>庫藏股</th><th>董監持股</th><th>營收年增</th><th>三率</th><th>EPS・本益比</th><th>ROE</th></tr></thead><tbody id="w50-list"></tbody></table></div>
- <p class="note" id="w50-note"></p>
+ <p class="note" id="w50-note"></p></details>
 </div>
 <div class="card" id="t-w50rev"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">月營收動能：權值 50</h2><span class="note">依近 3 月平均年增率排序・點卡片看大圖</span></div><p class="note" style="font-size:13px;margin:4px 0 8px">非常態下跌中，月營收仍年增＝市場情緒在跌、基本面還沒壞。橘色長條＝單月營收，紅線＝單月年增率。</p><div id="w50-rev"></div></div>
 </section>
 </main>
 <dialog id="fdlg" aria-labelledby="f-title"><div class="kh"><b id="f-title" style="font-size:17px"></b><button type="button" id="f-close" aria-label="關閉">✕</button></div><div class="kb" id="f-body"></div></dialog>
 <dialog id="kdlg" aria-labelledby="k-title"><div class="kh"><b id="k-title" style="font-size:17px"></b><span style="flex:1"></span><button type="button" id="k-max" aria-label="放到最大" title="放到最大" style="margin-right:6px">⛶</button><button type="button" id="k-close" aria-label="關閉">✕</button></div><div class="kb"><div class="seg row" style="gap:6px;margin-bottom:8px"></div><div id="k-body"></div></div></dialog>
-<script src="assets/core.js?v=49e90bd9"></script>
+<script src="assets/core.js?v=339c2398"></script>
 <script>
 // 這個分頁自己的繪圖；出錯只影響這一頁
 window.TAB_CALLS=[mv=>renderW20(mv),mv=>renderW50(),mv=>renderRev()];
