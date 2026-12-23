@@ -2,7 +2,7 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>領先指標｜非常態市場觀察</title>
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Text:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=339c2398"></head>
+<link rel="stylesheet" href="assets/app.css?v=f4768138"></head>
 <body data-tab="tw"><main>
 <section class="view on" id="v-tw">
 <div class="card" id="t-inner">
@@ -12,7 +12,7 @@
   <h3 style="margin:14px 0 4px;font-size:15px">加權 vs 站上季線家數比例（廣度背離）</h3>
  <div id="in-bchart"></div>
   <div id="in-lead" hidden></div>
- <p class="note" style="margin-top:8px">觀察：加權與櫃買要同時看，兩者分歧是警訊；族群輪動異常（領頭羊轉弱、輪動失序、廣度收窄）是非常態的早期徵兆。判讀規則寫在每一格下方。週線資料：鉅亨網；廣度：你的 GitHub 儀表板；加權、櫃買：feed/lead。</p>
+ <p class="note" style="margin-top:8px">觀察：加權與櫃買要同時看，兩者分歧是警訊；族群輪動異常（領頭羊轉弱、輪動失序、廣度收窄）是非常態的早期徵兆。判讀規則在每一格的「用意與觸發條件」。週線資料：鉅亨網；廣度：你的 GitHub 儀表板；加權、櫃買：feed/lead。</p>
 </div>
 <div class="card" id="t-lead">
  <div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">櫃買領先訊號：時間差</h2><span class="note" id="ld-date"></span></div>
@@ -30,7 +30,7 @@
 </main>
 <dialog id="fdlg" aria-labelledby="f-title"><div class="kh"><b id="f-title" style="font-size:17px"></b><button type="button" id="f-close" aria-label="關閉">✕</button></div><div class="kb" id="f-body"></div></dialog>
 <dialog id="kdlg" aria-labelledby="k-title"><div class="kh"><b id="k-title" style="font-size:17px"></b><span style="flex:1"></span><button type="button" id="k-max" aria-label="放到最大" title="放到最大" style="margin-right:6px">⛶</button><button type="button" id="k-close" aria-label="關閉">✕</button></div><div class="kb"><div class="seg row" style="gap:6px;margin-bottom:8px"></div><div id="k-body"></div></div></dialog>
-<script src="assets/core.js?v=339c2398"></script>
+<script src="assets/core.js?v=f4768138"></script>
 <script>
 // 這個分頁自己的繪圖；出錯只影響這一頁
 window.TAB_CALLS=[mv=>renderLead(),mv=>renderInner()];
