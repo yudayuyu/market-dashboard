@@ -42,6 +42,9 @@ function strength(p){const st=maState(p),al=align(p);if(st.lv==null)return '資�
 // ---------- feed (auto data) ----------
 const latestFeed=()=>{const ks=Object.keys(S.feed).sort();return ks.length?S.feed[ks.at(-1)]:null};
 const FIELDS=['twvix','twd','twdchg','fiNet','fiStreak','fiFut','fiFutChg','spx','spxdd','ndx','dji','soxchg','adr','dxychg','gold','oil','us10y','taiex','otc','dS','dM','dL','ma10m','ma1y','ma2y','ma5y','ma10y','top100','maint','vix','soxdd','limitDown'];
+// 當天還沒公布的項目（維持率、5／10 年線）先沿用最近一天，並記下日期 v.cf
+function carry(v){if(!v||!v.date)return v;for(const k of ['maint','ma5y','ma10y']){if(v[k]!=null&&v[k]!=='')continue;const ds=Object.keys(S.feed).filter(d=>d<v.date).sort().reverse().slice(0,3);for(const d of ds){const x=num(S.feed[d][k]);if(x!=null){v[k]=x;(v.cf=v.cf||{})[k]=d;break}}}return v}
+const cfT=(v,k)=>v&&v.cf&&v.cf[k]?`（沿用 ${v.cf[k].slice(5).replace('-','/')}，當天尚未公布）`:'';
 function merged(){ // today's values: manual draft > feed
  const d=S.items['draft']||{},f=latestFeed()||{},out={date:d.date||f.date||today()},src={};
  for(const k of FIELDS){if(d[k]!==undefined&&d[k]!==''){out[k]=d[k];src[k]='man'}else if(f[k]!=null&&f[k]!==''){out[k]=f[k];src[k]='auto'}}
@@ -55,7 +58,7 @@ function merged(){ // today's values: manual draft > feed
  calc('ma10m',ma(T,200));
  const ch=(sym,n=21,abs)=>{const a=series(sym);if(a.length<n+1)return null;const x=a.at(-1)[1],y=a.at(-1-n)[1];return abs?x-y:(x/y-1)*100},dd=(sym,n=63)=>{const a=series(sym).slice(-n);if(!a.length)return null;const h=Math.max(...a.map(z=>z[1]));return (1-a.at(-1)[1]/h)*100},lc=sym=>{const l=last(sym);return l&&l.chg!=null?l.chg:null};
  calc('dxychg',ch('DXY',21,1));calc('gold',ch('GOLD'));calc('oil',ch('OIL'));calc('us10y',last('TNX')?.c);calc('twd',last('TWD')?.c);calc('twdchg',ch('TWD'));calc('spxdd',dd('SPX'));calc('soxdd',dd('SOX'));calc('spx',lc('SPX'));calc('ndx',lc('IXIC'));calc('dji',lc('DJI'));calc('soxchg',lc('SOX'));calc('ma1y',ma(T,240));calc('ma2y',ma(T,480));calc('dS',mdir(T,10));calc('dM',mdir(T,50));calc('dL',mdir(T,200));
- return {v:out,src};
+ carry(out);return {v:out,src};
 }
 
 // ---------- engine ----------
@@ -97,8 +100,8 @@ function evaluate(v){
  const F=(x,d=0)=>x==null||x===''?'無資料':fmt(num(x),d),pc=(a,b)=>a&&b?((a/b-1)*100>0?'+':'')+((a/b-1)*100).toFixed(1)+'%':'無資料',ld=num(v.limitDown);
  const cond=[
   ['1 水溫',L1,false,[[z===0,'水溫進入冰水區（10 月線下彎、價格遠低於 10 月線）',z==null?'無資料':ZONES[z][0]]],[]],
-  ['2 位置',L2,L2s,[[!!(c&&m5&&c<=m5*(1+s.near5/100)),'加權跌到 5 年線上方 '+s.near5+'% 以內','距 5 年線 '+pc(c,m5)],[(top??0)>=30,num(v.top100)!=null?'前 100 大權值股 ≥30% 跌破長均線（手動）':'前 50 大權值股 ≥30% 跌破年線（原則為前 100 大）',top==null?'無資料':top+'%'+(num(v.top100)==null&&r50.length?'（'+r50.filter(q=>q.c<q.L.m240).length+'／'+r50.length+' 檔）':'')],[otc10,'櫃買跌破 10 年線',otc10?'是（手動勾選）':otcAuto===false?`否：櫃買 ${fmt(otcC,1)}，4 年線 ${fmt(num(OM.b1000),1)}；10 年線更低`:OM.b1000?`櫃買 ${fmt(otcC,1)} 已低於 4 年線 ${fmt(num(OM.b1000),1)}，請確認 10 年線`:'無資料']],[[!!L2s,'強亮：加權跌破 10 年線','距 10 年線 '+pc(c,m10)]]],
-  ['3 壓力',L3,L3s,[[L3,'融資維持率（上市櫃合併）<'+s.m1+'%'+((S.feed[v.date]||{}).maintSrc&&!/yudayuyu/.test((S.feed[v.date]||{}).maintSrc)?'（⚠ 非 GitHub，備援）':''),F(mt,1)+(mt!=null?'%・'+mmState(mt,v.date):'')]].concat((()=>{const fd=S.feed[v.date]||{};const a=fd.mcnt,t=fd.mtot;return a&&t?[[false,'參考：個股估算維持率 <130% 的檔數',a[0]+'／'+t+' 檔（'+Math.round(a[0]/t*100)+'%）'],[false,'參考：<150% 的檔數',a[2]+'／'+t+' 檔'],...(fd.maintIstock?[[false,'參考：istock 上市大盤維持率',fd.maintIstock+'%']]:[])]:[]})()),[[!!L3s,'強亮：維持率 <140%',F(mt,1)+(mt!=null?'%':'')]]],
+  ['2 位置',L2,L2s,[[!!(c&&m5&&c<=m5*(1+s.near5/100)),'加權跌到 5 年線上方 '+s.near5+'% 以內','距 5 年線 '+pc(c,m5)+(v.cf&&v.cf.ma5y?'（均線用 '+v.cf.ma5y.slice(5).replace('-','/')+'）':'')],[(top??0)>=30,num(v.top100)!=null?'前 100 大權值股 ≥30% 跌破長均線（手動）':'前 50 大權值股 ≥30% 跌破年線（原則為前 100 大）',top==null?'無資料':top+'%'+(num(v.top100)==null&&r50.length?'（'+r50.filter(q=>q.c<q.L.m240).length+'／'+r50.length+' 檔）':'')],[otc10,'櫃買跌破 10 年線',otc10?'是（手動勾選）':otcAuto===false?`否：櫃買 ${fmt(otcC,1)}，4 年線 ${fmt(num(OM.b1000),1)}；10 年線更低`:OM.b1000?`櫃買 ${fmt(otcC,1)} 已低於 4 年線 ${fmt(num(OM.b1000),1)}，請確認 10 年線`:'無資料']],[[!!L2s,'強亮：加權跌破 10 年線','距 10 年線 '+pc(c,m10)+(v.cf&&v.cf.ma10y?'（均線用 '+v.cf.ma10y.slice(5).replace('-','/')+'）':'')]]],
+  ['3 壓力',L3,L3s,[[L3,'融資維持率（上市櫃合併）<'+s.m1+'%'+((S.feed[v.date]||{}).maintSrc&&!/yudayuyu/.test((S.feed[v.date]||{}).maintSrc)?'（⚠ 非 GitHub，備援）':''),F(mt,1)+(mt!=null?'%'+cfT(v,'maint')+'・'+mmState(mt,v.date):'')]].concat((()=>{const fd=S.feed[v.date]||{};const a=fd.mcnt,t=fd.mtot;return a&&t?[[false,'參考：個股估算維持率 <130% 的檔數',a[0]+'／'+t+' 檔（'+Math.round(a[0]/t*100)+'%）'],[false,'參考：<150% 的檔數',a[2]+'／'+t+' 檔'],...(fd.maintIstock?[[false,'參考：istock 上市大盤維持率',fd.maintIstock+'%']]:[])]:[]})()),[[!!L3s,'強亮：維持率 <140%',F(mt,1)+(mt!=null?'%'+cfT(v,'maint'):'')]]],
   ['4 情緒',L4,L4s,[[vix!=null&&vix>s.vix1,'美國 VIX >'+s.vix1,F(vix,1)],[noObs>=s.noobs,'連續 '+s.noobs+' 天無觀察類股',noObs+' 天'],[(ld??0)>=s.ld,'上市櫃跌停 ≥'+s.ld+' 家',F(ld)+(ld!=null?' 家':'')]],[[!!L4s,'強亮：美國 VIX >40',F(vix,1)]]],
   ['5 外部',L5,L5s,[[(num(v.soxdd)??0)>=s.sox,'費半距近 3 月高點跌 ≥'+s.sox+'%',v.soxdd==null?'無資料':'-'+num(v.soxdd).toFixed(1)+'%'],[(num(v.spxdd)??0)>=s.spx,'S&P 500 距高點跌 ≥'+s.spx+'%',v.spxdd==null?'無資料':'-'+num(v.spxdd).toFixed(1)+'%'],[!!S.usWeak,'美股四大指數 ≥3 檔跌破季線',S.usWeak?'是':'否'],[!!v.fund,'國安基金進場',v.fund?'已進場':'未進場']],[[!!L5s,'強亮：國安基金進場',v.fund?'已進場':'未進場']]]];
  // triangle batches
@@ -404,7 +407,7 @@ function playbook(v,r){
  // ===== 修正／恐慌：機會 =====
  const P=[];
  P.push(['一、賣壓衰竭（被迫賣壓出盡）']);
- P.push(st(mt==null?'?':mt<140?'g':mt<s.m1?'g':mt<166?'w':'ok','融資維持率（上市櫃合併）',mt==null?'—':fmt(mt,1)+'%',(mt!=null?'<b>目前：'+mmState(mt,v.date)+'</b><br>':'')+(()=>{const fd=S.feed[v.date]||{};const ms=fd.maintSrc||'';return mt==null?'':/yudayuyu/.test(ms)?'<span class="note">來源：GitHub 儀表板（上市櫃合併）</span><br>':'<b style="color:var(--hot)">⚠ 當天未取得 GitHub 資料，改用'+esc(ms||'其他來源')+'，數字可能與 GitHub 不同</b><br>'})()+'市場狀態：166% 以上＝融資戶持股無壓力；150% 以下＝融資戶開始承壓，市場有下行風險；140% 以下＝大量融資戶接近追繳區，多殺多風險升高；追繳線以下＝強制斷頭，系統性賣壓，極度恐慌（自備四成、借六成，初始 166%；跌破追繳線追繳，2 日內未補足斷頭）'+(mt!=null&&mt<mcLine(v.date)?'<br><b style="color:var(--boil)">⚠ 已跌破追繳線：</b>'+mcTimeline(v.date).html:'')+mcHtml()));P.at(-1).h=true;
+ P.push(st(mt==null?'?':mt<140?'g':mt<s.m1?'g':mt<166?'w':'ok','融資維持率（上市櫃合併）',mt==null?'—':fmt(mt,1)+'%',(mt!=null?'<b>目前：'+mmState(mt,v.date)+cfT(v,'maint')+'</b><br>':'')+(()=>{const fd=S.feed[v.cf&&v.cf.maint||v.date]||{};const ms=fd.maintSrc||'';return mt==null?'':/yudayuyu/.test(ms)?'<span class="note">來源：GitHub 儀表板（上市櫃合併）</span><br>':'<b style="color:var(--hot)">⚠ 當天未取得 GitHub 資料，改用'+esc(ms||'其他來源')+'，數字可能與 GitHub 不同</b><br>'})()+'市場狀態：166% 以上＝融資戶持股無壓力；150% 以下＝融資戶開始承壓，市場有下行風險；140% 以下＝大量融資戶接近追繳區，多殺多風險升高；追繳線以下＝強制斷頭，系統性賣壓，極度恐慌（自備四成、借六成，初始 166%；跌破追繳線追繳，2 日內未補足斷頭）'+(mt!=null&&mt<mcLine(v.date)?'<br><b style="color:var(--boil)">⚠ 已跌破追繳線：</b>'+mcTimeline(v.date).html:'')+mcHtml()));P.at(-1).h=true;
  const ld=n('limitDown');P.push(st(ld==null?'?':ld>=s.ld?'g':'ok','跌停家數',ld==null?'—':fmt(ld)+' 家'+(v.ldPart?'（僅上市，上櫃未取得）':''),'極端跌停家數＝恐慌性不計代價賣出（第 4 層情緒）'));
  P.push(st(fs==null?'?':fs<=-5?'g':'ok','外資連續賣超',fs==null?'—':(fs<0?'連 '+(-fs)+' 賣':'連 '+fs+' 買'),'反轉指標：有人賣就有人接，只要基本面沒惡化、外資只是調節，反而是機會'));
  P.push(['二、不對稱機會（價格遠低於價值）']);
@@ -708,7 +711,7 @@ function renderFrame(v){if(!$('#fr-body'))return;const s=set(),n=k=>num(v[k]),vi
  {const act=vix!=null&&vix>30,head=(wk??0)>=3;H.push(row('① 全球市場環境','現在是順風還是逆風？有反指標嗎？',`VIX ${vix==null?'—':fmt(vix,1)}・國際領先轉弱 ${wk==null?'—':wk+' 項'}`,act?'準備行動，非觀望':head?'逆風':'順風',act?'var(--boil)':head?'var(--hot)':'var(--cold)','VIX>30、各面向訊息的變化＝準備行動，非觀望'))}
  // 2 台股循環
  {const ls=[['年線','ma1y'],['2 年線','ma2y'],['5 年線','ma5y'],['10 年線','ma10y']].filter(([t,k])=>c!=null&&n(k)!=null&&c<n(k)).map(x=>x[0]);const lowM=mt!=null&&mt<s.m1,brk=ls.length>0;
-  H.push(row('② 台股循環位置','我在哪個循環與階段？有多少資金？',`加權 ${c==null?'—':fmt(c)}・${(()=>{const r=cyc3('TAIEX');return r?'三循環低點 '+r.lows+'／3'+(r.all?'（集中點）':'')+'・':''})()}${brk?'跌破 '+ls.join('、'):'長均線未跌破'}・融資維持率 ${mt==null?'—':fmt(mt,1)+'%（'+mmState(mt,v.date)+'）'}`,brk&&lowM?'開端訊號':brk||lowM?'留意':'未出現',brk&&lowM?'var(--boil)':brk||lowM?'var(--hot)':'var(--cold)','長均線跌破＋融資維持率低位＝開端的訊號點'))}
+  H.push(row('② 台股循環位置','我在哪個循環與階段？有多少資金？',`加權 ${c==null?'—':fmt(c)}・${(()=>{const r=cyc3('TAIEX');return r?'三循環低點 '+r.lows+'／3'+(r.all?'（集中點）':'')+'・':''})()}${brk?'跌破 '+ls.join('、'):'長均線未跌破'}・融資維持率 ${mt==null?'—':fmt(mt,1)+'%'+cfT(v,'maint')+'（'+mmState(mt,v.date)+'）'}`,brk&&lowM?'開端訊號':brk||lowM?'留意':'未出現',brk&&lowM?'var(--boil)':brk||lowM?'var(--hot)':'var(--cold)','長均線跌破＋融資維持率低位＝開端的訊號點'))}
  // 3 標的篩選
  {const L=((S.s50&&S.s50.list)||[]);const mis=[],risk=[];for(const x of L){const o=fundData(x.code);if(!o.q)continue;const vt=fundVerdict(o)[0];if(vt==='情緒錯殺候選')mis.push(x);else if(vt==='合理重估風險'&&o.weak)risk.push(x)}
   const lk=a=>a.slice(0,6).map(x=>`<a href="#" data-fund="${esc(x.code)}">${esc(x.name)}</a>`).join('、');
@@ -1239,7 +1242,7 @@ function riskCalc(){const v=merged().v,r=evaluate(v),s=set(),n=k=>num(v[k]);cons
  const add=(nm,w,sc,val,note)=>{if(sc==null||isNaN(sc))I.push({nm,w,sc:null,val:'無資料',note});else I.push({nm,w,sc:Math.max(0,Math.min(100,Math.round(sc))),val,note})};
  add('水溫（大盤位置）',18,r.z==null?null:[8,28,55,80,95][r.z],r.z==null?'—':ZONES[r.z][0]+'區','冰水最低、滾水最高');
  add('五層儀表板',14,r.n==null?null:100-r.n*20,`亮 ${r.n} 層`,'亮越多層代表非常態越深');
- {const m=n('maint');add('融資維持率',10,m==null?null:m>=166?95:m>=150?70:m>=140?45:m>=130?25:10,m==null?'—':fmt(m,1)+'%',m==null?'':mmState(m,v.date))}
+ {const m=n('maint');add('融資維持率',10,m==null?null:m>=166?95:m>=150?70:m>=140?45:m>=130?25:10,m==null?'—':fmt(m,1)+'%',m==null?'':mmState(m,v.date)+cfT(v,'maint'))}
  {const x=n('vix');add('美國 VIX',10,x==null?null:x<15?95:x<20?80:x<30?55:x<40?28:10,x==null?'—':fmt(x,1),x==null?'':x<20?'情緒平穩':x<30?'不安':x<40?'恐慌':'極端恐慌')}
  {const lv=S.usLv||[];add('美股四大指數',10,lv.length?100-lv.filter(q=>q>=2).length/lv.length*75-lv.filter(q=>q>=3).length/lv.length*25:null,lv.length?`${lv.filter(q=>q>=2).length}/${lv.length} 跌破季線、${lv.filter(q=>q>=3).length}/${lv.length} 跌破年線`:'—','國際領先指標')}
  {const rr=((S.s50&&S.s50.list)||[]).map((x,i)=>w50row(x,i+1)).filter(q=>q.c&&q.L&&q.L.m240),bp=rr.length?rr.filter(q=>q.c<q.L.m240).length/rr.length*100:null;add('權值 50 跌破年線比例',10,bp==null?null:100-bp*1.4,bp==null?'—':Math.round(bp)+'%','≥30% 為位置訊號')}
@@ -1325,7 +1328,7 @@ function renderRisk(){if(!$('#rk-gauge'))return;const {v,r,I,score}=riskCalc();$
  $('#rk-items').innerHTML=I.map(x=>{const c=x.sc==null?'#8a93b8':riskLabel(x.sc)[1];return `<div style="padding:7px 0;border-top:1px solid var(--line)"><div class="row" style="justify-content:space-between;gap:8px;flex-wrap:nowrap"><span><b>${esc(x.nm)}</b> <span class="note" style="font-size:12px">權重 ${x.w}</span>${x.nm==='櫃買領先'?otcDot():''}</span><b style="color:${c}">${x.sc==null?'—':x.sc}</b></div><div style="height:8px;border-radius:4px;background:rgba(255,255,255,.07);margin:4px 0"><div style="height:8px;border-radius:4px;width:${x.sc??0}%;background:${c}"></div></div><div class="note" style="font-size:12px">${esc(x.val)}${x.note?'・'+esc(x.note):''}</div></div>`}).join('')}
 function renderToday(){
  const {v,src}=merged(),r=evaluate(v),s=set();
- for(const f of [$('#f-today'),$('#f-us'),$('#f-fi')]) for(const el of f.elements){if(!el.name||el===document.activeElement)continue;const val=v[el.name];if(el.type==='checkbox')el.checked=!!val;else el.value=val??''}
+ for(const f of [$('#f-today'),$('#f-us'),$('#f-fi')]) for(const el of f.elements){if(!el.name||el===document.activeElement)continue;const val=v.cf&&v.cf[el.name]?'':v[el.name];if(el.type==='checkbox')el.checked=!!val;else el.value=val??''}
  $$('[data-s]').forEach(e=>{const k=e.dataset.s;e.className='src '+(src[k]||'');e.textContent=src[k]==='auto'?'自動':src[k]==='man'?'手動':src[k]==='calc'?'計算':''});
  const lf=latestFeed();$('#t-feed').textContent=lf?`自動資料：${lf.date}${lf.at?'（'+lf.at+'）':''}`:'自動資料：尚未取得，請手動輸入';
  $('#t-date').textContent=v.date;$('#t-verdict').textContent=r.verdict;$('#t-state').textContent=r.state;
@@ -1333,7 +1336,7 @@ function renderToday(){
  {const lt=last('TAIEX'),pp=lt?pos('TAIEX',lt.c):null;const st=maState(pp),al=align(pp);$('#t-zonewhy').textContent=r.zwhy+(pp&&pp.m20!=null?`｜加權：${st.t}・${al.t}・${strength(pp)}（月 ${fmt(pp.m20)}／季 ${fmt(pp.m60)}／年 ${fmt(pp.m240)}）`:'')}
  $('#t-actions').innerHTML=r.act.map(a=>`<li>${esc(a)}</li>`).join('');
  renderPlay(v,r);
- {const NM={taiex:'加權',maint:'融資維持率',vix:'VIX',limitDown:'跌停家數',fiNet:'外資買賣超',ma5y:'5 年線',ma10y:'10 年線'};const miss=Object.keys(NM).filter(k=>v[k]==null||v[k]==='');$('#t-missing').textContent=(v.obs===''||v.obs==null?'今天還沒填觀察類股數。':'')+(miss.length?'自動資料缺：'+miss.map(k=>NM[k]).join('、')+'（可在下方補）':'')}
+ {const NM={taiex:'加權',maint:'融資維持率',vix:'VIX',limitDown:'跌停家數',fiNet:'外資買賣超',ma5y:'5 年線',ma10y:'10 年線'};const miss=Object.keys(NM).filter(k=>v[k]==null||v[k]===''||v.cf&&v.cf[k]);$('#t-missing').textContent=(v.obs===''||v.obs==null?'今天還沒填觀察類股數。':'')+(miss.length?'自動資料缺：'+miss.map(k=>NM[k]).join('、')+'（可在下方補）':'')}
  $('#t-lamps').innerHTML=r.cond.map(([nm,on,st,cs,ss])=>`<div class="lamp ${on?'on':''} ${on&&st?'st':''}"><i></i><b>${nm}　<small style="font-weight:600;color:${on?(st?'var(--boil)':'var(--warm)'):'var(--mut)'}">${on?(st?'強亮':'亮燈'):'未亮'}</small></b><ul>${cs.map(c=>[c,0]).concat(ss.map(c=>[c,1])).map(([[h,t,val],sg])=>`<li class="${h?'hit':''} ${sg?'s':''}"><b>${h?'☑':'☐'}</b><span>${esc(t.replace(/^強亮：/,''))}<small>${esc(val)}</small></span></li>`).join('')}</ul></div>`).join('')+'<p class="note" style="grid-column:1/-1;margin:4px 0 0">☑＝目前已觸發。任一條件觸發該層就亮燈；「強亮」條件觸發則轉紅。門檻可在「資金」分頁調整。</p>';
  const mi=r.n===0?0:r.n<=2?1:r.n<=4?2:3;$$('#t-meter div').forEach((d,i)=>d.classList.toggle('on',i===mi));
  const T=[['常態：指數在年線之上',1/3],['升一檔：跌破年線',1/2],['最高檔：跌破 2 年線',2/3],['冰水成立：依三角型／菱型投入累積存款',null]];
@@ -1346,7 +1349,7 @@ function renderToday(){
  const HID=new Set((S.items['hist-hide']||{}).dates||[]);const sm={};for(const d of Object.keys(S.feed))if(S.feed[d].taiex!=null&&!HID.has(d))sm[d]={...S.feed[d],obs:''};for(const h of kind('snap'))if(!HID.has(h.date))sm[h.date]={...(sm[h.date]||{}),...h};
  {const rb=$('#b-hist-restore');rb.hidden=!HID.size;rb.textContent=`還原已刪除的 ${HID.size} 筆`;}
  const hs=Object.values(sm).sort((a,b)=>a.date<b.date?1:-1).slice(0,30);
- $('#t-hist').innerHTML=hs.map(h=>{const e=evaluate(h);return `<tr><td>${esc(h.date)}</td><td>${fmt(num(h.taiex))}</td><td>${e.z==null?'—':`<span class="pill" style="background:${ZONES[e.z][1]};color:#0b1433">${ZONES[e.z][0]}</span>`}</td><td>${e.n}</td><td>${fmt(num(h.vix),1)}</td><td>${fmt(num(h.maint),1)}</td><td>${esc(h.obs)}</td><td>${esc(e.verdict)}</td><td><button type="button" class="hdel" data-hd="${esc(h.date)}" style="min-height:36px;padding:4px 12px">刪除</button></td></tr>`}).join('')||'<tr><td colspan="9" class="note">還沒有紀錄</td></tr>';
+ $('#t-hist').innerHTML=hs.map(h=>{h=carry({...h});const e=evaluate(h);return `<tr><td>${esc(h.date)}</td><td>${fmt(num(h.taiex))}</td><td>${e.z==null?'—':`<span class="pill" style="background:${ZONES[e.z][1]};color:#0b1433">${ZONES[e.z][0]}</span>`}</td><td>${e.n}</td><td>${fmt(num(h.vix),1)}</td><td>${fmt(num(h.maint),1)}</td><td>${esc(h.obs)}</td><td>${esc(e.verdict)}</td><td><button type="button" class="hdel" data-hd="${esc(h.date)}" style="min-height:36px;padding:4px 12px">刪除</button></td></tr>`}).join('')||'<tr><td colspan="9" class="note">還沒有紀錄</td></tr>';
 }
 const Q7=[['黑天鵝還是灰犀牛？','黑天鵝 → 等情緒止血再進場','灰犀牛 → 緩步觀察、放慢節奏'],['系統性還是局部性？','局部性 → 找未受波及的標的','系統性 → 找時間與空間的彈性'],['基本面有沒有被改變？','沒改變 → 超跌機會','有改變 → 等待新平衡'],['現金水位夠嗎？','夠 → 可以分批布局','不夠 → 先保全，再找補資金方式'],['賣壓有沒有開始衰竭？','量縮價平、不再破底 → 準備分批進場','仍在爆量破底 → 等賣壓出完'],['有沒有政策／資金止血？','護盤、降息出現 → 底部確立機率提高','尚未出現 → 放慢節奏'],['我在哪個循環位置？','對應短中長循環 → 用自己的週期定時間軸','混合不清 → 先拆因素再定位']];
 const TYPE={1:['急跌型','機會，積極研究；最忌恐慌性停損'],2:['流動性危機','機會但需要勇氣；等賣壓止歇，不要跟著賣'],3:['慢熊型','觀察並拉長週期；降低部位、保留彈性'],4:['局部崩塌型','盡量避開；跌深不是轉機，是出場的最後機會'],5:['轉型陣痛期','觀察並拉長週期，分批布局、邊走邊驗證'],6:['一次性衝擊','機會，積極研究本業與體質']};

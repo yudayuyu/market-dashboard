@@ -30,7 +30,7 @@ const out = dom.window.eval(`(()=>{
  const adv=[...document.querySelectorAll('#rk-adv li')].map(li=>li.textContent.trim());
  return {date:v.date,score:x.score,posture:P,label:riskLabel(x.score)[0],items:x.I.map(i=>[i.nm,i.sc,i.val]),
   trans:T('#tr-tag'),adv,cyc:cy?{lows:cy.lows,all:cy.all}:null,rp,br,obs:ob?ob.n:null,otc:ol?ol[1]:null,top:tg,
-  v:{taiex:v.taiex,maint:v.maint,vix:v.vix,twvix:v.twvix,limitDown:v.limitDown,fiNet:v.fiNet,fiStreak:v.fiStreak,fiFut:v.fiFut,fund:v.fund}}})()`);
+  v:{cf:v.cf||null,taiex:v.taiex,maint:v.maint,vix:v.vix,twvix:v.twvix,limitDown:v.limitDown,fiNet:v.fiNet,fiStreak:v.fiStreak,fiFut:v.fiFut,fund:v.fund}}})()`);
 // 新題材（市值 ≥100 億）
 const hot = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/feed/hot.json'), 'utf8'));
 let rsd={};try{rsd=JSON.parse(fs.readFileSync(path.join(ROOT, 'data/feed/rs.json'), 'utf8'))}catch(e){}
@@ -57,7 +57,7 @@ warn.forEach(w => L.push(w));
 L.push(`風險總評 ${out.score} 分（${out.label}）・建議${out.posture}${out.prev ? `（前一日 ${out.prev.score}）` : ''}`);
 if (out.rp) L.push(`修復訊號：${SN[out.rp.stage]}（止跌 ${out.rp.g[0]}・修復 ${out.rp.g[1]}・確認 ${out.rp.g[2]} 改善）`);
 L.push(`過渡帶：${out.trans || '—'}・觀察類股連續 ${out.obs ?? '—'} 天沒有`);
-L.push(`加權 ${f(V.taiex, 0)}・維持率 ${f(V.maint, 1)}%・跌停 ${V.limitDown ?? '—'}・VIX 美 ${f(V.vix, 1)}／台 ${f(V.twvix, 1)}`);
+L.push(`加權 ${f(V.taiex, 0)}・維持率 ${f(V.maint, 1)}%${V.cf && V.cf.maint ? '（' + V.cf.maint.slice(5).replace('-', '/') + '）' : ''}・跌停 ${V.limitDown ?? '—'}・VIX 美 ${f(V.vix, 1)}／台 ${f(V.twvix, 1)}`);
 L.push(`外資 ${V.fiNet == null ? '—' : (V.fiNet > 0 ? '買超 ' : '賣超 ') + f(Math.abs(V.fiNet), 1) + ' 億'}（連 ${Math.abs(V.fiStreak || 0)} ${V.fiStreak > 0 ? '買' : '賣'}）・期貨淨 ${f(V.fiFut)} 口`);
 L.push(`三循環：${out.cyc ? out.cyc.lows + '／3 走到低點' : '—'}・櫃買${out.otc || '—'}`);
 if (out.top.length) L.push('族群前 5：' + out.top.map(t => `${t.n}${t.hot ? '（有量）' : ''}`).join('、'));
