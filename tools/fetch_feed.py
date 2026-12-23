@@ -1730,10 +1730,10 @@ def inst_day(d):
     n = lambda x: int(str(x).replace(',', '').strip() or 0)
     k = lambda x: round(x / 1000)
     y, m, dd = d.split('-')
-    a = get('https://www.twse.com.tw/rwd/zh/fund/T86?date=%s&selectType=ALLBUT0999&response=json' % d.replace('-', ''), gap=2.5)
+    a = get('https://www.twse.com.tw/rwd/zh/fund/T86?date=%s&selectType=ALLBUT0999&response=json' % d.replace('-', ''), gap=3.5, tries=2)
     if a.get('stat') != 'OK' or str(a.get('date')) != d.replace('-', '') or len(a.get('data') or []) < 500:
         return None
-    b = get('https://www.tpex.org.tw/www/zh-tw/insti/dailyTrade?type=Daily&sect=EW&date=%s%%2F%s%%2F%s&response=json' % (y, m, dd), gap=1.5)
+    b = get('https://www.tpex.org.tw/www/zh-tw/insti/dailyTrade?type=Daily&sect=EW&date=%s%%2F%s%%2F%s&response=json' % (y, m, dd), gap=3, tries=2)
     t = (b.get('tables') or [{}])[0]
     if str(b.get('date')) != d.replace('-', '') or len(t.get('data') or []) < 300:
         return None
@@ -1756,15 +1756,20 @@ def flow():
     M = mkt_load()
     ds = sorted(M)[-45:]
     os.makedirs(IDIR, exist_ok=True)
-    got, new = {}, 0
-    for d in ds:
+    got, new, bad, t0 = {}, 0, 0, time.time()
+    for d in reversed(ds):  # 由新到舊；一次抓不完下次接著補
         p = os.path.join(IDIR, d + '.json')
         if os.path.exists(p):
             got[d] = json.load(open(p, encoding='utf-8'))
             continue
+        if bad >= 3 or time.time() - t0 > 900:
+            continue
         try:
             x = inst_day(d)
+            print('法人', d, len(x or {}), round(time.time() - t0), flush=True)
         except Exception as e:
+            bad += 1
+            print('法人', d, repr(e)[:200], round(time.time() - t0), flush=True)
             LOG['note'].append('法人買賣超 %s：%s' % (d, repr(e)[:100]))
             continue
         if x:
