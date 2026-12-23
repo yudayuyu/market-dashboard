@@ -427,6 +427,87 @@ def taifex():
     save('d-' + t, d)
 
 
+def taifex_csv(name, a, b, **kw):
+    """期交所下載檔（日期區間最多約一個月）"""
+    body = urllib.parse.urlencode({'queryStartDate': a.replace('-', '/'), 'queryEndDate': b.replace('-', '/'), **kw}).encode()
+    req = urllib.request.Request('https://www.taifex.com.tw/cht/3/' + name, data=body, headers=UA)
+    with urllib.request.urlopen(req, timeout=45) as r:
+        t = r.read()
+    try:
+        t = t.decode('utf-8')
+    except UnicodeDecodeError:
+        t = t.decode('cp950', 'replace')
+    return [[x.strip() for x in ln.split(',')] for ln in t.splitlines()[1:] if re.match(r'^\d{4}/', ln)]
+
+
+@step('今日盤勢：法人、期貨、選擇權、融資的近 60 天')
+def chips():
+    old = load('chips') or {}
+    ds = sorted(set(load('lead')['d'][-70:]) | set(recent_days(5)))[-60:]
+    keys = ('fi', 'it', 'dl', 'fut', 'pc', 'pcv', 'mT', 'mO', 'up', 'dn')
+    V = {k: dict(zip(old.get('d') or [], old.get(k) or [])) for k in keys}
+    # 三大法人現貨（億元，上市）
+    t0, bad = time.time(), 0
+    for d in reversed(ds):
+        if V['fi'].get(d) is not None or bad >= 3 or time.time() - t0 > 420:
+            continue
+        try:
+            j = get('https://www.twse.com.tw/rwd/zh/fund/BFI82U?dayDate=%s&type=day&response=json' % d.replace('-', ''), gap=3.2, tries=2)
+        except Exception as e:
+            bad += 1
+            LOG['note'].append('三大法人 %s：%s' % (d, repr(e)[:80]))
+            continue
+        if str(j.get('date')) != d.replace('-', '') or not j.get('data'):
+            continue
+        q = {'fi': 0, 'it': 0, 'dl': 0}
+        for r in j['data']:
+            k = 'fi' if str(r[0]).startswith('外資') else 'it' if str(r[0]).startswith('投信') else 'dl' if str(r[0]).startswith('自營商') else None
+            if k:
+                q[k] += num(r[3]) or 0
+        for k, v in q.items():
+            V[k][d] = round(v / 1e8, 1)
+    # 期交所：外資臺股期貨淨未平倉、選擇權 P/C 比
+    for i in range(0, len(ds), 18):
+        c = ds[i:i + 18]
+        if i + 18 < len(ds) and all(V['fut'].get(d) is not None and V['pc'].get(d) is not None for d in c):
+            continue
+        try:
+            for r in taifex_csv('futContractsDateDown', c[0], c[-1], commodityId='TXF'):
+                if len(r) >= 14 and '外資' in r[2] and '臺股期貨' in r[1]:
+                    V['fut'][r[0].replace('/', '-')] = int(num(r[13]))
+            for r in taifex_csv('pcRatioDown', c[0], c[-1]):
+                if len(r) >= 7:
+                    V['pcv'][r[0].replace('/', '-')] = num(r[3])
+                    V['pc'][r[0].replace('/', '-')] = num(r[6])
+        except Exception as e:
+            LOG['note'].append('期交所 %s：%s' % (c[0], repr(e)[:100]))
+    # 融資餘額（億元）：廣度儀表板每晚抓的上市、上櫃融資金額
+    try:
+        A = json.load(open(os.path.join(os.path.dirname(FEED), 'amounts.json'), encoding='utf-8'))
+        for d in ds:
+            if A.get(d):
+                V['mT'][d], V['mO'][d] = round(A[d][0] / 1e5, 1), round(A[d][1] / 1e5, 1)
+    except Exception as e:
+        LOG['note'].append('融資金額：' + repr(e)[:80])
+    # 上漲、下跌家數；當天儀表板還沒更新時，先用收盤價和前一天比較
+    b = load('breadth') or {}
+    for d, u, n in zip(b.get('d') or [], b.get('up') or [], b.get('dn') or []):
+        if d in ds and u:
+            V['up'][d], V['dn'][d] = u, n
+    c = load('_closes') or {}
+    d = c.get('date')
+    if d in ds and d not in (b.get('d') or [])[-5:] and ds.index(d):
+        p0 = mkt_load().get(ds[ds.index(d) - 1]) or {}
+        x = [(v > p0[k]) - (v < p0[k]) for k, v in (c.get('c') or {}).items() if v and p0.get(k) and re.match(r'^[1-9]\d{3}$', k)]
+        if len(x) > 1500:
+            V['up'][d], V['dn'][d] = x.count(1), x.count(-1)
+    out = {'upd': ds[-1], 'd': ds}
+    for k in keys:
+        out[k] = [V[k].get(d) for d in ds]
+    save('chips', out)
+    LOG['note'].append('今日盤勢：' + '、'.join('%s %d' % (k, sum(v is not None for v in out[k])) for k in keys))
+
+
 @step('台指 VIX（期交所）')
 def twvix():
     vals = {}
@@ -1846,6 +1927,7 @@ def main():
     sec_all()
     hot()
     mkt_backfill()
+    chips()
     rs_rating()
     flow()
     bk_weekly()
