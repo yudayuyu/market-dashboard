@@ -758,6 +758,21 @@ function triCalc(v,n,noObs){const c=num(v.taiex),m2=num(v.ma2y),m5=num(v.ma5y),m
  const b3=[[c&&m10&&c<=m10*1.02,'加權來到 10 年線'],[mt!=null&&mt<135,'維持率破 135'],[vix!=null&&vix>=50,'VIX 50 以上'],[!!v.fund,'國安基金進場'],[all,'三循環集中區']];const b3s=b3.filter(x=>x[0]).map(x=>x[1]);
  const t1=(c&&m2&&c<=m2*1.02)||(n>=1&&b1.length>0),t2=(c&&m5&&c<=m5*1.02)||b2s.length>=2,t3=(c&&m10&&c<=m10*1.02)||(n>=4&&b3s.length>=2);
  return {tri:[!!t1,!!t2,!!t3],why:[b1,b2s,b3s]}}
+// 近期紀錄：用「當天為止」的資料重新判定當天的水溫與亮燈（美股取台股當天以前的收盤）
+const EVC={};
+function evalAt(h,m){const D=h.date,ck=JSON.stringify([h,set(),Object.keys((S.px.TAIEX||{}).closes||{}).length,Object.keys((S.px.SOX||{}).closes||{}).length,(S.b50||{}).upd,((S.lead||{}).d||[]).length,(S.obs||{}).upd,Object.keys((S.obs||{}).days||{}).length]);if(D!==m.date&&EVC[D]&&EVC[D].k===ck)return EVC[D].r;const r=evalAt0(h,m);EVC[D]={k:ck,r};return r}
+function evalAt0(h,m){const D=h.date;if(D===m.date){const v={...m};for(const k in h)if((v[k]==null||v[k]==='')&&h[k]!=null)v[k]=h[k];return {v,e:evaluate(v)}}
+ const K={px:S.px,feed:S.feed,lead:S.lead,w20y:S.w20y,usWeak:S.usWeak,usLv:S.usLv};
+ try{const cut=(o,us)=>{if(!o||!o.closes)return o;const c={};for(const d in o.closes)if(us?d<D:d<=D)c[d]=o.closes[d];return {closes:c}};
+  S.px={...K.px,TAIEX:cut(K.px.TAIEX)};for(const k of ['SOX','IXIC','SPX','DJI','VIX'])S.px[k]=cut(K.px[k],1);
+  S.feed={};for(const d in K.feed)if(d<=D)S.feed[d]=K.feed[d];
+  if(K.lead&&K.lead.d){let n=K.lead.d.findIndex(d=>d>D);if(n<0)n=K.lead.d.length;const a=Math.max(0,n-2450);S.lead={...K.lead,d:K.lead.d.slice(a,n),tx:K.lead.tx.slice(a,n),tp:K.lead.tp.slice(a,n)}}
+  const v=carry({...h}),set0=(k,x)=>{if((v[k]==null||v[k]==='')&&x!=null)v[k]=x},dd=y=>{const a=series(y).slice(-63);return a.length?(1-a.at(-1)[1]/Math.max(...a.map(z=>z[1])))*100:null};
+  set0('vix',(last('VIX')||{}).c);set0('ma10m',ma('TAIEX',200)??leadMa(200));set0('ma1y',ma('TAIEX',240)??leadMa(240));set0('ma2y',leadMa(480));set0('ma5y',leadMa(1200));set0('ma10y',leadMa(2400));
+  set0('dS',mdir('TAIEX',10));set0('dM',mdir('TAIEX',50));set0('dL',mdir('TAIEX',200));set0('soxdd',dd('SOX'));set0('spxdd',dd('SPX'));
+  {const B=S.b50,i=B&&B.d?B.d.indexOf(D):-1;set0('top100',i>=0&&B.n[i]>=30?Math.round(B.lo[i]/B.n[i]*100):0)}
+  S.w20y=null;const lv=['SOX','IXIC','SPX','DJI'].map(y=>{const L=last(y);return L?maState(pos(y,L.c)).lv:null}).filter(x=>x!=null);S.usLv=lv;S.usWeak=lv.filter(x=>x>=2).length>=3;
+  return {v,e:evaluate(v)}}finally{Object.assign(S,K)}}
 function evaluate(v){
  const s=set(),c=num(v.taiex),L=num(v.ma10m);
  const dS=v.dS===''||v.dS==null?null:+v.dS,dM=v.dM===''||v.dM==null?null:+v.dM,dL=v.dL===''||v.dL==null?null:+v.dL;
@@ -2119,10 +2134,10 @@ function renderToday(){
  const rem=[];for(const p of kind('pos').filter(p=>!p.xwhy)){const due=p.cycle?addMonths(p.date,+p.cycle):'';const d=daysTo(due);if(d!=null&&d<=14)rem.push(`${p.code} ${p.name||''}：${d<0?'已超過驗收日 '+(-d)+' 天':'距驗收日 '+d+' 天'}（${p.acct==='R'?'右側未延續就時間停損':'左側檢查位階與持有理由'}）`);const now=num(p.now),stop=num(p.stop);if(now&&stop&&now<=stop)rem.push(`${p.code}：現價已跌破停損價 ${stop}`)}
  $('#t-remind-card').hidden=!rem.length;$('#t-remind').innerHTML=rem.map(x=>`<li>${esc(x)}</li>`).join('');
  // history
- const HID=new Set((S.items['hist-hide']||{}).dates||[]);const sm={};for(const d of Object.keys(S.feed))if(S.feed[d].taiex!=null&&!HID.has(d))sm[d]={...S.feed[d],obs:''};for(const h of kind('snap'))if(!HID.has(h.date))sm[h.date]={...(sm[h.date]||{}),...h};
+ const HID=new Set((S.items['hist-hide']||{}).dates||[]);const sm={};for(const d of Object.keys(S.feed))if(S.feed[d].taiex!=null&&!HID.has(d))sm[d]={...S.feed[d],obs:(o=>o?(o.main||[]).length:'')(((S.obs||{}).days||{})[d])};for(const h of kind('snap'))if(!HID.has(h.date))sm[h.date]={...(sm[h.date]||{}),...h};
  {const rb=$('#b-hist-restore');rb.hidden=!HID.size;rb.textContent=`還原已刪除的 ${HID.size} 筆`;}
  const hs=Object.values(sm).sort((a,b)=>a.date<b.date?1:-1).slice(0,30);
- $('#t-hist').innerHTML=hs.map(h=>{h=carry({...h});const e=evaluate(h);return `<tr><td>${esc(h.date)}</td><td>${fmt(num(h.taiex))}</td><td>${e.z==null?'—':`<span class="pill" style="background:${ZONES[e.z][1]};color:#0b1433">${ZONES[e.z][0]}</span>`}</td><td>${e.n}</td><td>${fmt(num(h.vix),1)}</td><td>${fmt(num(h.maint),1)}</td><td>${esc(h.obs)}</td><td>${esc(e.verdict)}</td><td><button type="button" class="hdel" data-hd="${esc(h.date)}" style="min-height:36px;padding:4px 12px">刪除</button></td></tr>`}).join('')||'<tr><td colspan="9" class="note">還沒有紀錄</td></tr>';
+ $('#t-hist').innerHTML=hs.map(h=>{const E=evalAt(h,v),e=E.e;h=E.v;return `<tr><td>${esc(h.date)}</td><td>${fmt(num(h.taiex))}</td><td>${e.z==null?'—':`<span class="pill" style="background:${ZONES[e.z][1]};color:${e.z===0?'#fff':'#0b1433'}">${ZONES[e.z][0]}</span>`}</td><td>${e.n?`${e.n} 層<span class="note" style="display:block;font-size:12px">${e.lamps.filter(x=>x[0]).map(x=>x[2].slice(2)).join('、')}</span>`:'0 層'}</td><td>${fmt(num(h.vix),1)}</td><td>${fmt(num(h.maint),1)}</td><td>${h.obs===''||h.obs==null?'':esc(h.obs)+' 檔'}${(k=>k?`<span class="note" style="display:block;font-size:12px">稍微觀察 ${k} 檔</span>`:'')(((((S.obs||{}).days||{})[h.date]||{}).minor||[]).length)}</td><td>${esc(e.verdict)}</td><td><button type="button" class="hdel" data-hd="${esc(h.date)}" style="min-height:36px;padding:4px 12px">刪除</button></td></tr>`}).join('')||'<tr><td colspan="9" class="note">還沒有紀錄</td></tr>';
 }
 const Q7=[['黑天鵝還是灰犀牛？','黑天鵝 → 等情緒止血再進場','灰犀牛 → 緩步觀察、放慢節奏'],['系統性還是局部性？','局部性 → 找未受波及的標的','系統性 → 找時間與空間的彈性'],['基本面有沒有被改變？','沒改變 → 超跌機會','有改變 → 等待新平衡'],['現金水位夠嗎？','夠 → 可以分批布局','不夠 → 先保全，再找補資金方式'],['賣壓有沒有開始衰竭？','量縮價平、不再破底 → 準備分批進場','仍在爆量破底 → 等賣壓出完'],['有沒有政策／資金止血？','護盤、降息出現 → 底部確立機率提高','尚未出現 → 放慢節奏'],['我在哪個循環位置？','對應短中長循環 → 用自己的週期定時間軸','混合不清 → 先拆因素再定位']];
 const TYPE={1:['急跌型','機會，積極研究；最忌恐慌性停損'],2:['流動性危機','機會但需要勇氣；等賣壓止歇，不要跟著賣'],3:['慢熊型','觀察並拉長週期；降低部位、保留彈性'],4:['局部崩塌型','盡量避開；跌深不是轉機，是出場的最後機會'],5:['轉型陣痛期','觀察並拉長週期，分批布局、邊走邊驗證'],6:['一次性衝擊','機會，積極研究本業與體質']};
@@ -2274,7 +2289,7 @@ route();render();
  if(!window.claude?.use)return;
  const [d,u]=await Promise.all([claude.use('db'),claude.use('user')]);
  if(!d)return;db=d;
- feedCol=db.collection('feed');feedCol.onSnapshot(snap=>{S.feed={};S.px={};S.fq={};S.bk={};S.rv={};S.f={};for(const x of snap.docs){const o=x.data();if(!o)continue;if(x.id.startsWith('px-'))S.px[x.id.slice(3)]=o;else if(x.id.startsWith('fq-'))S.fq[x.id.slice(3)]=o;else if(x.id.startsWith('bk-'))S.bk[x.id.slice(3)]=o;else if(x.id.startsWith('rv-'))S.rv[x.id.slice(3)]=o;else if(x.id.startsWith('f-'))S.f[x.id.slice(2)]=o;else if(x.id==='s50')S.s50=o;else if(x.id==='otcma')S.otcma=o;else if(x.id==='lead')S.lead=o;else if(x.id==='rot')S.rot=o;else if(x.id==='w50')S.w50=o;else if(x.id==='obs')S.obs=o;else if(x.id==='hot')S.hot=o;else if(x.id==='rs')S.rs=o;else if(x.id==='rcand')S.rcand=o;else if(x.id==='flow')S.flow=o;else if(x.id==='chips')S.chips=o;else if(x.id==='breadth')S.breadth=o;else if(x.id==='top20')S.top20=o;else if(o.date&&x.id.startsWith('d-'))S.feed[o.date]=o}{const Ls=leadSeries();if(Ls&&!S.px.TPEX){const cl={};Ls.d.forEach((d,i)=>cl[d]=Ls.tp[i]);S.px.TPEX={sym:'TPEX',name:'櫃買指數',closes:cl}}}render()},()=>{});
+ feedCol=db.collection('feed');feedCol.onSnapshot(snap=>{S.feed={};S.px={};S.fq={};S.bk={};S.rv={};S.f={};for(const x of snap.docs){const o=x.data();if(!o)continue;if(x.id.startsWith('px-'))S.px[x.id.slice(3)]=o;else if(x.id.startsWith('fq-'))S.fq[x.id.slice(3)]=o;else if(x.id.startsWith('bk-'))S.bk[x.id.slice(3)]=o;else if(x.id.startsWith('rv-'))S.rv[x.id.slice(3)]=o;else if(x.id.startsWith('f-'))S.f[x.id.slice(2)]=o;else if(x.id==='s50')S.s50=o;else if(x.id==='otcma')S.otcma=o;else if(x.id==='lead')S.lead=o;else if(x.id==='rot')S.rot=o;else if(x.id==='w50')S.w50=o;else if(x.id==='b50')S.b50=o;else if(x.id==='obs')S.obs=o;else if(x.id==='hot')S.hot=o;else if(x.id==='rs')S.rs=o;else if(x.id==='rcand')S.rcand=o;else if(x.id==='flow')S.flow=o;else if(x.id==='chips')S.chips=o;else if(x.id==='breadth')S.breadth=o;else if(x.id==='top20')S.top20=o;else if(o.date&&x.id.startsWith('d-'))S.feed[o.date]=o}{const Ls=leadSeries();if(Ls&&!S.px.TPEX){const cl={};Ls.d.forEach((d,i)=>cl[d]=Ls.tp[i]);S.px.TPEX={sym:'TPEX',name:'櫃買指數',closes:cl}}}render()},()=>{});
  if(!u)return;const id=await u.id();if(!id)return;
  base=db.collection('data/users/'+id);setSync('資料：同步中…');
  const t=setTimeout(()=>setSync('資料：本機（雲端未回應）'),10000);

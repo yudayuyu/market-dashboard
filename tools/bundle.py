@@ -3,6 +3,32 @@
 import json, os, glob, datetime
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FEED = os.path.join(ROOT, 'data', 'feed')
+
+
+def b50():
+    """前 50 大權值股每天有幾檔跌破年線（240 日）：近期紀錄回推當天亮燈數用，留 60 天"""
+    try:
+        codes = [str(x['code']) for x in json.load(open(os.path.join(FEED, 's50.json'), encoding='utf-8'))['list']]
+        days = sorted(json.load(open(os.path.join(FEED, 'px-TAIEX.json'), encoding='utf-8'))['closes'])[-60:]
+        lo, n = [0] * len(days), [0] * len(days)
+        for c in codes:
+            p = os.path.join(FEED, 'kline', c + '.json')
+            if not os.path.exists(p):
+                continue
+            cl = sorted((d, v) for d, v in json.load(open(p, encoding='utf-8'))['closes'].items() if v is not None)
+            ix = {d: i for i, (d, _) in enumerate(cl)}
+            v = [x[1] for x in cl]
+            for j, d in enumerate(days):
+                i = ix.get(d)
+                if i is not None and i >= 239:
+                    n[j] += 1
+                    lo[j] += v[i] < sum(v[i - 239:i + 1]) / 240
+        json.dump({'d': days, 'lo': lo, 'n': n, 'upd': days[-1], 'src': '由個股日 K 計算'}, open(os.path.join(FEED, 'b50.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    except Exception as e:
+        print('b50', e)
+
+
+b50()
 docs = {}
 for p in sorted(glob.glob(os.path.join(FEED, '*.json'))):
     k = os.path.basename(p)[:-5]
