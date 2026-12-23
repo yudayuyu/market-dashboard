@@ -32,12 +32,12 @@ iframe{background:transparent}
 </head>
 <body>
 <header><h1>非常態市場觀察</h1><small id="upd"></small></header>
-<nav aria-label="分頁"><a href="#risk" data-v="risk">風險總評</a><a href="#breadth" data-v="breadth">廣度與維持率</a><a href="#today" data-v="today">全市場動向</a><a href="#tw" data-v="tw">領先指標</a><a href="#rot" data-v="rot">輪動</a><a href="#obs" data-v="obs">觀察類股</a><a href="#w50" data-v="w50">權值50大</a></nav>
+<nav aria-label="分頁"><a href="#risk" data-v="risk">風險總評</a><a href="#breadth" data-v="breadth">廣度與維持率</a><a href="#today" data-v="today">全市場動向</a><a href="#tw" data-v="tw">領先指標</a><a href="#rot" data-v="rot">輪動</a><a href="#obs" data-v="obs">觀察類股</a><a href="#w50" data-v="w50">權值50大</a><a href="#stock" data-v="stock">股票</a></nav>
 <div id="frames"></div>
 <script>
-const TABS=["risk", "breadth", "today", "tw", "rot", "obs", "w50"],F=document.getElementById('frames'),loaded={};
+const TABS=["risk", "breadth", "today", "tw", "rot", "obs", "w50", "stock"],F=document.getElementById('frames'),loaded={};
 function show(){const v=TABS.includes(location.hash.slice(1))?location.hash.slice(1):TABS[0];
- if(!loaded[v]){const f=document.createElement('iframe');f.src=v+(v==='breadth'?'.html':'.html?v=2144082c');f.title=v;F.appendChild(f);loaded[v]=f}
+ if(!loaded[v]){const f=document.createElement('iframe');f.src=v+(v==='breadth'?'.html':'.html?v=ae854d2b');f.title=v;F.appendChild(f);loaded[v]=f}
  for(const [k,f] of Object.entries(loaded))f.classList.toggle('on',k===v);
  document.querySelectorAll('nav a').forEach(a=>{if(a.dataset.v===v){a.setAttribute('aria-current','page');a.scrollIntoView({block:'nearest',inline:'nearest'})}else a.removeAttribute('aria-current')})}
 addEventListener('hashchange',show);show();
