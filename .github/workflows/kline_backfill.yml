@@ -9,13 +9,16 @@ concurrency:
 jobs:
   kline:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
       - name: 補個股與類股日 K
         run: python3 tools/kline_backfill.py
+      - name: 打包
+        if: always()
+        run: python3 tools/bundle.py
       - name: 存回 repository
         if: always()
         run: |

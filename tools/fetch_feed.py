@@ -197,7 +197,7 @@ def from_dashboard():
 
 def trim(px, n, keep_all=False):
     if not keep_all:
-        for k in ('closes', 'ohlc'):
+        for k in ('closes', 'ohlc', 'vol'):
             if px.get(k) and len(px[k]) > n:
                 px[k] = dict(sorted(px[k].items())[-n:])
 
@@ -1318,7 +1318,8 @@ SECMAP = {'食品': 16, '塑膠': 17, '鋼鐵': 24, '建材營造': 28, '航運'
           '貿易百貨': 32, '其他': 33}
 
 
-def kfetch(sym, days):
+def kfetch(sym, days, idx=False):
+    """日 K：[開, 高, 低, 收, 量]。個股的量是張；指數與類股（idx=True）的量是成交金額（億元）"""
     rows = {}
     now = int(time.time())
     for back in range(0, days, 365):
@@ -1327,8 +1328,10 @@ def kfetch(sym, days):
         d = j.get('data') or {}
         for i, t in enumerate(d.get('t') or []):
             o, h, l, c = (d.get(k)[i] for k in ('o', 'h', 'l', 'c'))
+            v = (d.get('v') or [])[i:i + 1]
+            v = v[0] if v and v[0] is not None else None
             if None not in (o, h, l, c) and h >= max(o, c) - 1e-6 and l <= min(o, c) + 1e-6:
-                rows[datetime.fromtimestamp(t + 8 * 3600, timezone.utc).date().isoformat()] = [r2(o), r2(h), r2(l), r2(c)]
+                rows[datetime.fromtimestamp(t + 8 * 3600, timezone.utc).date().isoformat()] = [r2(o), r2(h), r2(l), r2(c), None if v is None else round(v / 1e8, 1) if idx else round(v)]
     return rows
 
 
@@ -1339,14 +1342,39 @@ def ksave(fid, sym, name, rows):
     for d, v in rows.items():
         if NOW.hour < 14 and d == TODAY.isoformat():
             continue  # 盤中不寫當天
-        k['ohlc'][d] = v
+        k['ohlc'][d] = v[:4]
         k['closes'][d] = v[3]
-    for a in ('ohlc', 'closes'):
+        if v[4] is not None:
+            k.setdefault('vol', {})[d] = v[4]
+    k.setdefault('vol', {})
+    for a in ('ohlc', 'closes', 'vol'):
         k[a] = dict(sorted(k[a].items())[-500:])
     k['name'] = name or k.get('name', '')
     k['upd'] = TODAY.isoformat()
     with open(p, 'w', encoding='utf-8') as f:
         json.dump(k, f, ensure_ascii=False, separators=(',', ':'))
+
+
+def khas(fid):
+    """已有完整 K 線與成交量 → 每天只補最近 30 天；沒有就整段補"""
+    p = os.path.join(KDIR, fid + '.json')
+    if not os.path.exists(p):
+        return False
+    k = json.load(open(p, encoding='utf-8'))
+    return len(k.get('vol') or {}) >= len(k.get('ohlc') or {}) * .9
+
+
+@step('加權與櫃買成交金額（鉅亨網）')
+def index_vol():
+    for fid, sym in (('px-TAIEX', 'TWS:TSE01:INDEX'), ('px-TPEX', 'TWS:OTC01:INDEX')):
+        px = load(fid)
+        O = px.get('ohlc') or {}
+        V = px.get('vol') or {}
+        for d, r in kfetch(sym, 30 if len(V) >= min(400, len(O) * .8) else 800, True).items():
+            if r[4]:
+                V[d] = r[4]
+        px['vol'] = {d: V[d] for d in sorted(V) if d in O}
+        save(fid, px)
 
 
 @step('個股與類股日 K（鉅亨網）')
@@ -1371,7 +1399,7 @@ def klines():
     codes = list(dict.fromkeys(c for c in codes if re.match(r'^\d{4}$', c)))
     bad, n = [], 0
     for c in codes:
-        have = os.path.exists(os.path.join(KDIR, c + '.json'))
+        have = khas(c)
         try:
             rows = kfetch('TWS:%s:STOCK' % c, 30 if have else 730)
             if rows:
@@ -1386,9 +1414,9 @@ def klines():
         if nm not in SECMAP:
             continue
         fid = 'SEC%02d' % SECMAP[nm]
-        have = os.path.exists(os.path.join(KDIR, fid + '.json'))
+        have = khas(fid)
         try:
-            rows = kfetch('TWS:TSE%02d:INDEX' % SECMAP[nm], 30 if have else 730)
+            rows = kfetch('TWS:TSE%02d:INDEX' % SECMAP[nm], 30 if have else 730, True)
             if rows:
                 ksave(fid, fid, nm + '類指數', rows)
         except Exception:
@@ -1716,6 +1744,7 @@ def main():
     if TODAY.day >= 10:
         insiders()
     tpex_ohlc()
+    index_vol()
     sec_all()
     hot()
     mkt_backfill()

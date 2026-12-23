@@ -18,25 +18,114 @@ json.dump(out, open(os.path.join(FEED, 'bundle.json'), 'w', encoding='utf-8'), e
 print('bundle', len(docs), 'docs, upd', out['upd'])
 
 
-# 廣度與維持率的歷史資料（data/data.json）拆成幾個直欄格式的小檔，給 Claude 版的「廣度與維持率」分頁用。
-# 放在 kline/ 底下，Claude 版同步時會跟 K 線一起帶過去；沒有變動的年份內容不變，不會重寫。
+
+# ---------------------------------------------------------------- 給 Claude 版的 K 線包（data/feed/kpack/）
+# 歷史包 P-NN：十幾檔股票一份，截止日（CUT）以前的 K 線，寫好就不動，半年才重做一次。
+# 近期包 M-年月-分片：截止日之後，每月分成 5 份；每天只有當月這 5 份會變。
+# BD-年份：廣度與維持率的歷史資料。IDX：代號 → [歷史包, 分片]，以及每份文件的雜湊值（同步時只寫有變的）。
+import hashlib, zlib
+KP = os.path.join(FEED, 'kpack')
+PER, SHARD, LIMIT = 11, 5, 250000
+
+
+def dump(o):
+    return json.dumps(o, ensure_ascii=False, separators=(',', ':'))
+
+
+def num(x):
+    return int(x) if isinstance(x, float) and x == int(x) else x
+
+
+def cut_of(last):
+    """截止日：最近一個已過的 5/31 或 11/30"""
+    y, md = int(last[:4]), last[5:]
+    return '%d-11-30' % y if md > '11-30' else '%d-05-31' % y if md > '05-31' else '%d-11-30' % (y - 1)
+
+
+def row(k, d):
+    r = [num(x) for x in k['ohlc'][d]] + [num((k.get('vol') or {}).get(d))]
+    rs = (k.get('rs') or {}).get(d)
+    return r + [rs] if rs is not None else r
+
+
+def kpack():
+    os.makedirs(KP, exist_ok=True)
+    rd = lambda i: json.load(open(os.path.join(KP, i + '.json'), encoding='utf-8')) if os.path.exists(os.path.join(KP, i + '.json')) else None
+    out = {}
+    K = {}
+    for p in sorted(glob.glob(os.path.join(FEED, 'kline', '*.json'))):
+        i = os.path.basename(p)[:-5]
+        if i.isascii():
+            k = json.load(open(p, encoding='utf-8'))
+            if k.get('ohlc'):
+                K[i] = k
+    last = max(max(k['ohlc']) for k in K.values())
+    cut = cut_of(last)
+    old = rd('IDX') or {}
+    keep = old.get('cut') == cut
+    where = {c: v[0] for c, v in (old.get('s') or {}).items() if c in K} if keep else {}
+    size = {}
+    for v in where.values():
+        size[v] = size.get(v, 0) + 1
+    n = 0
+    for c in K:
+        if c in where:
+            continue
+        while size.get('P-%02d' % n, 0) >= PER:
+            n += 1
+        where[c] = 'P-%02d' % n
+        size[where[c]] = size.get(where[c], 0) + 1
+    packs = {}
+    for c, v in where.items():
+        packs.setdefault(v, []).append(c)
+    q = lambda k: (1 if len(k.get('vol') or {}) >= len(k['ohlc']) * .9 else 0) + (2 if len(k.get('rs') or {}) > 200 else 0)
+    for pid, cs in packs.items():
+        o = rd(pid) if keep else None
+        if o and sorted(o['s']) == sorted(cs) and all(o['s'][c]['q'] >= q(K[c]) for c in cs):
+            out[pid] = o
+            continue
+        ds = sorted({d for c in cs for d in K[c]['ohlc'] if d <= cut})
+        out[pid] = {'cut': cut, 'd': ds, 's': {c: {'n': K[c].get('name', ''), 'q': q(K[c]), 'r': [row(K[c], d) if d in K[c]['ohlc'] else 0 for d in ds]} for c in sorted(cs)}}
+    sh = {c: zlib.crc32(c.encode()) % SHARD for c in K}
+    days = sorted({d for k in K.values() for d in k['ohlc'] if d > cut})
+    months = sorted({d[:7] for d in days})
+    for m in months:
+        ds = [d for d in days if d[:7] == m]
+        for j in range(SHARD):
+            out['M-%s-%d' % (m, j)] = {'d': ds, 's': {c: [row(k, d) if d in k['ohlc'] else 0 for d in ds] for c, k in K.items() if sh[c] == j and any(d in k['ohlc'] for d in ds)}}
+    out.update(breadth_parts())
+    h = {}
+    for i, o in sorted(out.items()):
+        t = dump(o)
+        if len(t.encode()) > LIMIT:
+            print('!! 太大', i, len(t.encode()))
+        h[i] = hashlib.md5(t.encode()).hexdigest()[:10]
+        open(os.path.join(KP, i + '.json'), 'w', encoding='utf-8').write(t)
+    for p in glob.glob(os.path.join(KP, '*.json')):
+        i = os.path.basename(p)[:-5]
+        if i != 'IDX' and i not in out:
+            os.remove(p)
+    open(os.path.join(KP, 'IDX.json'), 'w', encoding='utf-8').write(dump({'upd': last, 'cut': cut, 'm': months, 's': {c: [where[c], sh[c]] for c in K}, 'h': h}))
+    ch = [i for i in h if (old.get('h') or {}).get(i) != h[i]]
+    print('kpack', len(K), '檔', len(out), '份，cut', cut, '，變動', len(ch), '份', sum(os.path.getsize(os.path.join(KP, i + '.json')) for i in ch) // 1024, 'KB')
+
+
 def breadth_parts():
     days = json.load(open(os.path.join(ROOT, 'data', 'data.json'), encoding='utf-8'))['days']
-    kd = os.path.join(FEED, 'kline')
-    os.makedirs(kd, exist_ok=True)
-    y1 = int(days[-1]['t'][:4])
-    for y in range(2018, y1 + 1, 2):
+    r = {}
+    for y in range(2018, int(days[-1]['t'][:4]) + 1, 2):
         part = [x for x in days if y <= int(x['t'][:4]) < y + 2]
         if not part:
             continue
         keys = sorted({k for x in part for k in x if k != 'cnt'})
         doc = {'kind': 'breadth', 'date': part[-1]['t'], 'n': len(part), 'f': {k: [x.get(k) for x in part] for k in keys}}
         doc['f']['cnt'] = [','.join(map(str, x['cnt'])) for x in part]
-        json.dump(doc, open(os.path.join(kd, 'BD-%d.json' % y), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
-    print('breadth parts to', days[-1]['t'])
+        r['BD-%d' % y] = doc
+    return r
 
 
 try:
-    breadth_parts()
+    kpack()
 except Exception as e:
-    print('breadth parts failed', repr(e))
+    import traceback
+    traceback.print_exc()

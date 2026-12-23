@@ -3,6 +3,7 @@ import os, sys, json
 sys.path.insert(0, os.path.dirname(__file__))
 import fetch_feed as F
 
+F.index_vol()
 F.klines()
 F.rs_history()
 print(json.dumps(F.LOG, ensure_ascii=False, indent=1))
