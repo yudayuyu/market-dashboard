@@ -2,7 +2,7 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>輪動｜非常態市場觀察</title>
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Text:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=2b76dc5b"></head>
+<link rel="stylesheet" href="assets/app.css?v=95339db3"></head>
 <body data-tab="rot"><main>
 <section class="view on" id="v-rot">
 <style>
@@ -11,6 +11,9 @@
 .flseg{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}.flseg button{min-height:36px;padding:3px 12px;font-size:14px}.flseg button.on{background:var(--acc);color:#0b1433;border-color:var(--acc);font-weight:700}
 .flq{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px}@media(max-width:760px){.flq{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .flq>div{border:1px solid var(--line);border-radius:8px;padding:8px;font-size:13px}.flq button{min-height:30px;padding:1px 8px;font-size:12px;border-radius:6px;margin:4px 4px 0 0}
+.flpk{border:1px solid var(--line);border-radius:10px;padding:8px;margin:6px 0}.flpk .c{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.flpk .c button{min-height:34px;padding:2px 10px;font-size:13px;color:var(--mut)}.flpk .c button.on{color:var(--ink);border-color:#5fd4ff;background:#1d3a6b}
+.flrk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}.flrk>div{border:1px solid var(--line);border-radius:8px;padding:8px}
+.flrk button{display:block;width:100%;min-height:36px;padding:4px 6px;margin-top:3px;border:0;border-radius:6px;background:rgba(255,255,255,.03);text-align:left;font-size:13px}.flrk button span{display:flex;justify-content:space-between;gap:6px}.flrk button i{display:block;height:4px;border-radius:2px;margin-top:3px}.flrk button.off{opacity:.5}
 .flrow{padding:7px 0;border-top:1px solid var(--line);font-size:13px}.flrow .n{display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:3px}
 </style>
 <div class="card" id="t-flow"><h2>法人資金泡泡圖</h2><p class="note" style="margin:0 0 6px">外資、投信、自營商三大法人的買賣超，依族群加總。<b>越右</b>＝近 5 日買越多，<b>越上</b>＝近 5 日力道比近 20 日平均強，<b>泡泡越大</b>＝近 20 日法人買賣金額越大。點泡泡看成分股與 20 日路徑。</p><div id="fl-body"></div></div>
@@ -32,7 +35,7 @@
 </main>
 <dialog id="fdlg" aria-labelledby="f-title"><div class="kh"><b id="f-title" style="font-size:17px"></b><button type="button" id="f-close" aria-label="關閉">✕</button></div><div class="kb" id="f-body"></div></dialog>
 <dialog id="kdlg" aria-labelledby="k-title"><div class="kh"><b id="k-title" style="font-size:17px"></b><span style="flex:1"></span><button type="button" id="k-max" aria-label="放到最大" title="放到最大" style="margin-right:6px">⛶</button><button type="button" id="k-close" aria-label="關閉">✕</button></div><div class="kb"><div class="seg row" style="gap:6px;margin-bottom:8px"></div><div id="k-body"></div></div></dialog>
-<script src="assets/core.js?v=2b76dc5b"></script>
+<script src="assets/core.js?v=95339db3"></script>
 <script>
 // 這個分頁自己的繪圖；出錯只影響這一頁
 window.TAB_CALLS=[mv=>renderFlow(),mv=>renderHot(),mv=>renderEarly(),mv=>renderRS(),mv=>renderInner(),mv=>renderRev()];

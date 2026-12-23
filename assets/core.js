@@ -476,14 +476,19 @@ function addRsTags(){if(!S.rs)return;
  for(const b of document.querySelectorAll('.kmini[data-sk]')){if(b.closest('#rs-list')||b.closest('#early-list')||b.nextElementSibling&&b.nextElementSibling.classList.contains('rsb'))continue;const h=rsBadge(b.dataset.sk);if(h)b.insertAdjacentHTML('afterend',h)}
  for(const b of document.querySelectorAll('.kmini[data-gk]')){if(b.textContent.trim()!=='族群 K'||(b.nextElementSibling&&b.nextElementSibling.classList.contains('rsb')))continue;const g=((S.rot&&S.rot.groups)||[]).find(x=>x.n===b.dataset.gk);if(!g)continue;const a=g.s.map(rsOf).filter(x=>x!=null);if(!a.length)continue;const v=Math.round(a.reduce((x,y)=>x+y,0)/a.length),col=rsColor(v);b.insertAdjacentHTML('afterend',`<span class="rsb" style="color:${col};border:1px solid ${col}66;background:${col}14" title="族群成分股 RS 評分平均">RS 均 ${v}</span>`)}}
 // ---------- 法人資金泡泡圖 ----------
-const FL={k:'g',t:null,sel:null,tm:null,upd:''};
+const FL={k:'g',am:(()=>{try{return localStorage.getItem('flAm')==='5'?'5':'1'}catch(e){return '1'}})(),pk:(()=>{try{const o=JSON.parse(localStorage.getItem('flPk')||'{}');return {g:o.g&&o.g.length?new Set(o.g):null,i:o.i&&o.i.length?new Set(o.i):null}}catch(e){return {g:null,i:null}}})(),t:null,sel:null,tm:null,upd:''};
 const FLQ=[['加速流入','#ff5a5f','買超，而且力道變強'],['流入放緩','#f4a742','還在買超，但力道變弱'],['流出放緩','#8fa3ff','還在賣超，但賣壓變小'],['加速流出','#2ecc71','賣超，而且力道變強']];
 const flQ=(x,y)=>x>=0?(y>=0?0:1):(y>=0?2:3);
 const flN=(v,d)=>{const t=(Math.abs(v)>=100?v.toFixed(0):v.toFixed(d??1)).replace(/^-(0(\.0)?)$/,'$1');return (+t>0?'+':'')+t};
 const flC=v=>`<b style="color:${v>0?'#ff6b6b':v<0?'#2ecc71':'var(--mut)'}">${flN(v)}</b>`;
 function flPts(g){const F=S.flow,n=F.d.length,sm=(a,i,k)=>{let t=0;for(let j=i-k+1;j<=i;j++)t+=a[j];return t},o=[];for(let i=Math.max(19,n-20);i<n;i++){const a5=sm(g.v,i,5),a20=sm(g.v,i,20);o.push({i,x:a5,y:a5/5-a20/20,s:sm(g.t,i,20),d:g.v[i]})}return o}
+const flOn=g=>{const p=FL.pk[g.k];return !p||p.has(g.n)};
+const flAm=q=>FL.am==='1'?q.d:q.x;
+function flSave(){try{localStorage.setItem('flPk',JSON.stringify({g:FL.pk.g&&[...FL.pk.g],i:FL.pk.i&&[...FL.pk.i]}));localStorage.setItem('flAm',FL.am)}catch(e){}}
+function flPick(){const el=$('#fl-pk');if(!el)return;const b=$('#fl-pkb'),n=FL.G.filter(flOn).length,N=FL.G.length;b.textContent=`選板塊 ${n===N?'全部':n+'／'+N}`;b.classList.toggle('on',n!==N);el.style.display=FL.open?'':'none';if(!FL.open)return;
+ el.innerHTML=`<div class="row" style="gap:6px;align-items:center"><b style="font-size:14px">選板塊</b><span style="flex:1"></span><button type="button" class="kmini" data-flp="all">全選</button><button type="button" class="kmini" data-flp="none">清除</button><button type="button" class="kmini" data-flp="top">當日前 10 名</button><button type="button" class="kmini" data-flp="x">收起</button></div><div class="note" style="font-size:12px;margin-top:4px">點一下就加入或移除，圖上只亮選到的板塊。${n?'':'<b style="color:#f4c542">目前沒有選任何板塊，請點選下面的名稱。</b>'}</div><div class="c">${FL.G.map(g=>`<button type="button" data-flc="${esc(g.n)}" class="${flOn(g)?'on':''}" aria-pressed="${flOn(g)}">${flOn(g)?'✓ ':''}${esc(g.n)}</button>`).join('')}</div>`}
 const flRs=g=>{if(g.k!=='g')return null;const a=g.c.map(rsOf).filter(x=>x!=null);return a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):null};
-function flStop(){cancelAnimationFrame(FL.raf);const was=FL.tm;FL.tm=null;const b=$('#fl-play');if(b)b.textContent='▶ 回放 20 日';if(was&&FL.G&&$('#fl-svg')){FL.t=Math.round(FL.pos??FL.t);for(const q of ['#fl-q','#fl-sel','#fl-mk'])$(q).style.opacity='';flUpd()}}
+function flStop(){cancelAnimationFrame(FL.raf);const was=FL.tm;FL.tm=null;const b=$('#fl-play');if(b)b.textContent='▶ 回放 20 日';if(was&&FL.G&&$('#fl-svg')){FL.t=Math.round(FL.pos??FL.t);for(const q of ['#fl-q','#fl-sel','#fl-mk','#fl-rk'])$(q).style.opacity='';flUpd()}}
 function renderFlow(){const el=$('#fl-body');if(!el)return;const F=S.flow;if(!F||!F.g||!F.d||F.d.length<20){el.innerHTML='<p class="note">法人資料累積中。</p>';return}
  const key=F.upd+FL.k+(innerWidth<600);if(FL.key===key&&$('#fl-svg')){if(!FL.tm)flUpd();return}
  flStop();FL.key=key;FL.G=F.g.filter(g=>g.k===FL.k).map(g=>({...g,p:flPts(g)}));const T=FL.G[0].p.length;if(FL.t==null||FL.t>=T||FL.upd!==F.upd)FL.t=T-1;FL.upd=F.upd;if(FL.sel&&!FL.G.some(g=>g.n===FL.sel))FL.sel=null;
@@ -499,19 +504,21 @@ function renderFlow(){const el=$('#fl-body');if(!el)return;const F=S.flow;if(!F|
  g+=[[W-PR-6,PT+FS+4,'end',0],[W-PR-6,H-PB-8,'end',1],[PL+6,PT+FS+4,'start',2],[PL+6,H-PB-8,'start',3]].map(([x,y,a,q])=>`<text x="${x}" y="${y}" font-size="${FS+1}" font-weight="700" fill="${FLQ[q][1]}" fill-opacity=".85" text-anchor="${a}">${FLQ[q][0]}</text>`).join('');
  g+=`<text x="${cx}" y="${H-4}" font-size="${FS-1}" fill="var(--mut)" text-anchor="middle">← 賣超　近 5 日買賣超（億元）　買超 →</text><text x="2" y="${FS}" font-size="${FS-1}" fill="var(--mut)">力道變化（億元／日）</text>`;
  const ord=[...FL.G].sort((a,b)=>b.p.at(-1).s-a.p.at(-1).s);
- el.innerHTML=`<div class="flseg"><button type="button" data-flk="g" class="${FL.k==='g'?'on':''}">概念族群</button><button type="button" data-flk="i" class="${FL.k==='i'?'on':''}">官方產業</button><span style="flex:1"></span><button type="button" id="fl-play">▶ 回放 20 日</button></div>
+ el.innerHTML=`<div class="flseg"><button type="button" data-flk="g" class="${FL.k==='g'?'on':''}">概念族群</button><button type="button" data-flk="i" class="${FL.k==='i'?'on':''}">官方產業</button><span style="flex:1"></span><button type="button" id="fl-pkb"></button><button type="button" id="fl-play">▶ 回放 20 日</button></div>
+ <div id="fl-pk" class="flpk" style="display:none"></div>
+ <div class="flseg" style="margin:4px 0"><span class="note">泡泡上的金額</span><button type="button" data-fla="1" class="${FL.am==='1'?'on':''}" style="min-height:30px;font-size:13px">當日</button><button type="button" data-fla="5" class="${FL.am==='5'?'on':''}" style="min-height:30px;font-size:13px">近 5 日</button></div>
  <div class="row" style="gap:8px;flex-wrap:nowrap"><input type="range" id="fl-t" min="0" max="${T-1}" value="${FL.t}" style="flex:1;padding:0;min-height:30px" aria-label="日期"><b id="fl-d" style="white-space:nowrap;font-size:14px"></b></div>
  <svg id="fl-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="法人資金泡泡圖">${g}<g id="fl-tr"></g>${ord.map(b=>`<g class="b" data-fln="${esc(b.n)}"><circle class="h" r="${nar?17:14}" fill="transparent"/><circle class="c" r="8" fill-opacity=".38" stroke-width="1.5"/></g>`).join('')}${ord.map(b=>`<g class="l" data-l="${esc(b.n)}" text-anchor="middle" stroke="#0b1433" stroke-width="3" stroke-linejoin="round"><text y="${-1}" font-size="${FS}" font-weight="700" fill="#fff" style="paint-order:stroke">${esc(b.n)}</text><text class="v" y="${FS}" font-size="${FS-1.5}" fill="#dfe6ff" style="paint-order:stroke"></text></g>`).join('')}</svg>
- <div id="fl-mk" class="note" style="margin-top:4px"></div><div id="fl-sel"></div><div class="flq" id="fl-q"></div>
+ <div id="fl-mk" class="note" style="margin-top:4px"></div><div id="fl-sel"></div><div class="flrk" id="fl-rk"></div><div class="flq" id="fl-q"></div>
  <p class="note" style="font-size:12px;margin:8px 0 0">金框＝加速流入，而且成分股 RS 平均 ≥ 70（資金與價格同方向）。公開資料只有買賣股數，金額用股數 × 當日收盤價估算；座標用對數刻度，離中心越遠差距越大。官方產業不含生技醫療。法人買超不保證股價會漲，請搭配型態與 RS 判斷。</p>`;
  const sv=$('#fl-svg');FL.E={};for(const b of FL.G){const e=[...sv.querySelectorAll('g.b')].find(z=>z.dataset.fln===b.n),l=[...sv.querySelectorAll('g.l')].find(z=>z.dataset.l===b.n);FL.E[b.n]={e,h:e.querySelector('.h'),c:e.querySelector('.c'),l,v:l.querySelector('.v'),oy:0,ty:0,w:[...b.n].reduce((s,c)=>s+(c.charCodeAt(0)>255?FS:FS*.6),0)+4}}
- FL.pos=FL.t;FL.day=null;flUpd()}
+ FL.pos=FL.t;FL.day=null;flPick();flUpd()}
 // 每一格畫面：只移動泡泡、名稱與路徑，不重畫清單
 function flFrame(u,snap){const E=FL.E;if(!E)return;const {X,Y,r,FS,W,PR,PL,PT,PB,H}=FL,T=FL.G[0].p.length,a=Math.max(0,Math.min(T-1,Math.floor(u))),b=Math.min(T-1,a+1),f=u-a,day=Math.round(u);FL.pos=u;
  const pos={};for(const g of FL.G){const p=g.p[a],q=g.p[b],x=X(p.x)*(1-f)+X(q.x)*f,y=Y(p.y)*(1-f)+Y(q.y)*f,R=r(p.s)*(1-f)+r(q.s)*f;pos[g.n]=[x,y,R]}
  if(day!==FL.day){FL.day=day;const F=S.flow;$('#fl-d').textContent=F.d[FL.G[0].p[day].i].slice(5).replace('-','/')+(day===T-1?'（最新）':'');$('#fl-t').value=day;
-  const box=[];for(const g of [...FL.G].sort((m,n)=>(n.n===FL.sel)-(m.n===FL.sel)||Math.abs(n.p[day].x)-Math.abs(m.p[day].x))){const o=E[g.n],q=g.p[day],k=flQ(q.x,q.y),gold=day===T-1&&k===0&&flRs(g)>=70,on=FL.sel===g.n,x=X(q.x),y=Y(q.y),R=r(q.s),w=o.w,h=FS*2.1,cxl=Math.min(W-PR-w/2,Math.max(PL+w/2,x));
-   o.c.style.fill=FLQ[k][1];o.c.style.stroke=on?'#fff':gold?'#ffd54a':FLQ[k][1];o.c.style.strokeWidth=on||gold?3:1.5;o.e.style.opacity=FL.sel&&!on?.45:1;o.v.textContent=flN(q.x,0)+' 億';
+  const box=[];for(const g of [...FL.G].sort((m,n)=>(n.n===FL.sel)-(m.n===FL.sel)||Math.abs(flAm(n.p[day]))-Math.abs(flAm(m.p[day])))){const o=E[g.n],q=g.p[day],k=flQ(q.x,q.y),gold=day===T-1&&k===0&&flRs(g)>=70,on=FL.sel===g.n,pk=flOn(g)||on,x=X(q.x),y=Y(q.y),R=r(q.s),w=o.w,h=FS*2.1,cxl=Math.min(W-PR-w/2,Math.max(PL+w/2,x));
+   o.c.style.fill=FLQ[k][1];o.c.style.stroke=on?'#fff':gold?'#ffd54a':FLQ[k][1];o.c.style.strokeWidth=on||gold?3:1.5;o.e.style.opacity=!pk?.1:FL.sel&&!on?.45:1;o.e.style.pointerEvents=pk?'':'none';o.v.textContent=flN(flAm(q),Math.abs(flAm(q))<10?1:0)+' 億';if(!pk){o.l.style.opacity=0;continue}
    let ok=null;for(const oy of [0,-R-h/2-1,R+h/2+1]){const z=[cxl-w/2,y+oy-h/2,cxl+w/2,y+oy+h/2];if(z[1]<PT-8||z[3]>H-PB+2)continue;if(!box.some(v=>z[0]<v[2]&&z[2]>v[0]&&z[1]<v[3]&&z[3]>v[1])){ok=[oy,z];break}}
    if(!ok&&on)ok=[0,[cxl-w/2,y-h/2,cxl+w/2,y+h/2]];if(ok){box.push(ok[1]);if(o.l.style.opacity==='0')o.oy=ok[0];o.ty=ok[0]}o.l.style.opacity=ok?(FL.sel&&!on?.5:1):0}}
  for(const g of FL.G){const o=E[g.n],[x,y,R]=pos[g.n],w=o.w;o.oy=snap?o.ty:o.oy+(o.ty-o.oy)*.12;o.e.setAttribute('transform',`translate(${x.toFixed(2)} ${y.toFixed(2)})`);o.c.setAttribute('r',R.toFixed(2));o.l.setAttribute('transform',`translate(${Math.min(W-PR-w/2,Math.max(PL+w/2,x)).toFixed(2)} ${(y+o.oy).toFixed(2)})`)}
@@ -521,11 +528,16 @@ function flFrame(u,snap){const E=FL.E;if(!E)return;const {X,Y,r,FS,W,PR,PL,PT,PB
 function flGo(to,ms,play){cancelAnimationFrame(FL.raf);const from=FL.pos??to,tot=play?Math.abs(to-from)*ms:ms;let t0=null;const slow=matchMedia('(prefers-reduced-motion:reduce)').matches;
  if(!tot||slow&&!play){FL.t=to;flUpd();return}
  const run=n=>{if(!$('#fl-svg')||!$('#fl-svg').isConnected){FL.tm=null;return}if(t0==null)t0=n;const k=Math.min(1,(n-t0)/tot);flFrame(from+(to-from)*(play?k:1-(1-k)*(1-k)));if(k<1)FL.raf=requestAnimationFrame(run);else{FL.t=to;if(play)flStop();else flUpd()}};FL.raf=requestAnimationFrame(run)}
+// 當日買超／賣超族群排行（列出所有板塊，不受選板塊影響）
+function flRank(t,day){const el=$('#fl-rk');if(!el)return;const L=FL.G.map(g=>[g,g.p[t].d]),mx=Math.max(...L.map(x=>Math.abs(x[1])),.1),up=L.filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]),dn=L.filter(x=>x[1]<0).sort((a,b)=>a[1]-b[1]),N=FL.all?99:10,d=day.slice(5).replace('-','/'),nm=FL.k==='g'?'族群':'產業';
+ const col=(a,ti,c)=>`<div><b style="color:${c}">${ti}　${a.length} 個${nm}</b><div class="note" style="font-size:12px">${d} 當日，億元</div>${a.slice(0,N).map(([g,v],i)=>`<button type="button" data-fln="${esc(g.n)}" class="${flOn(g)?'':'off'}" style="${FL.sel===g.n?'outline:2px solid #fff':''}"><span><em style="font-style:normal">${i+1}. ${esc(g.n)}</em><b style="color:${c};white-space:nowrap">${flN(v)}</b></span><i style="width:${Math.max(2,Math.abs(v)/mx*100).toFixed(0)}%;background:${c}"></i></button>`).join('')||'<p class="note">無</p>'}</div>`;
+ el.innerHTML=col(up,'當日買超','#ff6b6b')+col(dn,'當日賣超','#2ecc71')+(Math.max(up.length,dn.length)>10?`<button type="button" id="fl-all" class="kmini" style="grid-column:1/-1;text-align:center;border:1px solid var(--line)">${FL.all?'只看前 10 名':'顯示全部'}</button>`:'')}
 function flUpd(){const F=S.flow,sv=$('#fl-svg');if(!sv||!FL.G)return;const t=FL.t,day=F.d[FL.G[0].p[t].i],sg=FL.G.find(g=>g.n===FL.sel),Q=[[],[],[],[]];
  cancelAnimationFrame(FL.raf);FL.day=null;flFrame(t,true);
- for(const g of FL.G){const q=g.p[t],k=flQ(q.x,q.y),rs=flRs(g);Q[k].push([g,q,rs,t===g.p.length-1&&k===0&&rs>=70])}
+ for(const g of FL.G){if(!flOn(g))continue;const q=g.p[t],k=flQ(q.x,q.y),rs=flRs(g);Q[k].push([g,q,rs,t===g.p.length-1&&k===0&&rs>=70])}
  const i=FL.G[0].p[t].i,A=F.all;$('#fl-mk').innerHTML=A?`全市場個股法人買賣超：${day.slice(5).replace('-','/')} ${flC(A[i])} 億・近 5 日 ${flC(A.slice(i-4,i+1).reduce((x,y)=>x+y,0))} 億`:'';
- $('#fl-q').innerHTML=Q.map((L,k)=>`<div style="border-color:${FLQ[k][1]}66"><b style="color:${FLQ[k][1]}">${FLQ[k][0]}　${L.length}</b><div class="note" style="font-size:12px">${FLQ[k][2]}</div>${L.sort((a,b)=>Math.abs(b[1].x)-Math.abs(a[1].x)).map(([g,q,,gold])=>`<button type="button" data-fln="${esc(g.n)}" style="${FL.sel===g.n?'outline:2px solid #fff;':''}${gold?'border-color:#ffd54a':''}">${esc(g.n)} ${flN(q.x,0)}</button>`).join('')}</div>`).join('');
+ flRank(t,day);
+ $('#fl-q').innerHTML='<div class="note" style="grid-column:1/-1;border:0;padding:0">四區清單（數字＝近 5 日買賣超，億元）</div>'+Q.map((L,k)=>`<div style="border-color:${FLQ[k][1]}66"><b style="color:${FLQ[k][1]}">${FLQ[k][0]}　${L.length}</b><div class="note" style="font-size:12px">${FLQ[k][2]}</div>${L.sort((a,b)=>Math.abs(b[1].x)-Math.abs(a[1].x)).map(([g,q,,gold])=>`<button type="button" data-fln="${esc(g.n)}" style="${FL.sel===g.n?'outline:2px solid #fff;':''}${gold?'border-color:#ffd54a':''}">${esc(g.n)} ${flN(q.x,0)}</button>`).join('')}</div>`).join('');
  // 明細
  const D=$('#fl-sel');if(!sg){D.innerHTML='';return}
  const q=sg.p[t],k=flQ(q.x,q.y),rs=flRs(sg);const st=sg.c.map(c=>[c,F.s[c]]).filter(x=>x[1]).sort((a,b)=>b[1][2]-a[1][2]);
@@ -534,9 +546,14 @@ function flUpd(){const F=S.flow,sv=$('#fl-svg');if(!sv||!FL.G)return;const t=FL.
  <div class="note" style="font-size:12px">以下為個股最新（${F.upd.slice(5).replace('-','/')}）買賣超，單位億元${sg.m>sg.c.length?`。共 ${sg.m} 檔，只列近 5 日買超、賣超各前 6 名`:''}</div>
  ${st.map(([c,v])=>`<div class="flrow"><b>${esc(c)} ${esc(v[0])}</b><button type="button" class="kmini" data-sk="${esc(c)}" data-skn="${esc(v[0])}">K</button><div class="n"><span>當日 ${flC(v[1])}</span><span>5 日 ${flC(v[2])}</span><span>20 日 ${flC(v[3])}</span><span class="note">5 日外資 ${flN(v[4])}・投信 ${flN(v[5])}</span>${v[6]==null?'':`<span class="note">5 日股價 ${flN(v[6])}%</span>`}</div></div>`).join('')}</div>`}
 document.addEventListener('click',e=>{const k=e.target.closest('[data-flk]');if(k){FL.k=k.dataset.flk;FL.sel=null;renderFlow();return}
+ if(e.target.closest('#fl-pkb')){FL.open=!FL.open;flPick();return}
+ if(e.target.closest('#fl-all')){FL.all=!FL.all;flUpd();return}
+ const am=e.target.closest('[data-fla]');if(am){FL.am=am.dataset.fla;flSave();document.querySelectorAll('[data-fla]').forEach(z=>z.classList.toggle('on',z===am));FL.day=null;if(!FL.tm)flUpd();return}
+ const pc=e.target.closest('[data-flc]');if(pc){const a=FL.pk[FL.k]||new Set(FL.G.map(g=>g.n));a.has(pc.dataset.flc)?a.delete(pc.dataset.flc):a.add(pc.dataset.flc);FL.pk[FL.k]=FL.G.every(g=>a.has(g.n))?null:a;flSave();flPick();FL.day=null;if(!FL.tm)flUpd();return}
+ const pa=e.target.closest('[data-flp]');if(pa){const m=pa.dataset.flp;if(m==='x')FL.open=false;else{FL.pk[FL.k]=m==='all'?null:m==='none'?new Set():new Set([...FL.G].sort((a,b)=>Math.abs(b.p[FL.t].d)-Math.abs(a.p[FL.t].d)).slice(0,10).map(g=>g.n));if(m==='none')FL.sel=null;flSave()}flPick();FL.day=null;if(!FL.tm)flUpd();return}
  if(e.target.closest('#fl-x')){FL.sel=null;flUpd();return}
  const b=e.target.closest('[data-fln]');if(b){if(FL.tm){FL.sel=FL.sel===b.dataset.fln?null:b.dataset.fln;FL.day=null;return}FL.sel=FL.sel===b.dataset.fln?null:b.dataset.fln;flUpd();if(FL.sel&&b.tagName==='BUTTON')$('#fl-svg').scrollIntoView({block:'center',behavior:'smooth'});return}
- if(e.target.closest('#fl-play')){if(FL.tm){flStop();return}const T=FL.G[0].p.length;FL.tm=1;$('#fl-play').textContent='■ 停止';for(const q of ['#fl-q','#fl-sel','#fl-mk'])$(q).style.opacity='.35';FL.day=null;flFrame(0,true);flGo(T-1,650,true)}});
+ if(e.target.closest('#fl-play')){if(FL.tm){flStop();return}const T=FL.G[0].p.length;FL.tm=1;$('#fl-play').textContent='■ 停止';for(const q of ['#fl-q','#fl-sel','#fl-mk','#fl-rk'])$(q).style.opacity='.35';FL.day=null;flFrame(0,true);flGo(T-1,650,true)}});
 document.addEventListener('input',e=>{if(e.target.id==='fl-t'){const v=+e.target.value;flStop();FL.t=v;flGo(v,260,false)}});
 function renderRS(){const el=$('#rs-list');if(!el||!el.isConnected&&!document.body.contains(el))return;const R=S.rs;if(!R||!R.top){el.innerHTML='<p class="note">資料累積中。</p>';return}
  let th=100;try{th=+(localStorage.getItem('hotCap')??100)}catch(e){}

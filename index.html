@@ -37,7 +37,7 @@ iframe{background:transparent}
 <script>
 const TABS=["risk", "breadth", "today", "tw", "rot", "obs", "w50"],F=document.getElementById('frames'),loaded={};
 function show(){const v=TABS.includes(location.hash.slice(1))?location.hash.slice(1):TABS[0];
- if(!loaded[v]){const f=document.createElement('iframe');f.src=v+(v==='breadth'?'.html':'.html?v=2b76dc5b');f.title=v;F.appendChild(f);loaded[v]=f}
+ if(!loaded[v]){const f=document.createElement('iframe');f.src=v+(v==='breadth'?'.html':'.html?v=95339db3');f.title=v;F.appendChild(f);loaded[v]=f}
  for(const [k,f] of Object.entries(loaded))f.classList.toggle('on',k===v);
  document.querySelectorAll('nav a').forEach(a=>{if(a.dataset.v===v){a.setAttribute('aria-current','page');a.scrollIntoView({block:'nearest',inline:'nearest'})}else a.removeAttribute('aria-current')})}
 addEventListener('hashchange',show);show();
