@@ -45,6 +45,8 @@ const FIELDS=['twvix','twd','twdchg','fiNet','fiStreak','fiFut','fiFutChg','spx'
 // 當天還沒公布的項目（維持率、5／10 年線）先沿用最近一天，並記下日期 v.cf
 function carry(v){if(!v||!v.date)return v;for(const k of ['maint','ma5y','ma10y']){if(v[k]!=null&&v[k]!=='')continue;const ds=Object.keys(S.feed).filter(d=>d<v.date).sort().reverse().slice(0,3);for(const d of ds){const x=num(S.feed[d][k]);if(x!=null){v[k]=x;(v.cf=v.cf||{})[k]=d;break}}}return v}
 const cfT=(v,k)=>v&&v.cf&&v.cf[k]?`（沿用 ${v.cf[k].slice(5).replace('-','/')}，當天尚未公布）`:'';
+// 網頁內加權日線只有約 1 年，較長的均線改用長期歷史（feed/lead）
+function leadMa(n){const L=leadSeries(),a=L?L.tx.filter(x=>x):[];return a.length>=n?a.slice(-n).reduce((s,x)=>s+x,0)/n:null}
 function merged(){ // today's values: manual draft > feed
  const d=S.items['draft']||{},f=latestFeed()||{},out={date:d.date||f.date||today()},src={};
  for(const k of FIELDS){if(d[k]!==undefined&&d[k]!==''){out[k]=d[k];src[k]='man'}else if(f[k]!=null&&f[k]!==''){out[k]=f[k];src[k]='auto'}}
@@ -57,7 +59,7 @@ function merged(){ // today's values: manual draft > feed
  const lt=last(T);if(lt&&lt.d===out.date)calc('taiex',lt.c);
  calc('ma10m',ma(T,200));
  const ch=(sym,n=21,abs)=>{const a=series(sym);if(a.length<n+1)return null;const x=a.at(-1)[1],y=a.at(-1-n)[1];return abs?x-y:(x/y-1)*100},dd=(sym,n=63)=>{const a=series(sym).slice(-n);if(!a.length)return null;const h=Math.max(...a.map(z=>z[1]));return (1-a.at(-1)[1]/h)*100},lc=sym=>{const l=last(sym);return l&&l.chg!=null?l.chg:null};
- calc('dxychg',ch('DXY',21,1));calc('gold',ch('GOLD'));calc('oil',ch('OIL'));calc('us10y',last('TNX')?.c);calc('twd',last('TWD')?.c);calc('twdchg',ch('TWD'));calc('spxdd',dd('SPX'));calc('soxdd',dd('SOX'));calc('spx',lc('SPX'));calc('ndx',lc('IXIC'));calc('dji',lc('DJI'));calc('soxchg',lc('SOX'));calc('ma1y',ma(T,240));calc('ma2y',ma(T,480));calc('dS',mdir(T,10));calc('dM',mdir(T,50));calc('dL',mdir(T,200));
+ calc('dxychg',ch('DXY',21,1));calc('gold',ch('GOLD'));calc('oil',ch('OIL'));calc('us10y',last('TNX')?.c);calc('twd',last('TWD')?.c);calc('twdchg',ch('TWD'));calc('spxdd',dd('SPX'));calc('soxdd',dd('SOX'));calc('spx',lc('SPX'));calc('ndx',lc('IXIC'));calc('dji',lc('DJI'));calc('soxchg',lc('SOX'));calc('ma1y',ma(T,240));calc('ma2y',ma(T,480)??leadMa(480));calc('dS',mdir(T,10));calc('dM',mdir(T,50));calc('dL',mdir(T,200));
  carry(out);return {v:out,src};
 }
 
@@ -1219,7 +1221,7 @@ function goldRegime(){const ch=(sym,n)=>{const a=series(sym);return a.length>n?(
  else if((g60??0)<=-10&&eq60<=-5){k='liq2';obs=`股金中期同步走弱（黃金 60 日 ${g60.toFixed(1)}%、股市 60 日 ${eq60.toFixed(1)}%）：避險資產也被賣，偏向去槓桿與美元強勢`;act='不是單純的恐慌避險；等黃金與股市其中一方先止跌'}else if((g60??0)>=10&&eq60<=-5){k='panic2';obs=`中期股跌金漲（黃金 60 日 +${g60.toFixed(1)}%）：資金持續轉向避險`;act='留意 VIX 與外資動向'}else{k='calm';obs='黃金短期平穩：20 日沒有明顯避險或通膨訊號';act=''}
  return {k,g,s,t,o,dd,obs,act,g60}}
 // 加權在各均線之間的位置（由高到低排成階梯，間距只表示順序）
-function ladder(v){const el=$('#t-lad');if(!el)return;const c=num(v.taiex),lt=last('TAIEX'),pp=lt?pos('TAIEX',lt.c):{},ls=leadSeries(),tx=ls?ls.tx.filter(x=>x):[],m2=num(v.ma2y)??(tx.length>=480?tx.slice(-480).reduce((a,b)=>a+b,0)/480:null),A=[['月線',num(pp.m20)],['季線',num(pp.m60)],['年線',num(v.ma1y)],['2 年線',m2],['5 年線',num(v.ma5y)],['10 年線',num(v.ma10y)]].filter(x=>x[1]!=null);if(c==null||A.length<3){el.innerHTML='';return}
+function ladder(v){const el=$('#t-lad');if(!el)return;const c=num(v.taiex),lt=last('TAIEX'),pp=lt?pos('TAIEX',lt.c):{},m2=num(v.ma2y),A=[['月線',num(pp.m20)],['季線',num(pp.m60)],['年線',num(v.ma1y)],['2 年線',m2],['5 年線',num(v.ma5y)],['10 年線',num(v.ma10y)]].filter(x=>x[1]!=null);if(c==null||A.length<3){el.innerHTML='';return}
  const L=[...A,['加權',c,1]].sort((a,b)=>b[1]-a[1]||(a[2]?-1:1)),k=L.findIndex(x=>x[2]),up=L[k-1],dn=L[k+1],n=L.length,sub=x=>x[2]?'現在':(x[1]>c?'還要漲 ':'還有 ')+Math.abs((x[1]/c-1)*100).toFixed(1)+'%';
  el.innerHTML=`<div style="margin-top:12px"><b style="font-size:15px">${up&&dn?`加權在${up[0]}之下、${dn[0]}之上`:up?'加權在所有均線之下':'加權在所有均線之上'}</b><div style="margin-top:6px">${L.map((x,i)=>`<div class="ld ${x[2]?'now':''}"><div class="q" style="width:${(100-(n-1-i)*(innerWidth<600?7:9)).toFixed(0)}%;${x[2]?'':i<k?'background:rgba(255,90,95,.2);border-left:4px solid #ff5a5f':'background:rgba(79,193,198,.18);border-left:4px solid #4fc1c6'}"><span>${x[0]} ${fmt(x[1],0)}</span><span>${sub(x)}</span></div></div>`).join('')}</div><p class="note" style="font-size:12px;margin:6px 0 0"><span style="color:#ff8f92">紅＝上方壓力</span>（要漲多少才站上）・<span style="color:var(--cold)">藍綠＝下方支撐</span>（跌多少會碰到）。階梯只表示高低順序。</p></div>`}
 function zoneTable(v,z){const s=set(),c=num(v.taiex),L=num(v.ma10m),p=c&&L?(c-L)/L*100:null,g=k=>v[k]===''||v[k]==null?null:+v[k],cur=[g('dS'),g('dM'),g('dL')];
