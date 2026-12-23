@@ -124,12 +124,13 @@ let KSYM=null,KNM='',KMODE='d',KV=null,KB=[];
 function vixObs(x){if(x==null)return '尚無資料';const b=VIXB.find(z=>x<z[0]);return `目前 ${x.toFixed(2)}，屬「${b[1]}」區：${b[2]}`}
 function vixBands(x){const lab=['&lt;15','15–20','20–30','30–40','&gt;40'];return `<div style="display:grid;grid-template-columns:4.2em 5em minmax(0,1fr);gap:4px 8px;margin:0 0 8px;padding:8px 0;font-size:13px;border-bottom:1px solid var(--line)">${VIXB.map((b,i)=>{const on=x!=null&&x<b[0]&&(i===0||x>=VIXB[i-1][0]);return `<span style="background:${b[3]};color:#0b1433;border-radius:4px;text-align:center;font-weight:700;${on?'outline:2px solid var(--ink)':''}">${lab[i]}</span><b style="${on?'color:var(--ink)':'color:var(--mut)'}">${b[1]}</b><span style="${on?'color:var(--ink)':'color:var(--mut)'}">${b[2]}${i===3?'（亮第 4 層燈）':i===4?'（第 4 層強亮、三角型第 1 批條件）':''}</span>`}).join('')}</div>`}
 function kBars(sym,mode){
- const a=series(sym),O=(S.px[sym]||{}).ohlc||{},v=a.map(x=>x[1]);
+ const a=series(sym),O=(S.px[sym]||{}).ohlc||{},VO=(S.px[sym]||{}).vol||{},v=a.map(x=>x[1]);
  const roll=n=>v.map((_,i)=>i+1>=n?v.slice(i+1-n,i+1).reduce((x,y)=>x+y,0)/n:null);
  const isBK=/^(BK|RC)/.test(String(sym)),M=isBK?{m20:roll(13),m60:roll(52),m240:roll(104)}:{m20:roll(20),m60:roll(60),m240:roll(240)};
- let real=0;const day=a.map(([d,c],i)=>{const r=O[d];if(r){real++;return {d,i,o:r[0],h:r[1],l:r[2],c:r[3]}}const p=i?v[i-1]:c;return {d,i,o:p,h:Math.max(p,c),l:Math.min(p,c),c}});
+ let real=0;const day=a.map(([d,c],i)=>{const r=O[d],vl=VO[d]??null;if(r){real++;return {d,i,vl,o:r[0],h:r[1],l:r[2],c:r[3]}}const p=i?v[i-1]:c;return {d,i,vl,o:p,h:Math.max(p,c),l:Math.min(p,c),c}});
  let bars=day;
- if(mode==='w'){bars=[];let cur=null;day.forEach(b=>{const dt=new Date(b.d+'T00:00:00');dt.setDate(dt.getDate()-((dt.getDay()+6)%7));const k=dt.toISOString().slice(0,10);if(!cur||cur.k!==k){if(cur)bars.push(cur);cur={...b,k}}else{cur.h=Math.max(cur.h,b.h);cur.l=Math.min(cur.l,b.l);cur.c=b.c;cur.d=b.d;cur.i=b.i}});if(cur)bars.push(cur)}
+ if(mode==='w'){bars=[];let cur=null;day.forEach(b=>{const dt=new Date(b.d+'T00:00:00');dt.setDate(dt.getDate()-((dt.getDay()+6)%7));const k=dt.toISOString().slice(0,10);if(!cur||cur.k!==k){if(cur)bars.push(cur);cur={...b,k}}else{cur.h=Math.max(cur.h,b.h);cur.l=Math.min(cur.l,b.l);cur.c=b.c;cur.d=b.d;cur.i=b.i;if(b.vl!=null)cur.vl=(cur.vl||0)+b.vl}});if(cur)bars.push(cur)}
+ {const n=mode==='w'?10:20;bars.forEach((b,i)=>{b.va=null;if(i+1<n)return;let t=0;for(let j=i+1-n;j<=i;j++){if(bars[j].vl==null)return;t+=bars[j].vl}b.va=t/n})}
  return {bars,M,real,n:a.length,v};
 }
 function hxAttr(xs,ts,y0,y1){return ` data-hx="${esc(JSON.stringify({x:xs.map(v=>+(+v).toFixed(1)),t:ts,y0,y1}))}"`}
@@ -143,11 +144,18 @@ function hxAttr(xs,ts,y0,y1){return ` data-hx="${esc(JSON.stringify({x:xs.map(v=
  document.addEventListener('pointermove',e=>{const sv=e.target.closest&&e.target.closest('svg[data-hx]');if(sv)draw(sv,e.clientX)},{passive:true});
  document.addEventListener('pointerdown',e=>{const sv=e.target.closest&&e.target.closest('svg[data-hx]');if(sv)draw(sv,e.clientX)},{passive:true});
  document.addEventListener('pointerout',e=>{if(e.pointerType!=='mouse')return;const sv=e.target.closest&&e.target.closest('svg[data-hx]');if(sv&&!sv.contains(e.relatedTarget)&&!(e.relatedTarget&&e.relatedTarget.closest&&e.relatedTarget.closest('svg[data-hxl]')&&sv.getAttribute('data-hxl')))peers(sv).forEach(p=>{const g=p.querySelector('g.hxg');if(g)g.remove()})})}
+const vUnit=()=>/^K/.test(String(KSYM))?'張':'億';
+const vNum=v=>vUnit()==='張'?(v>=1e4?(v/1e4).toFixed(v>=1e5?1:2)+' 萬張':fmt(v,0)+' 張'):fmt(v,v<100?1:0)+' 億';
+const vTxt=v=>(vUnit()==='張'?'成交量 ':'成交額 ')+vNum(v);
+function volSvg(B,x,bw,W,H,PL,PR,PB0,VH,FS){const gap=FS*2.7,base=H-PB0,h=VH-gap,mx=Math.max(...B.map(b=>b.vl||0),1),y=v=>base-v/mx*h;let d='',pen=false;
+ B.forEach((b,i)=>{if(b.va==null){pen=false;return}d+=(pen?'L':'M')+x(i).toFixed(1)+' '+y(b.va).toFixed(1);pen=true});
+ return `<line x1="${PL}" x2="${W-PR}" y1="${base}" y2="${base}" stroke="var(--line)"/><text x="${PL}" y="${base-h-4}" font-size="${FS}" fill="var(--mut)">${vUnit()==='張'?'成交量':'成交額'}</text><text x="${W-PR+4}" y="${base-h+FS*.8}" font-size="${FS*.92}" fill="var(--mut)">${vNum(mx).replace(' ','')}</text>`+
+ B.map((b,i)=>b.vl?`<rect x="${(x(i)-bw*.36).toFixed(1)}" y="${y(b.vl).toFixed(1)}" width="${Math.max(.8,bw*.72).toFixed(1)}" height="${Math.max(.5,base-y(b.vl)).toFixed(1)}" fill="${b.c>=b.o?'#ff5a5f':'#2ecc71'}" fill-opacity=".75"/>`:'').join('')+(d?`<path d="${d}" fill="none" stroke="#ffd98a" stroke-width="1.3"/>`:'')}
 function kSvg(){
  const {bars,M}=KB,[s0,s1]=KV,B=bars.slice(s0,s1);if(!B.length)return '';
  const ml=k=>B.map(b=>M[k][b.i]);
  const all=[...B.flatMap(b=>[b.h,b.l]),...['m20','m60','m240'].flatMap(k=>ml(k).filter(x=>x!=null)),...(String(KSYM).startsWith('RC')?(()=>{const k=rcItem(KSYM.slice(2))||{};return [...(k.next||[]).map(n=>n.v),k.box?k.box.upper:null].filter(v=>v!=null)})():[])];
- const nar=innerWidth<600,FS=nar?20:11;const lo=Math.min(...all),hi=Math.max(...all),W=720,H=nar?640:320,PL=6,PR=nar?96:58,PT=10,PB=nar?34:22,N=B.length,bw=(W-PL-PR)/N;
+ const nar=innerWidth<600,FS=nar?20:11;const lo=Math.min(...all),hi=Math.max(...all),hasV=B.some(b=>b.vl),VH=hasV?(nar?170:90):0,PB0=nar?34:22,W=720,H=(nar?640:320)+VH,PL=6,PR=nar?96:58,PT=10,PB=PB0+VH,N=B.length,bw=(W-PL-PR)/N;
  const x=i=>PL+bw*(i+.5),y=q=>PT+(H-PT-PB)*(1-(q-lo)/((hi-lo)||1));
  const line=(k,col,dash)=>{let d='',pen=false;ml(k).forEach((q,i)=>{if(q==null){pen=false;return}d+=(pen?'L':'M')+x(i).toFixed(1)+' '+y(q).toFixed(1);pen=true});return d?`<path d="${d}" fill="none" stroke="${col}" stroke-width="1.4" ${dash?'stroke-dasharray="5 3"':''}/>`:''};
  const ticks=[0,.25,.5,.75,1].map(t=>lo+(hi-lo)*t);
@@ -155,11 +163,12 @@ function kSvg(){
  const lab=B.map((b,i)=>[i,b.d.slice(0,7)]).filter((z,i,arr)=>i===0||z[1]!==arr[i-1][1]);const step=Math.ceil(lab.length/8);
  return `<svg id="k-svg" data-hxl="k" viewBox="0 0 ${W} ${H}"${hxAttr(B.map((b,i)=>x(i)),B.map(b=>`${b.d}
 開 ${fmt(b.o,b.o<100?2:0)}　高 ${fmt(b.h,b.h<100?2:0)}
-低 ${fmt(b.l,b.l<100?2:0)}　收 ${fmt(b.c,b.c<100?2:0)}`),PT,H-PB)} style="width:100%;height:auto;display:block;touch-action:none;cursor:grab" role="img" aria-label="${esc(KNM)} K線">
+低 ${fmt(b.l,b.l<100?2:0)}　收 ${fmt(b.c,b.c<100?2:0)}${b.vl!=null?'\n'+vTxt(b.vl)+(b.va?`（均量 ${(b.vl/b.va).toFixed(1)} 倍）`:''):''}`),PT,H-PB0)} style="width:100%;height:auto;display:block;touch-action:none;cursor:grab" role="img" aria-label="${esc(KNM)} K線">
  ${ticks.map(t=>`<line x1="${PL}" x2="${W-PR}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${W-PR+4}" y="${y(t)+4}" font-size="${FS}" fill="var(--mut)">${fmt(t,t<100?2:0)}</text>`).join('')}
  ${lab.filter((_,k)=>k%step===0).map(([i,m])=>`<text x="${x(i)}" y="${H-8}" font-size="${FS}" fill="var(--mut)">${m.slice(2).replace('-','/')}</text>`).join('')}
  ${B.map((b,i)=>{const up=b.c>=b.o,col=up?'#ff5a5f':'#2ecc71';return `<line x1="${x(i)}" x2="${x(i)}" y1="${y(b.h)}" y2="${y(b.l)}" stroke="${col}"/><rect x="${x(i)-bw*.36}" y="${y(Math.max(b.o,b.c))}" width="${Math.max(.8,bw*.72)}" height="${Math.max(1,Math.abs(y(b.o)-y(b.c)))}" fill="${col}"/>`}).join('')}
  ${line('m20','#f4c542')}${line('m60','#5aa9ff')}${line('m240','#c38bff',1)}
+ ${hasV?volSvg(B,x,bw,W,H,PL,PR,PB0,VH,FS):''}
  ${String(KSYM).startsWith('BK')?bbSvg(B,x,y,W,PR,PT,FS):''}${String(KSYM).startsWith('RC')?rcSvg(B,x,y,W,H,PR,PT,PB,FS):''}
  <text x="${Math.min(x(hiB),W-PR-30)}" y="${Math.max(12,y(B[hiB].h)-4)}" font-size="${FS}" fill="#ff5a5f" text-anchor="middle">高 ${fmt(B[hiB].h,B[hiB].h<100?2:0)}</text>
  <text x="${Math.min(x(loB),W-PR-30)}" y="${Math.min(H-PB+12,y(B[loB].l)+13)}" font-size="${FS}" fill="#2ecc71" text-anchor="middle">低 ${fmt(B[loB].l,B[loB].l<100?2:0)}</text>
@@ -192,7 +201,7 @@ function kNote(){if(String(KSYM).startsWith('BK'))return kNoteBB();if(String(KSY
  if(m20!=null&&m60!=null&&m240!=null&&m20<m60&&m60>m240)st.push('月線跌破季線、季線仍在年線上 → 高檔轉弱');
  if(m20!=null&&m60!=null&&m240!=null&&m20<m60&&m60<m240)st.push('空頭排列（月＜季＜年）');
  st.push(`距近 3 月高點 -${dd.toFixed(1)}%`+(dd>=20?'（熊市級跌幅，非常態）':dd>=10?'（修正）':''));
- return `<div class="note" style="display:flex;gap:12px;flex-wrap:wrap;font-size:12px;margin-top:4px"><span style="color:#ff5a5f">■ 漲</span><span style="color:#2ecc71">■ 跌</span><span style="color:#f4c542">── 月線</span><span style="color:#5aa9ff">── 季線</span><span style="color:#c38bff">- - 年線</span></div>
+ return `<div class="note" style="display:flex;gap:12px;flex-wrap:wrap;font-size:12px;margin-top:4px"><span style="color:#ff5a5f">■ 漲</span><span style="color:#2ecc71">■ 跌</span><span style="color:#f4c542">── 月線</span><span style="color:#5aa9ff">── 季線</span><span style="color:#c38bff">- - 年線</span>${KB.bars.some(b=>b.vl)?`<span style="color:#ffd98a">── ${KMODE==='w'?'10 週':'20 日'}均量</span>`:''}</div>
  <p style="margin:8px 0 0"><b>非常態觀察：</b>${st.map(esc).join('；')}</p>
  <p class="note" style="margin:6px 0 0">${real>=n*.9?`開高低收為真實行情（${KSYM==='TAIEX'?'你的 GitHub 儀表板／證交所':KSYM==='TPEX'?'鉅亨網／櫃買中心':/^[KGQ]/.test(String(KSYM))?'鉅亨網':'Yahoo Finance'}）。`:real?`其中 ${real} 天為真實開高低收，其餘以收盤價組成。`:'目前只有收盤價：開盤用前一日收盤，影線為收盤高低，沒有盤中真實高低點。'}操作：拖曳左右平移、滑鼠滾輪或雙指縮放，也可按上方按鈕。</p>`;
 }
@@ -421,23 +430,32 @@ function obsSignal(){const {n,z,k,a}=obsStreak();if(!a.length)return null;const 
 function obsGrpToday(x){const m={};for(const[t,L]of[['★',x.main],['☆',x.minor]])for(const it of L){const g=it.g||'未分類';(m[g]=m[g]||[]).push([t,it])}return m}
 function obsChip(t,it){return `<span class="pill" style="background:${t==='★'?'var(--hot)':'#2a3a66'};color:${t==='★'?'#0b1433':'#e8ecff'};margin:2px 4px 2px 0;display:inline-block">${t} ${esc(it.c||'')} ${esc(it.n||'')}${it.note?'（'+esc(it.note)+'）':''}</span>${it.c?`<button type="button" class="kmini" data-sk="${esc(it.c)}" data-skn="${esc(it.n||'')}">K</button>`:''}`}
 const KSECN={"食品": 16, "塑膠": 17, "鋼鐵": 24, "建材營造": 28, "航運": 29, "金融保險": 31, "油電燃氣": 35, "半導體": 36, "電腦週邊": 37, "光電": 38, "通信網路": 39, "電子零組件": 40, "水泥": 15, "紡織纖維": 18, "電機機械": 19, "電器電纜": 20, "化學": 4, "玻璃陶瓷": 22, "造紙": 23, "橡膠": 25, "汽車": 26, "電子通路": 41, "資訊服務": 42, "其他電子": 43, "觀光餐旅": 30, "貿易百貨": 32, "其他": 33},KSEC=new Set(Object.keys(KSECN));
-const KC={};
-async function loadK(id){if(KC[id])return KC[id];let o=null;
+const KC={},KD={};let KIX=null,KIXT=0;
+// Claude 版：歷史包 P-NN（半年不動）＋近期包 M-年月-分片（每天更新）接成一檔 K 線
+const kDoc=id=>KD[id]||(KD[id]=db.doc('kline/'+id).get().then(s=>{if(!s.exists){delete KD[id];return null}return s.data()},e=>{delete KD[id];throw e}));
+async function loadPack(id){
+ if(!KIX||Date.now()-KIXT>6e5){const s=await db.doc('kline/IDX').get();if(!s.exists)return null;const n=s.data();if(KIX)for(const k in KD)if((KIX.h||{})[k]!==(n.h||{})[k])delete KD[k];KIX=n;KIXT=Date.now()}
+ const w=KIX.s[id];if(!w)return null;
+ const docs=await Promise.all([w[0],...KIX.m.map(m=>'M-'+m+'-'+w[1])].map(kDoc)),o={sym:id,name:'',closes:{},ohlc:{},vol:{},rs:{}};
+ docs.forEach((D,i)=>{if(!D||!D.s)return;const e=D.s[id];if(!e)return;const a=i?e:e.r;if(!i)o.name=e.n;D.d.forEach((d,j)=>{const r=a[j];if(!r)return;o.ohlc[d]=r.slice(0,4);o.closes[d]=r[3];if(r[4]!=null)o.vol[d]=r[4];if(r[5]!=null)o.rs[d]=r[5]})});
+ if(!Object.keys(o.rs).length)delete o.rs;return Object.keys(o.closes).length?o:null}
+async function loadK(id){if(KC[id]&&Date.now()-KC[id].__t<6e5)return KC[id];let o=null;
  try{if(window.__GH){const r=await fetch('data/feed/kline/'+encodeURIComponent(id)+'.json?v='+(window.FEED_UPD||''));if(r.ok)o=await r.json()}
-  else if(typeof db!=='undefined'&&db){let sn=await db.doc('kline/'+id).get();if(!sn.exists&&/^[0-9A-Z]+$/.test(id))sn=await db.doc('kline/p-'+id).get();if(sn.exists)o=sn.data()}}catch(e){console.error(e)}
- if(o&&o.closes)KC[id]=o;return o&&o.closes?o:null}
+  else if(typeof db!=='undefined'&&db){o=await loadPack(id);if(!o&&/^[0-9A-Z]+$/.test(id)){const sn=await db.doc('kline/p-'+id).get();if(sn.exists)o=sn.data()}}}catch(e){console.error(e)}
+ if(o&&o.closes){Object.defineProperty(o,'__t',{value:Date.now()});KC[id]=o}return o&&o.closes?o:null}
 function kMsg(t){$('#k-title').textContent=t;$('#kdlg .seg').innerHTML='';$('#k-body').innerHTML='<p class="note" style="padding:20px">'+esc(t)+'</p>';if(!$('#kdlg').open)$('#kdlg').showModal()}
 async function openStockK(code,name){kMsg('載入 '+name+' K 線…');const o=await loadK(code);if(!o){kMsg(name+' '+code+'：K 線資料還沒建立，下次自動更新後就有。');return}
- const sym='K'+code;S.px[sym]={sym,name,closes:o.closes,ohlc:o.ohlc,rsh:o.rs||null};KSYM=sym;KNM=(name||o.name||'')+' '+code;KMODE='d';openK()}
+ const sym='K'+code;S.px[sym]={sym,name,closes:o.closes,ohlc:o.ohlc,vol:o.vol||null,rsh:o.rs||null};KSYM=sym;KNM=(name||o.name||'')+' '+code;KMODE='d';openK()}
 async function openSecK(n){kMsg('載入 '+n+' 類股 K 線…');const o=await loadK('SEC'+String(KSECN[n]).padStart(2,'0'));if(!o){kMsg(n+'：K 線資料還沒建立。');return}
- const sym='Q'+n;S.px[sym]={sym,name:n,closes:o.closes,ohlc:o.ohlc};KSYM=sym;KNM=n+' 類股指數';KMODE='d';openK()}
+ const sym='Q'+n;S.px[sym]={sym,name:n,closes:o.closes,ohlc:o.ohlc,vol:o.vol||null};KSYM=sym;KNM=n+' 類股指數';KMODE='d';openK()}
 async function openGroupK(gn){const g=((S.rot&&S.rot.groups)||[]).find(x=>x.n===gn);if(!g)return;kMsg('載入 '+gn+' 族群 K 線…');
  const L=(await Promise.all(g.s.map(c=>loadK(c)))).filter(Boolean);if(!L.length){kMsg(gn+'：成分股 K 線資料還沒建立。');return}
  const ds=[...new Set(L.flatMap(o=>Object.keys(o.ohlc||{})))].sort();const base=L.map(o=>{const d=ds.find(x=>o.ohlc[x]);return d?o.ohlc[d][3]:null});
  const cl={},oh={};for(const d of ds){const v=L.map((o,i)=>o.ohlc[d]&&base[i]?o.ohlc[d].map(x=>x/base[i]*100):null).filter(Boolean);if(v.length*2<L.length)continue;
   const av=j=>v.reduce((a,x)=>a+x[j],0)/v.length;let O=av(0),H=av(1),Lo=av(2),C=av(3);H=Math.max(H,O,C);Lo=Math.min(Lo,O,C);oh[d]=[O,H,Lo,C].map(x=>+x.toFixed(2));cl[d]=oh[d][3]}
  const rh={};{const all=[...new Set(L.flatMap(o=>Object.keys(o.rs||{})))];for(const d of all){const a=L.map(o=>o.rs&&o.rs[d]).filter(x=>x!=null);if(a.length*2>=L.length)rh[d]=Math.round(a.reduce((x,y)=>x+y,0)/a.length)}}
- const sym='G'+gn;S.px[sym]={sym,name:gn,closes:cl,ohlc:oh,rsh:Object.keys(rh).length?rh:null};KSYM=sym;KNM=gn+' 族群（等權重，起點＝100，'+L.length+' 檔）';KMODE='d';openK()}
+ const gv={};for(const d of Object.keys(oh)){const a=L.map(o=>o.vol&&o.vol[d]!=null&&o.ohlc[d]?o.vol[d]*o.ohlc[d][3]/1e5:null).filter(x=>x!=null);if(a.length*2>=L.length)gv[d]=+a.reduce((x,y)=>x+y,0).toFixed(2)}
+ const sym='G'+gn;S.px[sym]={sym,name:gn,closes:cl,ohlc:oh,vol:Object.keys(gv).length?gv:null,rsh:Object.keys(rh).length?rh:null};KSYM=sym;KNM=gn+' 族群（等權重，起點＝100，'+L.length+' 檔）';KMODE='d';openK()}
 document.addEventListener('click',e=>{const a=e.target.closest('[data-sk]');if(a){e.preventDefault();openStockK(a.dataset.sk,a.dataset.skn||'');return}
  const g=e.target.closest('[data-gk]');if(g){e.preventDefault();openGroupK(g.dataset.gk);return}
  const q=e.target.closest('[data-seck]');if(q){e.preventDefault();openSecK(q.dataset.seck)}});
@@ -1039,7 +1057,7 @@ function zoneTable(v,z){const s=set(),c=num(v.taiex),L=num(v.ma10m),p=c&&L?(c-L)
   h+=`<p class="note" style="font-size:13px;margin:6px 0 0">${t}</p>`}
  h+=`<p class="note" style="font-size:12px;margin:4px 0 0">先看價格在長均（10 月線）之上、貼近或之下定出冷熱，再看三均線方向：三線全部上揚且遠在長均之上＝滾水（右側非常態）；三線全部下彎且深跌破長均＝冰水（左側非常態）。「遠／深」門檻 ${s.far}%、「貼近」${s.near}% 可在設定調整。</p>`;return h}
 function renderTrans(v,r){if(!$('#tr-body'))return;const z=r.z,c=num(v.taiex),m1=num(v.ma1y);let ob=null;try{ob=obsStreak()}catch(e){}
- const days=ob?ob.a.slice(-5):[],nob=ob?ob.n:null,hotG=(()=>{const m={};for(const d of days)for(const it of [...d.main,...d.minor]){if(!it.g)continue;(m[it.g]=m[it.g]||new Set()).add(it.c)}return Object.entries(m).filter(([g,s])=>s.size>=2).map(([g])=>g)})();
+ const days=ob?ob.a.slice(-5):[],nob=ob&&ob.a.length?ob.n:null,hotG=(()=>{const m={};for(const d of days)for(const it of [...d.main,...d.minor]){if(!it.g)continue;(m[it.g]=m[it.g]||new Set()).add(it.c)}return Object.entries(m).filter(([g,s])=>s.size>=2).map(([g])=>g)})();
  const s1=nob!=null&&(nob>=2||(days.length>=3&&!hotG.length));
  const rr=((S.s50&&S.s50.list)||[]).map((x,i)=>w50row(x,i+1)).filter(q=>q.c&&q.L&&q.L.m240),bp=rr.length?Math.round(rr.filter(q=>q.c<q.L.m240).length/rr.length*100):null,w20=S.w20y;let LC=null;try{LC=leadCalc()}catch(e){}const otcLead=!!(LC&&LC.top);
  const idxUp=c&&m1&&c>m1,brk=(w20??0)>=30||(bp??0)>=30||otcLead,s2=idxUp&&brk;
