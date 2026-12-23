@@ -1,10 +1,20 @@
 name: probe_feed
 on:
-  push:
-    paths: ['tools/probe_feed.py']
+  workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   p:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - run: python3 tools/probe_feed.py
+      - run: python3 tools/bundle.py
+      - run: |
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/feed
+          git commit -m "補法人資金資料"
+          git pull --rebase origin main && git push

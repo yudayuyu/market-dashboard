@@ -1720,6 +1720,99 @@ def rs_history():
     LOG['note'].append('RS 評分歷史：%d 天（%s～%s），寫入 %d 檔' % (len(hist), min(hist) if hist else '—', max(hist) if hist else '—', n))
 
 
+# ---------------------------------------------------------------- 法人資金泡泡圖
+
+IDIR = os.path.join(FEED, 'inst')
+
+
+def inst_day(d):
+    """某交易日三大法人個股買賣（上市＋上櫃，單位：張）：{代號: [買賣超, 買進＋賣出, 外資, 投信]}；資料還沒公布就回傳 None"""
+    n = lambda x: int(str(x).replace(',', '').strip() or 0)
+    k = lambda x: round(x / 1000)
+    y, m, dd = d.split('-')
+    a = get('https://www.twse.com.tw/rwd/zh/fund/T86?date=%s&selectType=ALLBUT0999&response=json' % d.replace('-', ''), gap=2.5)
+    if a.get('stat') != 'OK' or str(a.get('date')) != d.replace('-', '') or len(a.get('data') or []) < 500:
+        return None
+    b = get('https://www.tpex.org.tw/www/zh-tw/insti/dailyTrade?type=Daily&sect=EW&date=%s%%2F%s%%2F%s&response=json' % (y, m, dd), gap=1.5)
+    t = (b.get('tables') or [{}])[0]
+    if str(b.get('date')) != d.replace('-', '') or len(t.get('data') or []) < 300:
+        return None
+    if a['fields'][18] != '三大法人買賣超股數' or len(t['fields']) != 24:
+        raise RuntimeError('法人買賣超欄位有變動')
+    out = {}
+    for r in a['data']:
+        c = r[0].strip()
+        if re.match(r'^[1-9]\d{3}$', c):
+            out[c] = [k(n(r[18])), k(sum(n(r[i]) for i in (2, 3, 5, 6, 8, 9, 12, 13, 15, 16))), k(n(r[4]) + n(r[7])), k(n(r[10]))]
+    for r in t['data']:
+        c = r[0].strip()
+        if re.match(r'^[1-9]\d{3}$', c):
+            out[c] = [k(n(r[23])), k(sum(n(r[i]) for i in (8, 9, 11, 12, 20, 21))), k(n(r[10])), k(n(r[13]))]
+    return out
+
+
+@step('法人資金泡泡圖（族群與產業）')
+def flow():
+    M = mkt_load()
+    ds = sorted(M)[-45:]
+    os.makedirs(IDIR, exist_ok=True)
+    got, new = {}, 0
+    for d in ds:
+        p = os.path.join(IDIR, d + '.json')
+        if os.path.exists(p):
+            got[d] = json.load(open(p, encoding='utf-8'))
+            continue
+        try:
+            x = inst_day(d)
+        except Exception as e:
+            LOG['note'].append('法人買賣超 %s：%s' % (d, repr(e)[:100]))
+            continue
+        if x:
+            got[d] = x
+            new += 1
+            with open(p, 'w', encoding='utf-8') as f:
+                json.dump(x, f, separators=(',', ':'))
+    for p in glob.glob(os.path.join(IDIR, '*.json')):
+        if os.path.basename(p)[:-5] < ds[0]:
+            os.remove(p)
+    if ds[-1] not in got:
+        ds = ds[:-1]  # 當天法人資料還沒公布
+    miss = [d for d in ds if d not in got]
+    if miss:
+        raise RuntimeError('缺 %d 天法人資料：%s' % (len(miss), ','.join(miss[:5])))
+    B, R, N = basic(), load('rot'), names()
+    # 金額（億元）＝張 × 1000 × 當日收盤 ÷ 1 億；當天沒有收盤價就用前一次的
+    px, amt = {}, []
+    for d in ds:
+        px.update({c: v for c, v in M[d].items() if v})
+        amt.append({c: [x * px[c] / 1e5 for x in v] for c, v in got[d].items() if c in px})
+    G = [{'n': g['n'], 'k': 'g', 'c': list(g['s'])} for g in R['groups']]
+    by = {}
+    for c in {c for a in amt for c in a}:
+        ind = IND.get((B.get(c) or {}).get('ind'))
+        if ind and ind != '生技醫療':
+            by.setdefault(ind, []).append(c)
+    G += [{'n': i, 'k': 'i', 'c': sorted(cs)} for i, cs in sorted(by.items()) if len(cs) >= 3]
+    S = {}
+    z = [0, 0, 0, 0]
+    sm = lambda c, k, j: sum(a.get(c, z)[j] for a in amt[-k:])
+    for g in G:
+        g['v'] = [round(sum(a.get(c, z)[0] for c in g['c']), 2) for a in amt]
+        g['t'] = [round(sum(a.get(c, z)[1] for c in g['c']), 1) for a in amt]
+        g['m'] = len(g['c'])
+        if g['k'] == 'i':  # 產業檔數多，只留近 5 日買超、賣超各前 6 名
+            o = sorted(g['c'], key=lambda c: -sm(c, 5, 0))
+            g['c'] = o if len(o) <= 12 else o[:6] + o[-6:]
+        for c in g['c']:
+            if c not in S:
+                p0 = M[ds[-6]].get(c)
+                S[c] = [(B.get(c) or {}).get('name') or N.get(c, ''), round(sm(c, 1, 0), 2), round(sm(c, 5, 0), 2), round(sm(c, 20, 0), 2),
+                        round(sm(c, 5, 2), 2), round(sm(c, 5, 3), 2), round((px[c] / p0 - 1) * 100, 1) if p0 and c in px else None]
+    allv = [round(sum(v[0] for v in a.values()), 1) for a in amt]
+    save('flow', {'upd': ds[-1], 'd': ds, 'g': G, 's': S, 'all': allv, 'src': '證交所、櫃買中心三大法人買賣超（股數×收盤價估算）'})
+    LOG['note'].append('法人資金：%d 天（新抓 %d）、%d 個板塊，最新 %s' % (len(ds), new, len(G), ds[-1]))
+
+
 # ---------------------------------------------------------------- 主程式
 
 def main():
@@ -1749,6 +1842,7 @@ def main():
     hot()
     mkt_backfill()
     rs_rating()
+    flow()
     bk_weekly()
     klines()
     rs_history()
