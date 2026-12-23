@@ -109,8 +109,7 @@ a[data-fund],.card a:not([class]),dialog a:not([class]),.card a:not([class]):vis
 
 
 #fl-svg{width:100%;height:auto;display:block;user-select:none;-webkit-user-select:none}
-#fl-svg g.b{cursor:pointer;transition:transform .55s ease}#fl-svg g.b circle{transition:r .55s ease,fill .3s}
-#fl-svg.still g.b,#fl-svg.still g.b circle{transition:none}
+#fl-svg g.b{cursor:pointer}#fl-svg .c{transition:fill .35s,stroke .35s}#fl-svg g.l{transition:opacity .3s;pointer-events:none}
 .flseg{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}.flseg button{min-height:36px;padding:3px 12px;font-size:14px}.flseg button.on{background:var(--acc);color:#0b1433;border-color:var(--acc);font-weight:700}
 .flq{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px}@media(max-width:760px){.flq{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .flq>div{border:1px solid var(--line);border-radius:8px;padding:8px;font-size:13px}.flq button{min-height:30px;padding:1px 8px;font-size:12px;border-radius:6px;margin:4px 4px 0 0}
