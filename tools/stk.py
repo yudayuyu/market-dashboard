@@ -14,7 +14,7 @@ h 檔用欄位分開存並取差值，f＝所有價格的最大公因數。
 
 用法：stk.py fetch｜fill｜build｜themes｜daily
 """
-import json, os, re, sys, time, math, zlib, glob, shutil, threading
+import bisect, json, os, re, sys, time, math, zlib, glob, shutil, threading
 from datetime import date, timedelta, datetime
 from functools import reduce
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -156,7 +156,6 @@ def events(a, b):
 
 def fill():
     """Yahoo 缺漏的日子改用官方每日收盤補（連同前一個交易日，用來換算倍數）；並抓官方減資、分割事件"""
-    import bisect
     os.makedirs(os.path.join(RAW, 'x'), exist_ok=True)
     json.dump(events('2016-12-01', F.TODAY.isoformat()), open(os.path.join(RAW, 'ev.json'), 'w'))
     days = sorted(d for d in taiex() if '2016-12-20' <= d)
@@ -242,12 +241,13 @@ def patch(r, c, X, EV):
     """補官方收盤、剔除錯價、套用官方減資與分割"""
     k = sorted(r)
     add = {}
+    near = sorted(e for e in X if e in r and c in X[e])
     for d, x in X.items():
         if d in r or c not in x or not k or d < k[0]:
             continue
-        near = [e for e in X if e in r and c in X[e]]
         if near:
-            e = min(near, key=lambda e: (abs((date.fromisoformat(e) - date.fromisoformat(d)).days), e > d))
+            i = bisect.bisect(near, d)
+            e = near[i - 1] if i else near[0]
             f = r[e][3] / X[e][c][3]
             f = 1 if abs(f - 1) < .004 else f
             o, h, l, cl, v = x[c]
