@@ -2,9 +2,21 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>全市場動向｜非常態市場觀察</title>
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Text:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=95339db3"></head>
+<link rel="stylesheet" href="assets/app.css?v=0374450f"></head>
 <body data-tab="today"><main>
 <section class="view on" id="v-today">
+<style>
+.pv-hd{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:18px;align-items:start;margin:8px 0 14px}
+.pv-big{font:800 clamp(34px,10vw,54px)/1.05 "Red Hat Display","Noto Sans TC",system-ui,sans-serif;letter-spacing:-.02em;white-space:nowrap}
+.pv-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}@media(max-width:900px){.pv-g{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.pv{background:rgba(6,12,36,.55);border:1px solid rgba(92,140,255,.18);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:3px}
+.pv .l{display:flex;justify-content:space-between;gap:6px;font-size:13px;color:var(--mut)}.pv .l em{font-style:normal;color:var(--warm);white-space:nowrap}
+.pv .v{font:700 clamp(19px,5.4vw,24px)/1.25 "Red Hat Display","Noto Sans TC",system-ui,sans-serif}.pv .v small{font-size:.68em;font-weight:700;color:var(--ink)}
+.pv .s{font-size:12.5px;color:#c3cdee;min-height:1.5em}.pv svg{width:100%;height:auto;display:block;margin-top:4px}
+.pv .x{display:flex;justify-content:space-between;font-size:11.5px;color:var(--mut)}.pv .r{font-size:12.5px;line-height:1.5;color:var(--mut);border-top:1px solid var(--line);padding-top:6px;margin-top:auto}
+.pv-m{list-style:none;margin:0 0 12px;padding:0}.pv-m li{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14.5px;line-height:1.55}.pv-m li b:first-child{flex:none;height:fit-content;font-size:12px;padding:2px 8px;border:1px solid var(--line);border-radius:6px;color:#cfe0ff;background:rgba(255,255,255,.04)}
+</style>
+<div class="card" id="t-pulse"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">今日盤勢</h2><span class="flseg" style="margin:0" id="pv-seg"></span></div><div id="pv-body"></div></div>
 <div class="hero">
  <div class="card">
   <div class="state" id="t-date"></div>
@@ -91,10 +103,10 @@
 </main>
 <dialog id="fdlg" aria-labelledby="f-title"><div class="kh"><b id="f-title" style="font-size:17px"></b><button type="button" id="f-close" aria-label="關閉">✕</button></div><div class="kb" id="f-body"></div></dialog>
 <dialog id="kdlg" aria-labelledby="k-title"><div class="kh"><b id="k-title" style="font-size:17px"></b><span style="flex:1"></span><button type="button" id="k-max" aria-label="放到最大" title="放到最大" style="margin-right:6px">⛶</button><button type="button" id="k-close" aria-label="關閉">✕</button></div><div class="kb"><div class="seg row" style="gap:6px;margin-bottom:8px"></div><div id="k-body"></div></div></dialog>
-<script src="assets/core.js?v=95339db3"></script>
+<script src="assets/core.js?v=0374450f"></script>
 <script>
 // 這個分頁自己的繪圖；出錯只影響這一頁
-window.TAB_CALLS=[mv=>renderFive(mv),mv=>renderUS(mv),mv=>renderIntl(),mv=>renderFrame(mv),mv=>renderToday()];
+window.TAB_CALLS=[mv=>renderPulse(),mv=>renderFive(mv),mv=>renderUS(mv),mv=>renderIntl(),mv=>renderFrame(mv),mv=>renderToday()];
 
 </script>
 </body></html>

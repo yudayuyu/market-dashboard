@@ -108,6 +108,17 @@ a[data-fund],.card a:not([class]),dialog a:not([class]),.card a:not([class]):vis
 .tiers b{display:block;font-family:"Red Hat Display";font-size:24px}
 
 
+.pv-hd{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:18px;align-items:start;margin:8px 0 14px}
+.pv-big{font:800 clamp(34px,10vw,54px)/1.05 "Red Hat Display","Noto Sans TC",system-ui,sans-serif;letter-spacing:-.02em;white-space:nowrap}
+.pv-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}@media(max-width:900px){.pv-g{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.pv{background:rgba(6,12,36,.55);border:1px solid rgba(92,140,255,.18);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:3px}
+.pv .l{display:flex;justify-content:space-between;gap:6px;font-size:13px;color:var(--mut)}.pv .l em{font-style:normal;color:var(--warm);white-space:nowrap}
+.pv .v{font:700 clamp(19px,5.4vw,24px)/1.25 "Red Hat Display","Noto Sans TC",system-ui,sans-serif}.pv .v small{font-size:.68em;font-weight:700;color:var(--ink)}
+.pv .s{font-size:12.5px;color:#c3cdee;min-height:1.5em}.pv svg{width:100%;height:auto;display:block;margin-top:4px}
+.pv .x{display:flex;justify-content:space-between;font-size:11.5px;color:var(--mut)}.pv .r{font-size:12.5px;line-height:1.5;color:var(--mut);border-top:1px solid var(--line);padding-top:6px;margin-top:auto}
+.pv-m{list-style:none;margin:0 0 12px;padding:0}.pv-m li{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14.5px;line-height:1.55}.pv-m li b:first-child{flex:none;height:fit-content;font-size:12px;padding:2px 8px;border:1px solid var(--line);border-radius:6px;color:#cfe0ff;background:rgba(255,255,255,.04)}
+
+
 #fl-svg{width:100%;height:auto;display:block;user-select:none;-webkit-user-select:none}
 #fl-svg g.b{cursor:pointer}#fl-svg .c{transition:fill .35s,stroke .35s}#fl-svg g.l{transition:opacity .3s;pointer-events:none}
 .flseg{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}.flseg button{min-height:36px;padding:3px 12px;font-size:14px}.flseg button.on{background:var(--acc);color:#0b1433;border-color:var(--acc);font-weight:700}
@@ -138,7 +149,7 @@ a[data-fund],.card a:not([class]),dialog a:not([class]),.card a:not([class]):vis
 .five{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 8px}
 .five div{background:var(--bg);border-radius:8px;padding:10px;border-top:4px solid var(--bg3)}
 .five div.w{border-top-color:var(--hot)}.five div.x{border-top-color:var(--boil)}.five div.o{border-top-color:var(--cold)}
-.five b{display:block;font-family:"Red Hat Display";font-size:20px}.five small{display:block;color:var(--mut);font-size:12px;line-height:1.4}
+.five b{display:block;font-family:"Red Hat Display","Noto Sans TC",system-ui,sans-serif;font-size:20px}.five small{display:block;color:var(--mut);font-size:12px;line-height:1.4}
 @media(max-width:600px){.five{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .miss{color:var(--hot)}
 .tag{display:inline-block;font-size:12px;padding:1px 7px;border-radius:99px;background:var(--bg3);margin:2px 3px 0 0}
