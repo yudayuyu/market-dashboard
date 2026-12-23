@@ -444,7 +444,7 @@ def taifex_csv(name, a, b, **kw):
 def chips():
     old = load('chips') or {}
     ds = sorted(set(load('lead')['d'][-70:]) | set(recent_days(5)))[-60:]
-    keys = ('fi', 'it', 'dl', 'fut', 'pc', 'pcv', 'mT', 'mO', 'up', 'dn')
+    keys = ('fi', 'it', 'dl', 'fut', 'pc', 'pcv', 'mT', 'mO', 'up', 'dn', 'oc', 'tv')
     V = {k: dict(zip(old.get('d') or [], old.get(k) or [])) for k in keys}
     # 三大法人現貨（億元，上市）
     t0, bad = time.time(), 0
@@ -481,6 +481,15 @@ def chips():
                     V['pc'][r[0].replace('/', '-')] = num(r[6])
         except Exception as e:
             LOG['note'].append('期交所 %s：%s' % (c[0], repr(e)[:100]))
+    # 櫃買收盤、加權成交金額（億元）
+    try:
+        n = 20 if sum(v is not None for v in V['tv'].values()) >= 50 else 100
+        for d, r in kfetch('TWS:OTC01:INDEX', n, True).items():
+            V['oc'][d] = r[3]
+        for d, r in kfetch('TWS:TSE01:INDEX', n, True).items():
+            V['tv'][d] = r[4]
+    except Exception as e:
+        LOG['note'].append('指數收盤與成交：' + repr(e)[:80])
     # 融資餘額（億元）：廣度儀表板每晚抓的上市、上櫃融資金額
     try:
         A = json.load(open(os.path.join(os.path.dirname(FEED), 'amounts.json'), encoding='utf-8'))
