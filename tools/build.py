@@ -81,7 +81,7 @@ TABS = [
     ('risk', '風險總評', section('risk'), ['renderUS(merged().v)', 'renderRisk()', 'renderRiskHist()']),
     ('today', '全市場動向', today, ['renderFive(mv)', 'renderUS(mv)', 'renderIntl()', 'renderFrame(mv)', 'renderToday()']),
     ('tw', '領先指標', section('tw'), ['renderLead()', 'renderInner()']),
-    ('rot', '輪動', section('rot'), ['renderHot()', 'renderEarly()', 'renderRS()', 'renderInner()', 'renderRev()']),
+    ('rot', '輪動', section('rot'), ['renderFlow()', 'renderHot()', 'renderEarly()', 'renderRS()', 'renderInner()', 'renderRev()']),
     ('obs', '觀察類股', section('obs'), ['renderObs()']),
     ('w50', '權值50大', section('w50'), ['renderW20(mv)', 'renderW50()', 'renderRev()']),
 ]
@@ -104,7 +104,7 @@ const VIEWS=[];function route(){}
 function ingest(docs){S.feed={};S.px={};S.fq={};S.bk={};S.rv={};S.f={};
  for(const [id,o] of Object.entries(docs)){if(!o)continue;
   if(id.startsWith('px-'))S.px[id.slice(3)]=o;else if(id.startsWith('fq-'))S.fq[id.slice(3)]=o;else if(id.startsWith('bk-'))S.bk[id.slice(3)]=o;else if(id.startsWith('rv-'))S.rv[id.slice(3)]=o;else if(id.startsWith('f-'))S.f[id.slice(2)]=o;
-  else if(id==='s50')S.s50=o;else if(id==='otcma')S.otcma=o;else if(id==='lead')S.lead=o;else if(id==='rot')S.rot=o;else if(id==='w50')S.w50=o;else if(id==='obs')S.obs=o;else if(id==='hot')S.hot=o;else if(id==='rs')S.rs=o;else if(id==='rcand')S.rcand=o;else if(id==='breadth')S.breadth=o;else if(id==='top20')S.top20=o;else if(id.startsWith('d-'))S.feed[id.slice(2)]=o}
+  else if(id==='s50')S.s50=o;else if(id==='otcma')S.otcma=o;else if(id==='lead')S.lead=o;else if(id==='rot')S.rot=o;else if(id==='w50')S.w50=o;else if(id==='obs')S.obs=o;else if(id==='hot')S.hot=o;else if(id==='rs')S.rs=o;else if(id==='rcand')S.rcand=o;else if(id==='flow')S.flow=o;else if(id==='breadth')S.breadth=o;else if(id==='top20')S.top20=o;else if(id.startsWith('d-'))S.feed[id.slice(2)]=o}
  for(const [k,p] of Object.entries(S.bk))S.px['BK'+k]={sym:'BK'+k,name:p.name,closes:Object.fromEntries(Object.entries(p.ohlcW||{}).map(([d,r])=>[d,r[3]])),ohlc:p.ohlcW||{}}}
 function tabRender(){const mv=merged().v;for(const f of (window.TAB_CALLS||[])){try{f(mv)}catch(e){console.error(e)}}try{stampCards()}catch(e){console.error(e)}try{addKBtns();addRsTags()}catch(e){console.error(e)}
  try{parent.postMessage({tab:document.body.dataset.tab,upd:window.FEED_UPD||''},'*')}catch(e){}}
