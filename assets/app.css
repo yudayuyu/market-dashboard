@@ -9,7 +9,7 @@ input,select,textarea{background:var(--bg);border:1px solid var(--line);border-r
 input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 button{background:var(--bg3);border:1px solid var(--line);border-radius:8px;padding:9px 14px;min-height:44px;cursor:pointer}
 button.pri{background:var(--acc);color:#0b1433;border-color:var(--acc);font-weight:700}
-.scroll{overflow-x:auto}
+.scroll{overflow-x:auto}.ghs{container-type:inline-size}.ghs th{white-space:nowrap}.gh{position:sticky;left:0;width:calc(100cqw - 4px);white-space:normal}.gh .t{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.gh .s{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0}.gh .s span,.rvs span{font-size:12px;color:var(--mut);min-width:0}.gh .s b,.rvs b{display:block;color:var(--ink);font-size:15px;white-space:nowrap}.gh .s small{display:block;font-size:11px}.grv{display:flex;width:100%;align-items:center;gap:10px;min-height:40px;padding:4px 12px;font-size:14px;text-align:left}.grv .note{flex:1;font-size:13px}.grv i{font-style:normal;font-size:12px;color:var(--warm)}.rvs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 
