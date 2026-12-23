@@ -28,4 +28,6 @@ jobs:
           git config user.email "actions@users.noreply.github.com"
           git add data/stk
           git commit -m "股票分頁：歷史 K 線回補"
-          for i in 1 2 3; do git pull --rebase origin main && git push && break; sleep 10; done
+          git reset -q --hard HEAD
+          for i in 1 2 3; do git pull --rebase origin main && git push && exit 0; sleep 10; done
+          exit 1
