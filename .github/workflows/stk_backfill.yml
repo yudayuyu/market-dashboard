@@ -1,0 +1,31 @@
+name: 股票分頁歷史回補
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  b:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/cache/restore@v4
+        with:
+          path: /tmp/stkraw
+          key: stkraw-x
+          restore-keys: stkraw-
+      - run: timeout 4800 python3 -u tools/stk.py fetch
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: /tmp/stkraw
+          key: stkraw-${{ github.run_id }}
+      - run: python3 -u tools/stk.py themes build
+      - run: |
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/stk
+          git commit -m "股票分頁：歷史 K 線回補"
+          for i in 1 2 3; do git pull --rebase origin main && git push && break; sleep 10; done
