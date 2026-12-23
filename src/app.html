@@ -547,14 +547,13 @@ a[data-fund],.card a:not([class]),dialog a:not([class]),.card a:not([class]):vis
 </div>
 <div class="card">
  <div class="row" style="justify-content:space-between"><h2>權值 50 與外資資金流向</h2><span class="note" id="w20-date"></span></div>
- <div class="kv" id="w20-sum"></div>
+ <div class="kv" id="w20-sum" style="grid-template-columns:repeat(3,minmax(0,1fr))"></div>
  <p id="w20-state" style="font-weight:700;margin:10px 0 4px"></p>
- <h3>外資資金流向</h3>
- <div class="kv" id="fi-kv"></div>
- <ul class="why" id="fi-read"></ul>
+ <h3>外資買賣最多的權值股</h3>
+ <div id="fi-read"></div>
  <table hidden><tbody id="w20-list"></tbody></table>
 
- <p class="note">個股明細在下方「50 檔明細」。外資買賣超為最近一個有資料的交易日。</p>
+ <p class="note">個股明細在下方「50 檔明細」。</p>
 </div>
 <div class="two">
  <div class="card"><h2>冰水名單</h2><p class="note">跌破年線、價格落到 2 年線以下或 5 年線附近，且月線在季線下方。菱型第一批（試單 20%）考慮區，仍須通過結構三問與五警訊。</p><div class="zl" id="w50-ice"></div></div>
@@ -976,20 +975,13 @@ function renderW20(v){
  $('#w20-date').textContent=S.s50?`名單：市值前 50 大（${S.s50.date||''}）`:'名單：等待排程抓取';
  $('#w20-sum').innerHTML=[['跌破月線',p1],['跌破季線',p2],['跌破年線',p3]].map(([a,b])=>`<div><span class="note">${a}</span><div class="big ${b!=null&&b>=50?'bad':''}">${b==null?'—':b+'%'}</div><span class="note">${k.length?k.length+' 檔有資料':'資料累積中'}</span></div>`).join('');
  const al=rows.map(r=>align(r.p).k).filter(x=>x!=null),bull=al.filter(x=>x===2).length,bear=al.filter(x=>x===-2).length,turn=al.filter(x=>x===-1).length,up=al.filter(x=>x===1).length;
- $('#w20-state').textContent=(!k.length?'':`排列：多頭 ${bull}、空頭 ${bear}、高檔轉弱 ${turn}、低檔轉強 ${up}（共 ${al.length} 檔）。`)+(!k.length?'權值股均線資料累積中，排程每晚補兩個月歷史價格。':p3!=null&&p3>=30?'權值股深度轉弱：前 50 大有 '+p3+'% 跌破年線（儀表板第 2 層參考）':p2>=50?'權值股中期轉弱：過半跌破季線':p1>=50?'權值股短線轉弱：過半跌破月線':'權值股結構仍強');
+ $('#w20-state').textContent=(!k.length?'':`排列：多頭 ${bull}、空頭 ${bear}、高檔轉弱 ${turn}、低檔轉強 ${up}（共 ${al.length} 檔）。`)+(!k.length?'權值股均線資料累積中，排程每晚補兩個月歷史價格。':p3!=null&&p3>=30?'權值股深度轉弱。':p2>=50?'權值股中期轉弱。':p1>=50?'權值股短線轉弱。':'權值股結構仍強');
  $('#w20-list').innerHTML=rows.map(r=>`<tr><td><b>${esc(r.x.code)}</b> ${esc(r.x.name)}</td><td>${r.l?fmt(r.l.c,2):'—'}</td><td class="${r.l&&r.l.chg<0?'bad':'good'}">${r.l&&r.l.chg!=null?r.l.chg.toFixed(2)+'%':'—'}</td>${['m20','m60','m240'].map((m,i)=>`<td>${!r.p||r.p[m]==null?`<span class="note">${r.p?Math.min(r.p.n,[20,60,240][i]):0}/${[20,60,240][i]}</span>`:`<span class="ma ${r.p.c<r.p[m]?'dn':'up'}">${r.p.c<r.p[m]?'下':'上'} ${(m==='m240'&&r.p.est)||(m==='m60'&&r.p.est60)?'≈':''}${fmt(r.p[m],1)}</span>`}</td>`).join('')}<td>${esc(align(r.p).t)}<div class="note">${strength(r.p)}</div></td><td class="${r.fi<0?'bad':'good'}">${r.fi==null?'—':fmt(r.fi)}</td></tr>`).join('')||'<tr><td colspan="8" class="note">等待排程抓取名單</td></tr>';
  // foreign
  const n=x=>num(v[x]);const fn=n('fiNet'),fs=n('fiStreak'),ff=n('fiFut'),fc=n('fiFutChg');
- $('#fi-kv').innerHTML=[['外資現貨',fn==null?'—':(fn>0?'+':'')+fmt(fn,1)+' 億'],['連續',fs==null?'—':(fs<0?'連 '+(-fs)+' 賣':'連 '+fs+' 買')],['台指期淨部位',ff==null?'—':fmt(ff)+' 口'],['期貨部位變化',fc==null?'—':(fc>0?'+':'')+fmt(fc)+' 口']].map(([a,b])=>`<div><span class="note">${a}</span><div class="big" style="font-size:22px">${b}</div></div>`).join('');
- try{pvFi()}catch(e){console.error(e)}
- const R=[];const sells=rows.filter(r=>r.fi!=null).sort((a,b)=>a.fi-b.fi);
- if(fs!=null&&fs<=-5)R.push(`外資連續 ${-fs} 天賣超：反轉指標之一。有人賣就有人接，只要基本面沒惡化、外資只是調節，反而是機會。`);
- else if(fn!=null&&fn<0)R.push('外資今日賣超：先看是不是集中在少數權值股，以及基本面有沒有改變。');
- else if(fn!=null&&fn>0)R.push('外資今日買超：資金流入台股，留意是否搭配美元指數走弱、台幣升值。');
- if(ff!=null&&ff<0)R.push(`外資期貨淨空單 ${fmt(-ff)} 口${fc!=null?(fc<0?'，空單增加，避險加重':'，空單減少，避險降溫'):''}。`);
- const dx=n('dxychg');if(dx!=null&&dx>=5&&fn!=null&&fn<0)R.push('美元指數急漲且外資賣超：新興市場資金出走，台股外資賣壓短期不易停。');
- if(sells.length&&sells[0].fi<0)R.push('外資賣超最多：'+sells.slice(0,3).filter(r=>r.fi<0).map(r=>r.x.name+' '+fmt(r.fi)+' 張').join('、')+'。');
- $('#fi-read').innerHTML=R.map(x=>`<li>${esc(x)}</li>`).join('')||'<li class="note">等待外資資料</li>';
+ const fd=Object.keys(S.feed).sort().reverse().find(k=>S.feed[k].fiBy),Q=rows.filter(r=>r.fi!=null&&r.l&&r.l.c).map(r=>({r,a:r.fi*r.l.c/1e5})),by=Q.filter(q=>q.a>0).sort((a,b)=>b.a-a.a),sl=Q.filter(q=>q.a<0).sort((a,b)=>a.a-b.a),mx=Math.max(...Q.map(q=>Math.abs(q.a)),.1),sum=Q.reduce((t,q)=>t+q.a,0);
+ const col=(t,L,cl)=>`<div><b style="color:${cl}">${t}　${L.length} 檔</b>${L.slice(0,5).map(({r,a})=>`<div class="hb"><span><b>${esc(r.x.name)}</b> <span class="note">${esc(r.x.code)}</span><button type="button" class="kmini" data-sk="${esc(r.x.code)}" data-skn="${esc(r.x.name)}">K</button></span>${hbT(a,mx,cl)}<b style="color:${cl}">${a>0?'+':'-'}${Math.abs(a).toFixed(1)}</b></div>`).join('')||'<p class="note">無</p>'}</div>`;
+ $('#fi-read').innerHTML=!Q.length?'<p class="note">等待外資資料</p>':`<p style="margin:4px 0 8px">50 檔合計 <b style="font-size:20px;color:${sum>=0?PVU:PVD}">${sum>=0?'買超':'賣超'} ${fmt(Math.abs(sum),0)} 億</b> <span class="note">${pvMD(fd)}・單位億元，用張數 × 收盤價估算</span></p><div class="pv-2">${col('買超',by,PVU)}${col('賣超',sl,PVD)}</div><p class="note" style="margin:8px 0 0">大盤的外資現貨、期貨與投信，看「全市場動向」的今日盤勢。</p>`;
 }
 
 
@@ -1040,9 +1032,8 @@ function renderPulse(){const el=$('#pv-body');if(!el||!el.isConnected)return;con
   if(b.length||z.length)M.push(['連買連賣',`<div class="pv-t"><div class="note" style="margin-bottom:6px">三大法人・各列最久的 3 個族群${mk.upd!==D?`・<b style="color:var(--warm)">到 ${pvMD(mk.upd)}</b>`:''}</div><div class="pv-2">${bl('連續買超',b,PVU)}${bl('連續賣超',z,PVD)}</div></div>`])}
  {const a=P.ar('mT');if(a.length>5){const d=a.at(-1)[1]-a.at(-6)[1],i=P.tx.findIndex(x=>x[0]===a.at(-1)[0]),t=i>=5?(P.tx[i][1]/P.tx[i-5][1]-1)*100:0;if(t<-1&&d>0)M.push(['融資',`近 5 日指數跌 ${Math.abs(t).toFixed(1)}%，融資反而增加 ${fmt(d,0)} 億，之後續跌的追繳壓力會變大。`]);else if(t<-1&&d<0)M.push(['融資',`近 5 日指數跌 ${Math.abs(t).toFixed(1)}%，融資減少 ${fmt(-d,0)} 億，籌碼正在清洗。`])}}
  el.innerHTML=`<div class="note" style="margin-top:2px">${D}・小圖最右邊是最新一天，點小圖可看每天數字</div><div class="pv-hd"><div><div style="font-size:13px;color:var(--mut)">加權指數</div><div class="pv-big" style="color:${c>=0?PVU:PVD}">${pvS(c,2)}%</div><div style="font-size:15px;margin-top:4px"><b>${fmt(cl,0)}</b> ${pvC(pt,pvS(pt,0)+' 點')}</div><div class="note">近 5 日 ${pvC(v5,pvS(v5,1)+'%')}</div>${vo}<div class="pv" style="padding:0;border:0;background:none">${pvSvg(td.slice(-PVN),{h:38,n:'加權每日漲跌',f:x=>pvS(x,2)+'%'})}<div class="x"><span>近 ${PVN} 日漲跌</span></div></div></div>${br}</div>${M.length?`<ul class="pv-m">${M.map(([a,b])=>`<li${b.includes('pv-t')?' class="w"':''}><b>${a}</b><div style="flex:1;min-width:0">${b}</div></li>`).join('')}</ul>`:''}<div class="pv-g">${['fi','fut','it','mar','mt','pc','tv','ot'].map(k=>pvTile(pvItem(k,P))).join('')}</div><p class="note" style="font-size:12px;margin:10px 0 0">黃色日期＝該項資料還沒更新到最新一天（融資、維持率要晚上才公布）。紅＝增加或買超，綠＝減少或賣超。</p>`}
-document.addEventListener('click',e=>{const b=e.target.closest('[data-pvn]');if(!b)return;PVN=+b.dataset.pvn;try{localStorage.setItem('pvN',PVN)}catch(x){}renderPulse();try{pvFi()}catch(x){}});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-pvn]');if(!b)return;PVN=+b.dataset.pvn;try{localStorage.setItem('pvN',PVN)}catch(x){}renderPulse();});
 function pvMini(sym){const a=series(sym).slice(-11);if(a.length<4)return '';const b=a.slice(1).map((x,i)=>[x[0],(x[1]/a[i][1]-1)*100]);return `<span style="display:block;margin-top:4px" title="近 ${b.length} 日每日漲跌">${pvSvg(b,{h:70,nh:1,n:sym,...(['TNX','DXY','OIL','VIX','GOLD'].includes(sym)?{cu:'var(--boil)',cd:'var(--cold)'}:{cu:'var(--cold)',cd:'var(--boil)'})}).replace('<svg ','<svg style="width:100%;height:auto;display:block" ')}</span>`}
-function pvFi(){const el=$('#fi-kv');if(!el||!S.chips)return;const P=pvData(),h=['fi','fut','it'].map(k=>pvTile(pvItem(k,P))).join('');if(h){el.className='pv-g';el.innerHTML=h}}
 // ---------- 全球五訊號 ----------
 function sig(sym,n=21){const a=series(sym);if(a.length<2)return null;const x=a.at(-1)[1],y=a.length>n?a.at(-1-n)[1]:a[0][1],z=a.length>63?a.at(-64)[1]:a[0][1],w=a.slice(-63).map(q=>q[1]);return {d:a.at(-1)[0],c:x,c1:x-y,p1:(x/y-1)*100,p3:(x/z-1)*100,hi:Math.max(...w),lo:Math.min(...w)}}
 function lampH(L){return L?`<span class="lmp ${L[0]}"><i></i>${esc(L[1])}・${esc(L[2])}</span>`:''}

@@ -2,7 +2,7 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>權值50大｜非常態市場觀察</title>
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Text:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=d5b2e73a"></head>
+<link rel="stylesheet" href="assets/app.css?v=2144082c"></head>
 <body data-tab="w50"><main>
 <section class="view on" id="v-w50">
 
@@ -15,14 +15,13 @@
 </div>
 <div class="card">
  <div class="row" style="justify-content:space-between"><h2>權值 50 與外資資金流向</h2><span class="note" id="w20-date"></span></div>
- <div class="kv" id="w20-sum"></div>
+ <div class="kv" id="w20-sum" style="grid-template-columns:repeat(3,minmax(0,1fr))"></div>
  <p id="w20-state" style="font-weight:700;margin:10px 0 4px"></p>
- <h3>外資資金流向</h3>
- <div class="kv" id="fi-kv"></div>
- <ul class="why" id="fi-read"></ul>
+ <h3>外資買賣最多的權值股</h3>
+ <div id="fi-read"></div>
  <table hidden><tbody id="w20-list"></tbody></table>
 
- <p class="note">個股明細在下方「50 檔明細」。外資買賣超為最近一個有資料的交易日。</p>
+ <p class="note">個股明細在下方「50 檔明細」。</p>
 </div>
 <div class="two">
  <div class="card"><h2>冰水名單</h2><p class="note">跌破年線、價格落到 2 年線以下或 5 年線附近，且月線在季線下方。菱型第一批（試單 20%）考慮區，仍須通過結構三問與五警訊。</p><div class="zl" id="w50-ice"></div></div>
@@ -40,7 +39,7 @@
 </main>
 <dialog id="fdlg" aria-labelledby="f-title"><div class="kh"><b id="f-title" style="font-size:17px"></b><button type="button" id="f-close" aria-label="關閉">✕</button></div><div class="kb" id="f-body"></div></dialog>
 <dialog id="kdlg" aria-labelledby="k-title"><div class="kh"><b id="k-title" style="font-size:17px"></b><span style="flex:1"></span><button type="button" id="k-max" aria-label="放到最大" title="放到最大" style="margin-right:6px">⛶</button><button type="button" id="k-close" aria-label="關閉">✕</button></div><div class="kb"><div class="seg row" style="gap:6px;margin-bottom:8px"></div><div id="k-body"></div></div></dialog>
-<script src="assets/core.js?v=d5b2e73a"></script>
+<script src="assets/core.js?v=2144082c"></script>
 <script>
 // 這個分頁自己的繪圖；出錯只影響這一頁
 window.TAB_CALLS=[mv=>renderW20(mv),mv=>renderW50(),mv=>renderRev()];
