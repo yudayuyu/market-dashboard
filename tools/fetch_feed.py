@@ -1560,7 +1560,7 @@ def rs_rating():
         LOG['note'].append('動態領頭羊計算失敗，沿用上次：' + repr(e)[:120])
     save('rs', {'ldr': ldr, 'date': dl, 'n': len(score), 'r': score, 'nm': nm, 'big': big, 'x': {c: [v[1], v[2], v[3], hd.get(c)] for c, v in sw.items()},
                 'top': top, 'early': early, 'chk': chk,
-                'rule': 'RS5／RS20／RS60＝個股相對加權的 5、20、60 日報酬差；綜合分數＝RS5×20%＋RS20×50%＋RS60×30%；RS 評分＝綜合分數在全市場上市櫃股票中的百分位，1～99'})
+                'rule': 'RS5／RS20／RS60＝個股相對加權的 5、20、60 日強度（報酬比率－1）；綜合分數＝RS5×20%＋RS20×50%＋RS60×30%；RS 評分＝綜合分數在全市場上市櫃股票中的百分位，1～99'})
     LOG['note'].append('RS 評分：%d 檔，90 分以上 %d 檔；提前轉強 %d 檔（初篩 %d）' % (len(score), sum(1 for v in score.values() if v >= 90), len(early), chk.get('pre', 0)))
 
 

@@ -2,7 +2,7 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>輪動｜非常態市場觀察</title>
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Text:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=5b9b4fc2"></head>
+<link rel="stylesheet" href="assets/app.css?v=bce14b1e"></head>
 <body data-tab="rot"><main>
 <section class="view on" id="v-rot">
 <style>
@@ -17,9 +17,6 @@
 .flrow{padding:7px 0;border-top:1px solid var(--line);font-size:13px}.flrow .n{display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:3px}
 </style>
 <div class="card" id="t-flow"><h2>法人資金泡泡圖</h2><p class="note" style="margin:0 0 6px">外資、投信、自營商三大法人的買賣超，依族群加總。<b>越右</b>＝近 5 日買越多，<b>越上</b>＝近 5 日力道比近 20 日平均強，<b>泡泡越大</b>＝近 20 日法人買賣金額越大。點泡泡看成分股與 20 日路徑。</p><div id="fl-body"></div></div>
-<div class="card" id="t-hot"><h2>新題材偵測</h2><p class="note" style="margin:0 0 6px">每天掃描全市場：近 20 個交易日上漲，且漲幅 ≥25% 或近 5 日漲停 2 次以上的股票，依官方產業分組。同產業有 3 檔以上不在概念股族群名單時列出，代表可能有新題材。</p><div id="hot-list"></div></div>
-<div class="card" id="t-early"><h2>RS 提前轉強（前 20 名）</h2><p class="note" style="margin:0 0 6px">找「RS 線先創 20 日新高、股價還在 20 日高點下方 5% 內」的股票：相對大盤已經先轉強，股價還沒突破。條件＝RS5、RS20、RS60 都大於 0；RS 線創 20 日新高且 20 日均線上揚；收盤在月線上、月線在季線上且月線上揚；當天量 ≥ 20 日均量；20 日平均成交金額 ≥ 3,000 萬。近 5 個交易日出現訊號的股票，依綜合分數排前 20 名。⚠ ＝不在族群名單。</p><div id="early-list"></div></div>
-<div class="card" id="t-rs"><h2>RS 強勢股（評分 90 以上）</h2><p class="note" style="margin:0 0 6px">RS5／RS20／RS60＝個股比加權多漲（或少跌）的百分點，分別看 5、20、60 個交易日；綜合分數＝RS5×20%＋RS20×50%＋RS60×30%；RS 評分＝綜合分數在全市場上市櫃約 1,900 檔中的排名，1～99 分；90 分以上＝贏過 9 成股票。依產業分組，市值門檻與新題材偵測相同。⚠ ＝不在族群名單。</p><div id="rs-list"></div></div>
 <div class="card" id="t-rot">
  <div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">族群輪動：資金往哪裡去</h2><span class="note" id="rt-date"></span></div>
  <p class="note" style="margin:4px 0 0;font-size:13px">每一列是一個類股或族群，每一格是一週的「4 週漲幅排名」。列的順序先看<b>強勢類型</b>：持續強勢（修正時也撐住）排最上面，其次轉強、跌深反彈、弱勢；右欄「↑↓」是 4 週排名變化。</p>
@@ -31,11 +28,14 @@
  <div id="in-grp"></div>
 </div>
 <div class="card" id="t-rotrev"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">前 5 名族群：月營收</h2><span class="note">族群順序同上方（持續強勢優先）</span></div><p class="note" style="font-size:13px;margin:4px 0 8px">股價先轉強，再用月營收確認是真成長還是只是反彈：營收連續年增、近 3 月平均加速，才是有基本面支撐的轉強。</p><div id="rot-rev"></div></div>
+<div class="card" id="t-rs"><h2>RS 強勢股（評分 90 以上）</h2><ul class="note" style="margin:0 0 8px;padding-left:18px;line-height:1.7"><li><b>RS5／RS20／RS60</b>：近 5、20、60 個交易日，個股相對加權的強度</li><li><b>0</b>＝和大盤一樣；<b>+50</b>＝同樣放 100 元，最後是放加權的 1.5 倍</li><li><b>綜合分數</b>＝RS5×20%＋RS20×50%＋RS60×30%</li><li><b>RS 評分</b>＝綜合分數在全市場約 1,900 檔中的排名（1～99），90 以上＝贏過 9 成股票</li><li><b>⚠</b>＝不在族群名單</li></ul><div id="rs-list"></div></div>
+<div class="card" id="t-early"><h2>RS 提前轉強（前 20 名）</h2><p class="note" style="margin:0 0 6px">找「RS 線先創 20 日新高、股價還在 20 日高點下方 5% 內」的股票：相對大盤已經先轉強，股價還沒突破。條件＝RS5、RS20、RS60 都大於 0；RS 線創 20 日新高且 20 日均線上揚；收盤在月線上、月線在季線上且月線上揚；當天量 ≥ 20 日均量；20 日平均成交金額 ≥ 3,000 萬。近 5 個交易日出現訊號的股票，依綜合分數排前 20 名。⚠ ＝不在族群名單。</p><div id="early-list"></div></div>
+<div class="card" id="t-hot"><h2>新題材偵測</h2><p class="note" style="margin:0 0 6px">每天掃描全市場：近 20 個交易日上漲，且漲幅 ≥25% 或近 5 日漲停 2 次以上的股票，依官方產業分組。同產業有 3 檔以上不在概念股族群名單時列出，代表可能有新題材。</p><div id="hot-list"></div></div>
 </section>
 </main>
 <dialog id="fdlg" aria-labelledby="f-title"><div class="kh"><b id="f-title" style="font-size:17px"></b><button type="button" id="f-close" aria-label="關閉">✕</button></div><div class="kb" id="f-body"></div></dialog>
 <dialog id="kdlg" aria-labelledby="k-title"><div class="kh"><b id="k-title" style="font-size:17px"></b><span style="flex:1"></span><button type="button" id="k-max" aria-label="放到最大" title="放到最大" style="margin-right:6px">⛶</button><button type="button" id="k-close" aria-label="關閉">✕</button></div><div class="kb"><div class="seg row" style="gap:6px;margin-bottom:8px"></div><div id="k-body"></div></div></dialog>
-<script src="assets/core.js?v=5b9b4fc2"></script>
+<script src="assets/core.js?v=bce14b1e"></script>
 <script>
 // 這個分頁自己的繪圖；出錯只影響這一頁
 window.TAB_CALLS=[mv=>renderFlow(),mv=>renderHot(),mv=>renderEarly(),mv=>renderRS(),mv=>renderInner(),mv=>renderRev()];
