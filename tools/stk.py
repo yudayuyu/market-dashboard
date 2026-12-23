@@ -12,7 +12,7 @@
 價格單位：分（元×100）的整數；量：張。每根＝[收, 開-收, 高-收, 低-收, 量, RS]。
 h 檔用欄位分開存並取差值，f＝所有價格的最大公因數。
 
-用法：stk.py fetch｜build｜themes｜daily
+用法：stk.py fetch｜fill｜build｜themes｜daily
 """
 import json, os, re, sys, time, math, zlib, glob, shutil, threading
 from datetime import date, timedelta, datetime
@@ -135,6 +135,58 @@ def fetch():
     [t.join() for t in T]
 
 
+def events(a, b):
+    """官方減資、面額變更（分割）恢復買賣：[(日期, 代號, 倍數＝參考價÷停止買賣前收盤)]"""
+    out = {}
+    q = lambda d: d.replace('-', '')
+    z = lambda d: d.replace('-', '%2F')
+    for u in ('https://www.twse.com.tw/rwd/zh/reducation/TWTAUU?startDate=%s&endDate=%s&response=json' % (q(a), q(b)),
+              'https://www.twse.com.tw/rwd/zh/change/TWTB8U?startDate=%s&endDate=%s&response=json' % (q(a), q(b)),
+              'https://www.tpex.org.tw/www/zh-tw/bulletin/revivt?startDate=%s&endDate=%s&response=json' % (z(a), z(b)),
+              'https://www.tpex.org.tw/www/zh-tw/bulletin/pvChgRslt?startDate=%s&endDate=%s&response=json' % (z(a), z(b))):
+        j = F.get(u, tries=3, gap=3)
+        for r in (j.get('tables') or [j])[0].get('data') or []:
+            n = re.sub(r'\D', '', str(r[0]))
+            p0, p1 = F.num(r[3]), F.num(r[4])
+            c = str(r[1]).strip()
+            if len(n) == 7 and p0 and p1 and OKC.match(c):
+                out[('%d-%s-%s' % (int(n[:3]) + 1911, n[3:5], n[5:]), c)] = p1 / p0
+    return sorted((d, c, round(f, 6)) for (d, c), f in out.items())
+
+
+def fill():
+    """Yahoo 缺漏的日子改用官方每日收盤補（連同前一個交易日，用來換算倍數）；並抓官方減資、分割事件"""
+    import bisect
+    os.makedirs(os.path.join(RAW, 'x'), exist_ok=True)
+    json.dump(events('2016-12-01', F.TODAY.isoformat()), open(os.path.join(RAW, 'ev.json'), 'w'))
+    days = sorted(d for d in taiex() if '2016-12-20' <= d)
+    ix = {d: i for i, d in enumerate(days)}
+    miss = {}
+    for p in glob.glob(os.path.join(RAW, 'y', '*.json')):
+        c = os.path.basename(p)
+        k = set(json.load(open(p))) | set(json.load(open(os.path.join(RAW, 'k', c))) if os.path.exists(os.path.join(RAW, 'k', c)) else {})
+        k = sorted(ix[d] for d in k if d in ix)
+        s = set(k)
+        if not k:
+            continue
+        for i in range(k[0] + 20, k[-1]):
+            if i not in s and bisect.bisect(k, i) - bisect.bisect(k, i - 120) > 95:
+                miss[days[i]] = miss.get(days[i], 0) + 1
+    need = {d for d, n in miss.items() if n > 15} | {d for d in days if '2020-03-25' <= d <= '2020-08-10'}
+    need |= {days[ix[d] - 1] for d in need if ix[d]}
+    print('官方補日', len(need), flush=True)
+    for d in sorted(need):
+        p = os.path.join(RAW, 'x', d + '.json')
+        if os.path.exists(p):
+            continue
+        try:
+            x = market(d, True)
+            if x:
+                json.dump(x[0], open(p, 'w'))
+        except Exception as e:
+            print('官方', d, repr(e)[:100], flush=True)
+
+
 # ---------------------------------------------------------------- 回補：合成與寫檔
 
 def merge(Y, K, cal):
@@ -159,6 +211,15 @@ def merge(Y, K, cal):
             cur.append(rt[i])
             cur = cur[-61:]
         seg.append((st, sorted(cur)[len(cur) // 2]))
+        ci = {d: i for i, d in enumerate(cm)}
+        q = seg[:1]
+        for i, (d, r) in enumerate(seg[1:], 1):  # 短暫跳掉又回來的不算調整
+            nx = seg[i + 1] if i + 1 < len(seg) else None
+            if nx and ci[nx[0]] - ci[d] < 12 and abs(nx[1] / q[-1][1] - 1) < .03:
+                continue
+            if abs(r / q[-1][1] - 1) > .003:
+                q.append((d, r))
+        seg = q
     last = seg[-1][1] if seg else 1
     seg = [(d, r / last) for d, r in seg]
     out = {}
@@ -175,6 +236,46 @@ def merge(Y, K, cal):
         if d < ks[0]:
             out[d] = [x / last for x in v[:4]] + [v[4] * last]
     return out, len(seg) - 1
+
+
+def patch(r, c, X, EV):
+    """補官方收盤、剔除錯價、套用官方減資與分割"""
+    k = sorted(r)
+    add = {}
+    for d, x in X.items():
+        if d in r or c not in x or not k or d < k[0]:
+            continue
+        near = [e for e in X if e in r and c in X[e]]
+        if near:
+            e = min(near, key=lambda e: (abs((date.fromisoformat(e) - date.fromisoformat(d)).days), e > d))
+            f = r[e][3] / X[e][c][3]
+            f = 1 if abs(f - 1) < .004 else f
+            o, h, l, cl, v = x[c]
+            add[d] = [o * f, h * f, l * f, cl * f, v / f]
+    r.update(add)
+    k = sorted(r)
+    n = len(r)
+    for a, b, e in zip(k, k[1:], k[2:]):
+        if a in r and r[e][3] and r[a][3] and .8 < r[e][3] / r[a][3] < 1.25 and not .6 < r[b][3] / r[a][3] < 1.65:
+            del r[b]
+    k = sorted(r)
+    while len(k) > 1 and r[k[-1]][3] / r[k[-2]][3] < .05:
+        del r[k.pop()]
+    bad = n - len(r)
+    m = 0
+    for t, f in EV:
+        if abs(math.log(f)) < .06:
+            continue
+        a, b = [d for d in k if d < t], [d for d in k if d >= t]
+        if not a or not b or (date.fromisoformat(b[0]) - date.fromisoformat(t)).days > 10:
+            continue
+        x = r[b[0]][0] / r[a[-1]][3]
+        if abs(math.log(x / f)) < abs(math.log(x)):
+            m += 1
+            for d in a:
+                o, h, l, cl, v = r[d]
+                r[d] = [o * f, h * f, l * f, cl * f, v / f]
+    return len(add), bad, m
 
 
 def cents(v):
@@ -210,7 +311,11 @@ def build():
     days = sorted(d for d in TX if d >= '2016-01-01')
     ds = set(days)
     CUT = '%d-12-31' % (int(end[:4]) - 1)
-    D, nadj, jump = {}, 0, []
+    D, nadj, jump, pt = {}, 0, [], [0, 0, 0]
+    X = {os.path.basename(p)[:-5]: json.load(open(p)) for p in glob.glob(os.path.join(RAW, 'x', '*.json'))}
+    EV = {}
+    for d, c, f in json.load(open(os.path.join(RAW, 'ev.json'))):
+        EV.setdefault(c, []).append((d, f))
     for p in sorted(glob.glob(os.path.join(RAW, 'k', '*.json')) + glob.glob(os.path.join(RAW, 'y', '*.json'))):
         c = os.path.basename(p)[:-5]
         if c in D:
@@ -220,6 +325,7 @@ def build():
         nadj += n
         if len(r) < 1:
             continue
+        pt = [a + b for a, b in zip(pt, patch(r, c, X, EV.get(c, [])))]
         r = dict(sorted((d, cents(v)) for d, v in r.items()))
         r = {d: v for d, v in r.items() if v[0] > 0 and v[0] + v[3] > 0}
         k = list(r)
@@ -230,7 +336,7 @@ def build():
         D[c] = r
     first = min(min(r) for r in D.values() if r)
     days = [d for d in days if d >= first]
-    print('合成', len(D), '檔，', days[0], '～', days[-1], len(days), '天；調整', nadj, '次；剩餘跳動', len(jump), jump[:40], flush=True)
+    print('合成', len(D), '檔，', days[0], '～', days[-1], len(days), '天；調整', nadj, '次；補官方收盤', pt[0], '根、剔除錯價', pt[1], '根、官方減資分割', pt[2], '次；剩餘跳動', len(jump), jump[:40], flush=True)
     C = {c: {d: v[0] for d, v in r.items()} for c, r in D.items()}
     t0 = time.time()
     for i, t in enumerate(days):
@@ -273,7 +379,7 @@ def build():
     dd = [d for d in rec if d[:7] == months[-1]]
     for d in dd:
         wr('d/%s.json' % d, {'d': d, 'tx': TX[d], 's': {c: r[d] for c, r in D.items() if d in r}})
-    wr('idx.json', {'cut': CUT, 'sh': SH, 'y': [], 'm': months[:-1], 'd': dd, 'adj': {}, 'h': nh, 'rev': F.TODAY.isoformat()})
+    wr('idx.json', {'cut': CUT, 'sh': SH, 'y': [], 'm': months[:-1], 'd': dd, 'adj': {}, 'base': days[-1], 'h': nh, 'rev': F.TODAY.isoformat()})
     if not rd('meta.json'):
         themes()
     meta()
@@ -397,14 +503,14 @@ def quote(R=None):
 
 # ---------------------------------------------------------------- 每天：新增一份當日檔
 
-def market(t):
+def market(t, raw=False):
     """證交所＋櫃買某交易日全部股票：({代號: 根}, 加權收盤)；資料不齊回傳 None"""
     j = F.twse_all(t)
     if not j:
         return None
     y, m, d = t.split('-')
     k = F.get('https://www.tpex.org.tw/www/zh-tw/afterTrading/otc?date=%s%%2F%s%%2F%s&type=EW&response=json' % (y, m, d))
-    if k.get('date') != t.replace('-', ''):
+    if str(k.get('date')) != t.replace('-', ''):
         return None
     A, P = F.table(j, '每日收盤行情'), F.table(k, '每日收盤行情') or k['tables'][0]
     fa, fp = [x.strip() for x in A['fields']], [x.strip() for x in P['fields']]
@@ -419,14 +525,14 @@ def market(t):
             v = [F.num(r[i]) for i in ix]
             if None in v or v[3] <= 0 or not v[4]:
                 continue
-            out[c] = cents(v[:4] + [v[4] / 1000])
+            out[c] = v[:4] + [v[4] / 1000] if raw else cents(v[:4] + [v[4] / 1000])
     tx = None
     for tb in j.get('tables', []):
         if '價格指數' in (tb.get('title') or ''):
             for r in tb.get('data') or []:
                 if str(r[0]).strip() == '發行量加權股價指數':
                     tx = F.num(r[1])
-    if len(out) < 1600 or not tx:
+    if len(out) < (1300 if raw else 1600) or not tx:
         raise RuntimeError('%s 只有 %d 檔、加權 %s' % (t, len(out), tx))
     return out, tx
 
@@ -470,30 +576,17 @@ def close_year(I):
     print('年度收檔', y)
 
 
-def splits(I, t, new, C, days):
-    """收盤和前一天差超過 10.5%（上市滿 5 天）→ 可能是分割、減資。用 Yahoo 還原價推出倍數，記在 idx.adj"""
-    out = 0
-    for c, r in new.items():
-        e = C.get(c) or {}
-        k = [d for d in days if d in e and d < t]
-        if len(k) < 6 or any(a[0] == t for a in I['adj'].get(c, [])):
-            continue
-        p = e[k[-1]]
-        if abs(r[0] / p - 1) <= .105:
-            continue
-        try:
-            Y = raw_yahoo(c, None)
-            f = Y[k[-1]][3] * 100 / p
-            if t in Y and abs(f - 1) > .02 and abs(r[0] / (p * f) - 1) <= .12:
-                I['adj'].setdefault(c, []).append([t, round(f, 6)])
-                C[c] = {d: v * f if d < t else v for d, v in e.items()}
-                out += 1
-                print('調整倍數', c, t, round(f, 4))
-                continue
-        except Exception as x:
-            print('調整', c, repr(x)[:80])
-        print('!! 價格跳動未確認', c, t, p, '→', r[0])
-    return out
+def splits(I):
+    """官方減資、分割：恢復買賣日已經有 K 棒的，把倍數記在 idx.adj（舊檔不動）"""
+    if not I['d']:
+        return 0
+    n = 0
+    for t, c, f in events((F.TODAY - timedelta(days=25)).isoformat(), F.TODAY.isoformat()):
+        if I.get('base', '') < t <= I['d'][-1] and not any(a[0] == t for a in I['adj'].get(c, [])):
+            I['adj'].setdefault(c, []).append([t, f])
+            n += 1
+            print('調整倍數', c, t, f)
+    return n
 
 
 def daily():
@@ -511,8 +604,14 @@ def daily():
             print(t, '休市或還沒公布')
             continue
         new, tx = x
+        I['d'].append(t)
+        try:
+            n += splits(I)
+        except Exception as e:
+            print('減資分割讀取失敗，下次再補', repr(e)[:120])
+        I['d'].pop()
+        wr('idx.json', I)
         C, days, TX = recent()
-        splits(I, t, new, C, days)
         days.append(t)
         TX[t] = tx
         for c, r in new.items():
@@ -527,10 +626,11 @@ def daily():
     if n:
         close_month(I)
         close_year(I)
-    elif I['d']:  # 前幾天跳動時 Yahoo 還沒更新的，再確認一次
-        C, days, TX = recent()
-        for t in I['d'][-4:]:
-            n += splits(I, t, {c: r for c, r in rd('d/%s.json' % t)['s'].items()}, C, days)
+    else:
+        try:
+            n += splits(I)
+        except Exception as e:
+            print('減資分割讀取失敗，下次再補', repr(e)[:120])
     wr('idx.json', I)
     if F.TODAY.day <= 7 and F.TODAY.weekday() == 0:
         try:
@@ -544,4 +644,4 @@ def daily():
 
 if __name__ == '__main__':
     for a in sys.argv[1:]:
-        {'fetch': fetch, 'build': build, 'themes': themes, 'daily': daily, 'meta': meta, 'quote': quote}[a]()
+        {'fetch': fetch, 'fill': fill, 'build': build, 'themes': themes, 'daily': daily, 'meta': meta, 'quote': quote}[a]()
