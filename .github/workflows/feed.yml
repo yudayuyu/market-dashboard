@@ -27,6 +27,10 @@ jobs:
         run: timeout 1200 python3 fetch_data.py --max-minutes 15
       - name: 更新非常態市場觀察資料
         run: python3 tools/fetch_feed.py
+      - name: 股票分頁：新增當日 K 棒
+        if: always()
+        continue-on-error: true
+        run: timeout 900 python3 -u tools/stk.py daily
       - name: 打包
         if: always()
         run: python3 tools/bundle.py
@@ -45,7 +49,7 @@ jobs:
         run: |
           git config user.name "github-actions"
           git config user.email "actions@users.noreply.github.com"
-          git add data/feed
+          git add data/feed data/stk
           git diff --staged --quiet || git commit -m "更新非常態市場觀察資料"
           git reset -q --hard HEAD
           for i in 1 2 3; do git pull --rebase origin main && git push && break; sleep 10; done

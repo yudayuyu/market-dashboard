@@ -273,7 +273,7 @@ def build():
     dd = [d for d in rec if d[:7] == months[-1]]
     for d in dd:
         wr('d/%s.json' % d, {'d': d, 'tx': TX[d], 's': {c: r[d] for c, r in D.items() if d in r}})
-    wr('idx.json', {'cut': CUT, 'sh': SH, 'y': [], 'm': months[:-1], 'd': dd, 'adj': {}, 'h': nh})
+    wr('idx.json', {'cut': CUT, 'sh': SH, 'y': [], 'm': months[:-1], 'd': dd, 'adj': {}, 'h': nh, 'rev': F.TODAY.isoformat()})
     if not rd('meta.json'):
         themes()
     meta()

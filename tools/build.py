@@ -6,7 +6,7 @@
   assets/core.js   共用計算與圖表（各分頁都載入）
   <tab>.html       每個分頁一個檔案，各自只放自己的內容與繪圖呼叫
   index.html       外殼：上方分頁列＋內嵌分頁
-breadth.html（原本的廣度儀表板）不經過這支程式，保持原樣。
+breadth.html（原本的廣度儀表板）、stock.html（股票分頁）不經過這支程式，保持原樣。
 Claude 版（單一檔）由 tools/claude_web.py 產生：src/app.html ＋ breadth.html。
 """
 import re, json, os, sys
@@ -136,7 +136,7 @@ EXTRA = {
 
 os.makedirs(os.path.join(ROOT, 'assets'), exist_ok=True)
 import hashlib
-VER = hashlib.md5((css + core).encode()).hexdigest()[:8]
+VER = hashlib.md5((css + core + open(os.path.join(ROOT, 'stock.html'), encoding='utf-8').read()).encode()).hexdigest()[:8]
 open(os.path.join(ROOT, 'assets', 'app.css'), 'w', encoding='utf-8').write(css)
 open(os.path.join(ROOT, 'assets', 'core.js'), 'w', encoding='utf-8').write(core)
 for tab, name, html, calls in TABS:
@@ -146,7 +146,7 @@ for tab, name, html, calls in TABS:
     open(os.path.join(ROOT, tab + '.html'), 'w', encoding='utf-8').write(page)
 
 NAV = [('risk', '風險總評'), ('breadth', '廣度與維持率'), ('today', '全市場動向'), ('tw', '領先指標'), ('rot', '輪動'), ('obs', '觀察類股'),
-       ('w50', '權值50大')]
+       ('w50', '權值50大'), ('stock', '股票')]
 shell = open(os.path.join(ROOT, 'tools', 'shell.html'), encoding='utf-8').read()
 shell = shell.replace('{{NAV}}', ''.join('<a href="#%s" data-v="%s">%s</a>' % (k, k, v) for k, v in NAV))
 shell = shell.replace('{{VER}}', VER)
