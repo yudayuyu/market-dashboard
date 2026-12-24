@@ -144,11 +144,11 @@ def kpack():
     q = lambda k: (1 if len(k.get('vol') or {}) >= len(k['ohlc']) * .9 else 0) + (2 if len(k.get('rs') or {}) > 200 else 0)
     for pid, cs in packs.items():
         o = rd(pid) if keep else None
-        if o and sorted(o['s']) == sorted(cs) and all(o['s'][c]['q'] >= q(K[c]) for c in cs):
+        if o and sorted(o['s']) == sorted(cs) and all(o['s'][c]['q'] >= q(K[c]) and o['s'][c].get('a', []) == K[c].get('adj', []) for c in cs):
             out[pid] = o
             continue
         ds = sorted({d for c in cs for d in K[c]['ohlc'] if d <= cut})
-        out[pid] = {'cut': cut, 'd': ds, 's': {c: {'n': K[c].get('name', ''), 'q': q(K[c]), 'r': [row(K[c], d) if d in K[c]['ohlc'] else 0 for d in ds]} for c in sorted(cs)}}
+        out[pid] = {'cut': cut, 'd': ds, 's': {c: {'n': K[c].get('name', ''), 'q': q(K[c]), **({'a': K[c]['adj']} if K[c].get('adj') else {}), 'r': [row(K[c], d) if d in K[c]['ohlc'] else 0 for d in ds]} for c in sorted(cs)}}
     sh = {c: zlib.crc32(c.encode()) % SHARD for c in K}
     days = sorted({d for k in K.values() for d in k['ohlc'] if d > cut})
     months = sorted({d[:7] for d in days})

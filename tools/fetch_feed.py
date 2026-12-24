@@ -4,7 +4,7 @@
 每一段各自獨立，某段失敗只記錄在 data/feed/_log.json，不影響其他段。
 需要人工判斷的資料（族群分組由 Claude 依觀察類股與新題材偵測調整）（國安基金、觀察類股、庫藏股、董監持股、護城河說明）不在這裡處理，沿用既有內容。
 """
-import json, os, re, sys, time, math, glob, traceback, urllib.request, urllib.parse
+import bisect, json, os, re, sys, time, math, glob, traceback, urllib.request, urllib.parse
 from datetime import datetime, date, timedelta, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -163,6 +163,9 @@ def from_dashboard():
     for r in recent:
         if r['t'] not in have and r['t'] > L['d'][-1]:
             L['d'].append(r['t']); L['tx'].append(r['c']); L['tp'].append(r['bc'])
+        elif r['t'] in have:  # 下午先用鉅亨收盤，晚上換成官方值
+            i = L['d'].index(r['t'])
+            L['tx'][i], L['tp'][i] = r['c'] or L['tx'][i], r['bc'] or L['tp'][i]
     L['upd'] = L['d'][-1]
     save('lead', L)
     pt = load('px-TPEX', {'sym': 'TPEX', 'name': '櫃買指數', 'closes': {}})
@@ -395,6 +398,26 @@ def twse_daily():
         LOG['note'].append('外資個股：' + repr(e)[:120])
     save('d-' + t, d)
     save('_closes', {'date': t, 'c': closes, 'v': {k: round(v) for k, v in vols.items()}})
+
+
+@step('加權、櫃買當日收盤（不等晚上的融資資料）')
+def index_today():
+    L = load('lead')
+    a, b = ({r[0].isoformat(): r[4] for r in cnyes('TWS:%s:INDEX' % x, 'D', 10)} for x in ('TSE01', 'OTC01'))
+    pt = load('px-TPEX')
+    for d in sorted(set(a) & set(b)):
+        if d <= L['d'][-1] or (d == TODAY.isoformat() and NOW.hour < 14) or not a[d] or not b[d]:
+            continue
+        L['d'].append(d); L['tx'].append(r2(a[d])); L['tp'].append(r2(b[d]))
+        pt['closes'][d] = r2(b[d])
+        x = load('d-' + d)
+        if x is not None and x.get('otc') is None:
+            x['otc'] = r2(b[d])
+            save('d-' + d, x)
+        LOG['note'].append('當日指數 %s：加權 %s、櫃買 %s' % (d, a[d], b[d]))
+    L['upd'] = L['d'][-1]
+    save('lead', L)
+    save('px-TPEX', pt)
 
 
 @step('外資台指期淨部位（期交所）')
@@ -1401,7 +1424,7 @@ def hot():
     for code, cs in H['c'].items():
         if dl not in cs:
             continue
-        r4 = (cs[dl] / cs[d0] - 1) * 100 if cs.get(d0) else None
+        r4 = (cs[dl] / (cs[d0] * fac(code, d0)) - 1) * 100 if cs.get(d0) else None
         lu = sum(code in H['lu'].get(d, []) for d in last5)
         if r4 is not None and r4 > 0 and (r4 >= 25 or lu >= 2):
             strong[code] = (r2(r4, 1), lu)
@@ -1458,7 +1481,21 @@ def ksave(fid, sym, name, rows):
     os.makedirs(KDIR, exist_ok=True)
     p = os.path.join(KDIR, fid + '.json')
     k = json.load(open(p, encoding='utf-8')) if os.path.exists(p) else {'sym': fid, 'name': name, 'closes': {}, 'ohlc': {}}
+    done = k.setdefault('adj', [])
+    for t, f in adj_events().get(fid, []):
+        if t not in done:
+            for d in [d for d in k['ohlc'] if d < t]:
+                k['ohlc'][d] = [r2(x * f) for x in k['ohlc'][d]]
+                k['closes'][d] = k['ohlc'][d][3]
+                if (k.get('vol') or {}).get(d) is not None:
+                    k['vol'][d] = round(k['vol'][d] / f)
+            done.append(t)
+    if not done:
+        k.pop('adj')
     for d, v in rows.items():
+        f = fac(fid, d)
+        if f != 1:
+            v = [r2(x * f) for x in v[:4]] + [None if v[4] is None else round(v[4] / f)]
         if NOW.hour < 14 and d == TODAY.isoformat():
             continue  # 盤中不寫當天
         k['ohlc'][d] = v[:4]
@@ -1543,11 +1580,77 @@ def klines():
     LOG['note'].append('日 K 更新 %d 檔%s' % (n, '；失敗 ' + ','.join(bad[:20]) if bad else ''))
 
 
+def stk_days(n=30):
+    """股票分頁的官方每日 K（data/stk/d、m）最近 n 天：{日期: {代號: [開,高,低,收,量]}}（已還原）"""
+    S, out = os.path.join(ROOT, 'data', 'stk'), {}
+    put = lambda d, c, x: x and out.setdefault(d, {}).__setitem__(c, [r2((x[0] + x[1]) / 100), r2((x[0] + x[2]) / 100), r2((x[0] + x[3]) / 100), r2(x[0] / 100), x[4]])
+    for m in sorted(glob.glob(os.path.join(S, 'm', '*')))[-2:]:
+        for p in glob.glob(os.path.join(m, '*.json')):
+            o = json.load(open(p, encoding='utf-8'))
+            for c, v in o['s'].items():
+                for d, x in zip(o['d'], v):
+                    put(d, c, x)
+    for p in glob.glob(os.path.join(S, 'd', '*.json')):
+        for c, x in json.load(open(p, encoding='utf-8'))['s'].items():
+            put(os.path.basename(p)[:-5], c, x)
+    return {d: out[d] for d in sorted(out)[-n:]}
+
+
+@step('日 K 缺漏補齊、族群週線同步')
+def ksync():
+    D, n, cl = stk_days(), 0, load('_closes') or {}
+    R = load('rot')
+    w = R['w']
+    for p in glob.glob(os.path.join(KDIR, '*.json')):
+        c = os.path.basename(p)[:-5]
+        if not re.match(r'^\d{4}$', c):
+            continue
+        k = json.load(open(p, encoding='utf-8'))
+        old = [t for t, _ in adj_events().get(c, []) if t not in k.get('adj', [])]
+        add = {}
+        if k.get('ohlc'):
+            a = min(k['ohlc'])
+            add = {d: v[c] for d, v in D.items() if d > a and d not in k['ohlc'] and c in v and v[c][4]}
+        if old or add:
+            ksave(c, c, k.get('name', ''), {})  # 先套用還原
+            k = json.load(open(p, encoding='utf-8'))
+            for d, v in add.items():
+                k['ohlc'][d], k['closes'][d] = v[:4], v[3]
+                k['vol'][d] = v[4]
+            for a in ('ohlc', 'closes', 'vol'):
+                k[a] = dict(sorted(k[a].items())[-500:])
+            with open(p, 'w', encoding='utf-8') as f:
+                json.dump(k, f, ensure_ascii=False, separators=(',', ':'))
+            n += 1
+        s = R['stk'].get(c)
+        if not s:
+            continue
+        s.setdefault('v', [None] * len(w))
+        C, V = {}, {}
+        kc = dict(k['closes'])
+        if cl.get('date', '') > max(kc) and (cl.get('c') or {}).get(c):  # 當天的日 K 還沒進來，先用官方收盤
+            kc[cl['date']] = cl['c'][c]
+            k['vol'][cl['date']] = (cl.get('v') or {}).get(c)
+        first = min(kc)
+        for d in sorted(kc):
+            i = bisect.bisect_right(w, d) - 1
+            if i >= 0 and kc[d] is not None:
+                C[i] = kc[d]
+                if k['vol'].get(d) is not None:
+                    V[i] = V.get(i, 0) + k['vol'][d]
+        for i in C:
+            s['c'][i] = C[i]
+            if i in V and w[i] >= first:
+                s['v'][i] = V[i]
+    save('rot', R)
+    LOG['note'].append('日 K 補齊 %d 檔，族群週線同步到 %s' % (n, recent_days(1)[0]))
+
+
 # ---------------------------------------------------------------- 10. RS 評分（全市場 1～99）
 
 @step('RS 評分（全市場波段相對強度）與提前轉強名單')
 def rs_rating():
-    M = mkt_load()
+    M = mkt_adj()
     dates = sorted(M)
     TX = taiex_map()
     i = len(dates) - 1
@@ -1753,6 +1856,49 @@ def cnyes_v(sym, days):
 MDIR = os.path.join(FEED, 'mkt')
 
 
+ADJ = None
+
+
+def adj_events():
+    """分割、減資、大額配股：{代號: [[恢復買賣日, 倍數]]}；這天以前的價格要乘上倍數。新事件由 stk.py 向官方抓（idx.adj）"""
+    global ADJ
+    if ADJ is None:
+        ADJ = load('_adj') or {}
+        p = os.path.join(ROOT, 'data', 'stk', 'idx.json')
+        new = json.load(open(p, encoding='utf-8')).get('adj', {}) if os.path.exists(p) else {}
+        n = 0
+        for c, ev in new.items():
+            for t, f in ev:
+                near = lambda a: abs((date.fromisoformat(a) - date.fromisoformat(t)).days) <= 7
+                if not .88 < f < 1.12 and not any(near(a[0]) for a in ADJ.get(c, [])):
+                    ADJ.setdefault(c, []).append([t, f])
+                    n += 1
+        if n:
+            save('_adj', ADJ)
+            LOG['note'].append('分割減資還原：新增 %d 筆' % n)
+    return ADJ
+
+
+def fac(c, d, skip=()):
+    f = 1
+    for t, k in adj_events().get(c, []):
+        if d < t and t not in skip:
+            f *= k
+    return f
+
+
+def mkt_adj():
+    """全市場收盤，分割、減資前的價格已還原（算漲跌幅用；mkt_load 是原始價）"""
+    M = mkt_load()
+    for c in adj_events():
+        for d in M:
+            if c in M[d]:
+                f = fac(c, d)
+                if f != 1:
+                    M[d][c] = M[d][c] * f
+    return M
+
+
 def mkt_load():
     out = {}
     for p in sorted(glob.glob(os.path.join(MDIR, '*.json'))):
@@ -1816,7 +1962,7 @@ def rs_scores(M, dates, i, TX):
 
 @step('RS 評分歷史（寫入各股 K 線檔）')
 def rs_history():
-    M = mkt_load()
+    M = mkt_adj()
     dates = sorted(M)
     if len(dates) < 70:
         raise RuntimeError('全市場歷史只有 %d 天，還在回補' % len(dates))
@@ -1944,6 +2090,7 @@ def main():
     from_dashboard()
     twse_daily()
     intl()
+    index_today()
     taifex()
     twvix()
     s50list()
@@ -1971,6 +2118,7 @@ def main():
     flow()
     bk_weekly()
     klines()
+    ksync()
     rs_history()
     rv_create()
     fq_fill()
