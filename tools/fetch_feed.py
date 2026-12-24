@@ -1965,6 +1965,7 @@ def main():
     sec_all()
     hot()
     mkt_backfill()
+    etf_close()
     chips()
     rs_rating()
     flow()
