@@ -277,13 +277,19 @@ def etf_close(keep=65, per=70):
     if TODAY.weekday() < 5 and NOW.hour >= 15 and t not in want:
         want.append(t)
     n = 0
-    for d in sorted((x for x in want if x not in E['d']), reverse=True)[:per]:
+    miss = [x for x in want if x not in E['d']]
+    if not E.get('n') and not miss:
+        miss = [max(E['d'])]  # 還沒有名稱：重抓最近一天
+    for d in sorted(miss, reverse=True)[:per]:
         try:
             tb = table(twse_all(d) or {}, '每日收盤行情')
         except Exception:
             tb = None
         if tb:
             E['d'][d] = {str(r[0]).strip(): num(r[8]) for r in tb['data'] if re.match(r'^00\d{2,4}[A-Z]?$', str(r[0]).strip()) and num(r[8]) is not None}
+            for r in tb['data']:
+                if str(r[0]).strip() in E['d'][d]:
+                    E.setdefault('n', {}).setdefault(str(r[0]).strip(), str(r[1]).strip())
             n += 1
         time.sleep(2)
     E['d'] = {d: E['d'][d] for d in sorted(E['d'])[-keep:]}

@@ -45,10 +45,11 @@ def lv():
         q = rd('quote.json')
         ma = lambda v, n: round(sum(v[-n:]) / n, 2) if len(v) >= n else None
         S = {c: [x[0], x[1], ma(C.get(c, []), 20), ma(C.get(c, []), 60)] for c, x in q['s'].items()}
-        ed = ''
+        ed, nm = '', {}
         p = os.path.join(FEED, '_etf.json')
         if os.path.exists(p):
-            E = json.load(open(p, encoding='utf-8'))['d']
+            E = json.load(open(p, encoding='utf-8'))
+            nm, E = E.get('n') or {}, E['d']
             ds = sorted(E)
             ed = ds[-1] if ds else ''
             for c, x in (E[ed] if ds else {}).items():
@@ -58,7 +59,7 @@ def lv():
                         v = v[i:]
                         break
                 S[c] = [x, round((x / v[-2] - 1) * 100, 2) if len(v) > 1 else None, ma(v, 20), ma(v, 60)]
-        json.dump({'d': q['d'], 'ed': ed, 'k': ['收盤', '漲跌%', '月線', '季線'], 's': S}, open(os.path.join(FEED, 'lv.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+        json.dump({'d': q['d'], 'ed': ed, 'k': ['收盤', '漲跌%', '月線', '季線'], 'n': nm, 's': S}, open(os.path.join(FEED, 'lv.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     except Exception as e:
         print('lv', e)
 
