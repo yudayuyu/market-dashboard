@@ -599,12 +599,15 @@ a[data-fund],.card a:not([class]),dialog a:not([class]),.card a:not([class]):vis
   <label class="f">停利法<select name="tp"><option>移動式均線停利</option><option>百分比停利</option><option>再平衡資金停利</option><option>不停利（左側核心）</option></select></label>
  </div>
  <label class="f">進場理由（5D 檢查結果）<textarea name="why" rows="2"></textarea></label>
- <h3>出場（結清時填）</h3>
+ <h3 style="margin:16px 0 6px">出場（賣出時填，可只賣一部分）</h3>
+ <div id="x-part"><label class="f">出場股數<input name="xqty" inputmode="numeric" placeholder="空白＝全部賣出"></label>
+ <div style="display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px"><button type="button" data-xf="0.25">1/4</button><button type="button" data-xf="0.3333333">1/3</button><button type="button" data-xf="0.5">1/2</button><button type="button" data-xf="1">全部</button></div></div>
  <div class="grid">
   <label class="f">出場日<input type="date" name="xdate"></label>
   <label class="f">出場價<input name="xprice" inputmode="decimal"></label>
   <label class="f">出場原因<select name="xwhy"><option value="">持有中</option><option>移動停利</option><option>百分比停利</option><option>再平衡轉移</option><option>時間停損</option><option>空間停損</option><option>數量停損</option><option>年度驗收退場</option><option>生活所需</option></select></label>
  </div>
+ <div id="x-sum" class="al" style="margin-top:10px" hidden></div>
  <div class="row" style="margin-top:12px"><button class="pri" value="ok">儲存</button><button value="cancel" formnovalidate>取消</button></div>
 </form></dialog>
 </section>
@@ -2233,7 +2236,7 @@ function renderHold(){
  $('#h-warn').innerHTML=warn.map(w=>`<p class="bad" style="margin:4px 0">${esc(w)}</p>`).join('');
  const withPl=open.map(p=>({p,x:pl(p)})).filter(o=>o.x);const win=withPl.filter(o=>o.x.v>0).sort((a,b)=>b.x.v-a.x.v),lose=withPl.filter(o=>o.x.v<0).sort((a,b)=>a.x.v-b.x.v);
  $('#h-pair').innerHTML=win.length&&lose.length?`<p>獲利 <b>${esc(win[0].p.code)}</b>（+${fmt(win[0].x.v)}）了結部分，同步停損虧損 <b>${esc(lose[0].p.code)}</b>（${fmt(lose[0].x.v)}）。換回的現金：轉到勝率更高的新標的，或回補績效好的部位。</p>`:'<p class="note">目前沒有可配對的獲利與虧損部位。</p>';
- $('#h-closed').innerHTML=done.map(p=>{const x=pl(p),nm=p.name||nameOf(p.code);return `<tr><td><b>${esc(p.code)}</b> ${esc(nm)} <button type="button" class="kmini" data-sk="${esc(p.code)}" data-skn="${esc(nm)}">K</button> <a href="#" data-fund="${esc(p.code)}" class="note" style="font-size:12px">基本面</a></td><td>${p.acct==='L'?'左側':'右側'}</td><td>${esc(p.date)} @ ${esc(p.price)}</td><td>${esc(p.xdate)} @ ${esc(p.xprice)}</td><td class="${x&&x.v<0?'bad':'good'}">${x?fmt(x.v):'—'}</td><td>${esc(p.xwhy)}</td><td><button data-ed="pos" data-id="${esc(p.id)}">編輯</button></td></tr>`}).join('')||emp(7);
+ $('#h-closed').innerHTML=done.map(p=>{const x=pl(p),nm=p.name||nameOf(p.code);return `<tr><td><b>${esc(p.code)}</b> ${esc(nm)} <button type="button" class="kmini" data-sk="${esc(p.code)}" data-skn="${esc(nm)}">K</button> <a href="#" data-fund="${esc(p.code)}" class="note" style="font-size:12px">基本面</a></td><td>${p.acct==='L'?'左側':'右側'}</td><td>${esc(p.date)} @ ${esc(p.price)}</td><td>${esc(p.xdate)} @ ${esc(p.xprice)}<div class="note">${fmt(num(p.qty))} 股${p.from?'・部分出場':''}</div></td><td class="${x&&x.v<0?'bad':'good'}">${x?fmt(x.v):'—'}</td><td>${esc(p.xwhy)}</td><td><button data-ed="pos" data-id="${esc(p.id)}">編輯</button></td></tr>`}).join('')||emp(7);
 }
 function renderMoney(){
  const s=set(),{v}=merged(),r=evaluate(v);
@@ -2281,11 +2284,25 @@ $('#p-budget').addEventListener('input',()=>renderLeft());
 $('#w50-sort').addEventListener('change',()=>renderW50());
 function openDlg(kindName,dlg,form,id){const o=id?S.items[id]:{};form.reset();for(const el of form.elements){if(!el.name)continue;if(el.type==='checkbox')el.checked=!!o[el.name];else if(o[el.name]!=null)el.value=o[el.name]}if(kindName==='pos'&&!id)form.elements.date.value=today();
  const del_=form.querySelector('.delbtn');if(del_)del_.remove();if(id){const b=document.createElement('button');b.type='button';b.className='delbtn';b.textContent='刪除';b.onclick=()=>{del(id);dlg.close()};form.querySelector('.row:last-child').append(b)}
- dlg.onclose=()=>{if(dlg.returnValue==='ok'){put(id||kindName+'-'+uid(),{kind:kindName,...formObj(form)})}};dlg.returnValue='';dlg.showModal()}
+ if(kindName==='pos'){$('#x-part').hidden=!!(o&&o.xwhy);posSum()}
+ dlg.onclose=()=>{if(dlg.returnValue==='ok'){if(kindName==='pos')return posSave(id,o,formObj(form));put(id||kindName+'-'+uid(),{kind:kindName,...formObj(form)})}};dlg.returnValue='';dlg.showModal()}
 const DL={watch:['#d-watch','#f-watch'],cand:['#d-cand','#f-cand'],pos:['#d-pos','#f-pos']};
 $('#b-addw').onclick=()=>openDlg('watch',$('#d-watch'),$('#f-watch'));
 $('#b-addc').onclick=()=>openDlg('cand',$('#d-cand'),$('#f-cand'));
 {const f=$('#f-pos');if(f){const fill=()=>{const c=f.elements.code.value.trim(),n=nameOf(c),el=f.elements.name;if(n&&(!el.value||el.dataset.auto==='1')){el.value=n;el.dataset.auto='1'}};f.elements.code.addEventListener('input',fill);f.elements.code.addEventListener('change',fill);f.elements.name.addEventListener('input',()=>{f.elements.name.dataset.auto=''})}}
+// 出場：可只賣一部分。賣出的股數另存一筆已結清，原部位扣掉股數繼續持有
+function posExit(){const E=$('#f-pos').elements,was=$('#x-part').hidden,q=num(E.qty.value)||0,xq=was?null:num(E.xqty.value),pr=num(E.xprice.value),on=!was&&(E.xqty.value.trim()!==''||E.xprice.value.trim()!==''||E.xwhy.value!=='');return {E,was,q,sold:xq??q,xq,pr,on}}
+function posSum(){const {E,was,q,sold,pr,on}=posExit(),el=$('#x-sum');for(const k of ['xqty','xprice','xwhy','xdate'])E[k].setCustomValidity('');if(was||!on){el.hidden=true;return}
+ const p=num(E.price.value)||0,g=pr!=null&&p?(pr-p)*sold-set().cost/1000*p*sold:null,left=q-sold,row=(a,b)=>`<div style="display:flex;justify-content:space-between;padding:2px 0"><span class="note">${a}</span><b>${b}</b></div>`;
+ el.hidden=false;el.innerHTML=!(sold>0)||left<0?`<b style="color:var(--boil)">出場股數要在 1～${fmt(q)} 股之間</b>`:row('這次賣出',fmt(sold)+' 股')+row('賣出後剩下',left?fmt(left)+' 股（繼續持有）':'0 股（結清）')+row('這次損益（含交易成本）',g==null?'填出場價後計算':`<span style="color:${g>0?'#ff6b6b':g<0?'#2ecc71':'inherit'}">${g>0?'+':''}${fmt(g)} 元</span>`)}
+function posSave(id,o,n){const was=!!(o&&o.xwhy),xq=was?null:num(n.xqty),q=num(n.qty)||0;delete n.xqty;const doc={kind:'pos',...n};
+ if(o&&o.from)doc.from=o.from;
+ if(!was&&n.xwhy&&xq!=null&&xq<q){const pid=id||'pos-'+uid();put('pos-'+uid(),{...doc,qty:String(xq),from:pid});put(pid,{...doc,qty:String(q-xq),xdate:'',xprice:'',xwhy:''});return}
+ put(id||'pos-'+uid(),doc)}
+{const f=$('#f-pos');if(f){f.addEventListener('input',posSum);f.addEventListener('change',posSum);
+ f.addEventListener('click',e=>{const b=e.target.closest('[data-xf]');if(b){const E=f.elements,q=num(E.qty.value)||0;E.xqty.value=Math.max(1,Math.round(q*b.dataset.xf));if(!E.xdate.value)E.xdate.value=today();posSum();return}
+  const k=e.target.closest('button[value="ok"]');if(!k)return;posSum();const {E,q,sold,pr,on}=posExit();if(!on)return;
+  if(!(sold>0)||sold>q||!Number.isInteger(sold))E.xqty.setCustomValidity(`請填 1～${q} 的整數`);else if(pr==null)E.xprice.setCustomValidity('請填出場價');else if(!E.xwhy.value)E.xwhy.setCustomValidity('請選出場原因');else if(!E.xdate.value)E.xdate.value=today()})}}
 $('#b-addp').onclick=()=>openDlg('pos',$('#d-pos'),$('#f-pos'));
 document.addEventListener('click',e=>{const b=e.target.closest('[data-ed]');if(!b)return;const [d,f]=DL[b.dataset.ed];openDlg(b.dataset.ed,$(d),$(f),b.dataset.id)});
 $('#f-cash').addEventListener('submit',e=>{e.preventDefault();const o=formObj(e.target);if(!o.ym)return;const r=evaluate(merged().v);put('cash-'+o.ym,{kind:'cash',...o,tier:r.tier??0})});
