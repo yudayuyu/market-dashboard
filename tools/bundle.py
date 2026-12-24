@@ -28,11 +28,47 @@ def b50():
         print('b50', e)
 
 
+def lv():
+    """全市場現價、漲跌%、月線、季線（持股頁自動帶入現價用；全部公開行情，不含任何持股資訊）"""
+    try:
+        stk = os.path.join(os.path.dirname(os.path.dirname(FEED)), 'data', 'stk')
+        rd = lambda p: json.load(open(os.path.join(stk, p), encoding='utf-8'))
+        I, C = rd('idx.json'), {}
+        for m in I['m'][-4:]:
+            for p in sorted(glob.glob(os.path.join(stk, 'm', m, '*.json'))):
+                for c, v in json.load(open(p, encoding='utf-8'))['s'].items():
+                    C.setdefault(c, []).extend(x[0] / 100 for x in v if x)
+        for d in I['d']:
+            for c, x in rd('d/%s.json' % d)['s'].items():
+                if x:
+                    C.setdefault(c, []).append(x[0] / 100)
+        q = rd('quote.json')
+        ma = lambda v, n: round(sum(v[-n:]) / n, 2) if len(v) >= n else None
+        S = {c: [x[0], x[1], ma(C.get(c, []), 20), ma(C.get(c, []), 60)] for c, x in q['s'].items()}
+        ed = ''
+        p = os.path.join(FEED, '_etf.json')
+        if os.path.exists(p):
+            E = json.load(open(p, encoding='utf-8'))['d']
+            ds = sorted(E)
+            ed = ds[-1] if ds else ''
+            for c, x in (E[ed] if ds else {}).items():
+                v = [E[d][c] for d in ds if E[d].get(c)]
+                for i in range(len(v) - 1, 0, -1):  # 分割前的價格不能混算均線
+                    if not .7 < v[i] / v[i - 1] < 1.4:
+                        v = v[i:]
+                        break
+                S[c] = [x, round((x / v[-2] - 1) * 100, 2) if len(v) > 1 else None, ma(v, 20), ma(v, 60)]
+        json.dump({'d': q['d'], 'ed': ed, 'k': ['收盤', '漲跌%', '月線', '季線'], 's': S}, open(os.path.join(FEED, 'lv.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+    except Exception as e:
+        print('lv', e)
+
+
 b50()
+lv()
 docs = {}
 for p in sorted(glob.glob(os.path.join(FEED, '*.json'))):
     k = os.path.basename(p)[:-5]
-    if k == 'bundle' or k.startswith('_'):
+    if k in ('bundle', 'lv') or k.startswith('_'):
         continue
     try:
         docs[k] = json.load(open(p, encoding='utf-8'))

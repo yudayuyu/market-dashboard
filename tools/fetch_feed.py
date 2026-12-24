@@ -268,6 +268,29 @@ def table(j, key):
     return None
 
 
+@step('ETF 收盤（持股現價用）')
+def etf_close(keep=65, per=70):
+    """證交所掛牌 ETF（代號 00 開頭）收盤，留 65 天；缺的日子自動補"""
+    E = load('_etf') or {'d': {}}
+    want = sorted(load('px-TAIEX')['closes'])[-keep:]
+    t = TODAY.isoformat()
+    if TODAY.weekday() < 5 and NOW.hour >= 15 and t not in want:
+        want.append(t)
+    n = 0
+    for d in sorted((x for x in want if x not in E['d']), reverse=True)[:per]:
+        try:
+            tb = table(twse_all(d) or {}, '每日收盤行情')
+        except Exception:
+            tb = None
+        if tb:
+            E['d'][d] = {str(r[0]).strip(): num(r[8]) for r in tb['data'] if re.match(r'^00\d{2,4}[A-Z]?$', str(r[0]).strip()) and num(r[8]) is not None}
+            n += 1
+        time.sleep(2)
+    E['d'] = {d: E['d'][d] for d in sorted(E['d'])[-keep:]}
+    save('_etf', E)
+    LOG['note'].append('ETF 收盤新增 %d 天，共 %d 天' % (n, len(E['d'])))
+
+
 @step('跌停家數、外資買賣超、個股收盤')
 def twse_daily():
     j = None
