@@ -710,7 +710,9 @@ try{S.items=JSON.parse(localStorage.getItem(LK)||'{}')}catch(e){}
 const saveLocal=()=>{try{localStorage.setItem(LK,JSON.stringify(S.items))}catch(e){}};
 const put=(id,obj)=>{S.items[id]=obj;saveLocal();render();if(base){base.doc(id).set(obj).catch(e=>setSync('同步失敗，已存本機'))}};
 const del=id=>{delete S.items[id];saveLocal();render();if(base)base.doc(id).delete().catch(()=>{})};
-const kind=k=>Object.entries(S.items).filter(([i,o])=>o.kind===k).map(([i,o])=>({id:i,...o}));
+// 代號：全形轉半形，去掉誤打的注音、日文、空白（例：2474せ → 2474）；不是數字開頭的就不動
+const cleanCode=c=>{const t=String(c??'').normalize('NFKC').trim(),m=t.replace(/[^0-9A-Za-z]/g,'').toUpperCase();return /^\d{4,6}[A-Z]?$/.test(m)?m:t};
+const kind=k=>Object.entries(S.items).filter(([i,o])=>o.kind===k).map(([i,o])=>({id:i,...o,...(o.code!=null?{code:cleanCode(o.code)}:{})}));
 const set=()=>({...DEF,...(S.items.settings||{})});
 const setSync=t=>$('#sync').textContent=t;
 
@@ -2295,7 +2297,7 @@ function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.sl
 addEventListener('hashchange',route);
 
 // ---------- forms ----------
-const formObj=f=>{const o={};for(const el of f.elements){if(!el.name)continue;if(el.type==='checkbox')o[el.name]=el.checked;else if(el.type==='radio'){if(el.checked)o[el.name]=el.value}else o[el.name]=el.value.trim()}return o};
+const formObj=f=>{const o={};for(const el of f.elements){if(!el.name)continue;if(el.type==='checkbox')o[el.name]=el.checked;else if(el.type==='radio'){if(el.checked)o[el.name]=el.value}else o[el.name]=el.name==='code'?cleanCode(el.value):el.value.trim()}return o};
 for(const fm of ['#f-today','#f-us','#f-fi'])$(fm).addEventListener('input',e=>{const el=e.target;if(!el.name)return;const d={...(S.items.draft||{}),kind:'draft'};d[el.name]=el.type==='checkbox'?el.checked:el.value.trim();if(d[el.name]==='')delete d[el.name];S.items.draft=d;saveLocal();clearTimeout(window._dt);window._dt=setTimeout(()=>put('draft',d),600);render()});
 $('#f-today').addEventListener('change',()=>renderToday());
 $('#f-today').addEventListener('submit',e=>{e.preventDefault();const {v}=merged();const r=evaluate(v);for(const k in v.cf||{})delete v[k];delete v.cf;put('snap-'+v.date,{kind:'snap',...v,res:{z:r.z,n:r.n,verdict:r.verdict}});$('#t-saved').textContent='已儲存 '+v.date});
@@ -2303,17 +2305,17 @@ $('#b-clear').onclick=()=>{put('draft',{kind:'draft'})};
 $('#f-event').addEventListener('change',e=>put('event',{kind:'event',...formObj($('#f-event'))}));
 $('#p-budget').addEventListener('input',()=>renderLeft());
 $('#w50-sort').addEventListener('change',()=>renderW50());
-function openDlg(kindName,dlg,form,id){const o=id?S.items[id]:{};form.reset();for(const el of form.elements){if(!el.name)continue;if(el.type==='checkbox')el.checked=!!o[el.name];else if(o[el.name]!=null)el.value=o[el.name]}if(kindName==='pos'&&!id)form.elements.date.value=today();
+function openDlg(kindName,dlg,form,id){const o=id?S.items[id]:{};form.reset();for(const el of form.elements){if(!el.name)continue;if(el.type==='checkbox')el.checked=!!o[el.name];else if(o[el.name]!=null)el.value=el.name==='code'?cleanCode(o[el.name]):o[el.name]}if(kindName==='pos'&&!id)form.elements.date.value=today();
  const del_=form.querySelector('.delbtn');if(del_)del_.remove();if(id){const b=document.createElement('button');b.type='button';b.className='delbtn';b.textContent='刪除';b.onclick=()=>{del(id);dlg.close()};form.querySelector('.row:last-child').append(b)}
  if(kindName==='pos'){$('#x-part').hidden=!!(o&&o.xwhy);posSum()}
  dlg.onclose=()=>{if(dlg.returnValue==='ok'){if(kindName==='pos')return posSave(id,o,formObj(form));put(id||kindName+'-'+uid(),{kind:kindName,...formObj(form)})}};dlg.returnValue='';dlg.showModal()}
 const DL={watch:['#d-watch','#f-watch'],cand:['#d-cand','#f-cand'],pos:['#d-pos','#f-pos']};
 $('#b-addw').onclick=()=>openDlg('watch',$('#d-watch'),$('#f-watch'));
 $('#b-addc').onclick=()=>openDlg('cand',$('#d-cand'),$('#f-cand'));
-{const f=$('#f-pos');if(f){const fill=()=>{const c=f.elements.code.value.trim(),n=nameOf(c),el=f.elements.name;if(n&&(!el.value||el.dataset.auto==='1')){el.value=n;el.dataset.auto='1'}};f.elements.code.addEventListener('input',fill);f.elements.code.addEventListener('change',fill);f.elements.name.addEventListener('input',()=>{f.elements.name.dataset.auto=''})}}
+{const f=$('#f-pos');if(f){const fill=()=>{const c=cleanCode(f.elements.code.value),n=nameOf(c),el=f.elements.name;if(n&&(!el.value||el.dataset.auto==='1')){el.value=n;el.dataset.auto='1'}};f.elements.code.addEventListener('input',fill);f.elements.code.addEventListener('change',fill);f.elements.name.addEventListener('input',()=>{f.elements.name.dataset.auto=''})}}
 // 出場：可只賣一部分。賣出的股數另存一筆已結清，原部位扣掉股數繼續持有
 function posExit(){const E=$('#f-pos').elements,was=$('#x-part').hidden,q=num(E.qty.value)||0,xq=was?null:num(E.xqty.value),pr=num(E.xprice.value),on=!was&&(E.xqty.value.trim()!==''||E.xprice.value.trim()!==''||E.xwhy.value!=='');return {E,was,q,sold:xq??q,xq,pr,on}}
-function posHint(){const E=$('#f-pos').elements,q=pq({code:E.code.value,now:E.now.value}),a=$('#x-now'),b=$('#x-stop'),st=num(E.stop.value),pr=num(E.price.value),n=num(E.qty.value);
+function posHint(){const E=$('#f-pos').elements,q=pq({code:cleanCode(E.code.value),now:E.now.value}),a=$('#x-now'),b=$('#x-stop'),st=num(E.stop.value),pr=num(E.price.value),n=num(E.qty.value);
  a.textContent=q.auto?`自動帶入 ${q.d.slice(5).replace('-','/')} 收盤 ${fmt(q.v,2)}`:'查不到收盤價，請手動填';E.now.readOnly=q.auto;E.now.style.opacity=q.auto?.6:1;if(q.auto)E.now.value=q.v;
  const bt=(t,x)=>x&&q.v>x?`<button type="button" data-xs="${x}" style="min-height:32px;padding:2px 8px;font-size:12px;margin:4px 6px 0 0">${t} ${fmt(x,2)}</button>`:'';
  b.innerHTML=(st&&pr&&n?`<b style="color:${st<pr?'#2ecc71':'#ff6b6b'};display:block">跌到停損：${st<pr?'虧':'賺'} ${fmt(Math.abs(st-pr)*n)} 元（${((st/pr-1)*100).toFixed(1)}%）</b>`:'<span style="display:block">填了會算出最多虧多少</span>')+bt('月線',q.m20)+bt('季線',q.m60)}

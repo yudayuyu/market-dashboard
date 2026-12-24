@@ -19,7 +19,9 @@ const LK='nm-store-v1';
 const saveLocal=()=>{try{localStorage.setItem(LK,JSON.stringify(S.items))}catch(e){}};
 const put=(id,obj)=>{S.items[id]=obj;saveLocal();render();if(base){base.doc(id).set(obj).catch(e=>setSync('同步失敗，已存本機'))}};
 const del=id=>{delete S.items[id];saveLocal();render();if(base)base.doc(id).delete().catch(()=>{})};
-const kind=k=>Object.entries(S.items).filter(([i,o])=>o.kind===k).map(([i,o])=>({id:i,...o}));
+// 代號：全形轉半形，去掉誤打的注音、日文、空白（例：2474せ → 2474）；不是數字開頭的就不動
+const cleanCode=c=>{const t=String(c??'').normalize('NFKC').trim(),m=t.replace(/[^0-9A-Za-z]/g,'').toUpperCase();return /^\d{4,6}[A-Z]?$/.test(m)?m:t};
+const kind=k=>Object.entries(S.items).filter(([i,o])=>o.kind===k).map(([i,o])=>({id:i,...o,...(o.code!=null?{code:cleanCode(o.code)}:{})}));
 const set=()=>({...DEF,...(S.items.settings||{})});
 const setSync=t=>{};
 
