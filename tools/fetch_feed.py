@@ -2079,6 +2079,14 @@ def flow():
                 S[c] = [(B.get(c) or {}).get('name') or N.get(c, ''), round(sm(c, 1, 0), 2), round(sm(c, 5, 0), 2), round(sm(c, 20, 0), 2),
                         round(sm(c, 5, 2), 2), round(sm(c, 5, 3), 2), round((px[c] / p0 - 1) * 100, 1) if p0 and c in px else None]
     allv = [round(sum(v[0] for v in a.values()), 1) for a in amt]
+    # 上櫃權值股的外資買賣超（證交所那份只有上市）
+    for d in ds[-10:]:
+        x = load('d-' + d)
+        if x and x.get('fiBy'):
+            add = {c: got[d][c][2] for c in s50codes() if c not in x['fiBy'] and c in got[d]}
+            if add:
+                x['fiBy'].update(add)
+                save('d-' + d, x)
     save('flow', {'upd': ds[-1], 'd': ds, 'g': G, 's': S, 'all': allv, 'src': '證交所、櫃買中心三大法人買賣超（股數×收盤價估算）'})
     LOG['note'].append('法人資金：%d 天（新抓 %d）、%d 個板塊，最新 %s' % (len(ds), new, len(G), ds[-1]))
 

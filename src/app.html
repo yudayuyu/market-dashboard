@@ -775,7 +775,7 @@ function evalAt0(h,m){const D=h.date;if(D===m.date){const v={...m};for(const k i
   set0('vix',(last('VIX')||{}).c);set0('ma10m',ma('TAIEX',200)??leadMa(200));set0('ma1y',ma('TAIEX',240)??leadMa(240));set0('ma2y',leadMa(480));set0('ma5y',leadMa(1200));set0('ma10y',leadMa(2400));
   set0('dS',mdir('TAIEX',10));set0('dM',mdir('TAIEX',50));set0('dL',mdir('TAIEX',200));set0('soxdd',dd('SOX'));set0('spxdd',dd('SPX'));
   {const B=S.b50,i=B&&B.d?B.d.indexOf(D):-1;set0('top100',i>=0&&B.n[i]>=30?Math.round(B.lo[i]/B.n[i]*100):0)}
-  S.w20y=null;const lv=['SOX','IXIC','SPX','DJI'].map(y=>{const L=last(y);return L?maState(pos(y,L.c)).lv:null}).filter(x=>x!=null);S.usLv=lv;S.usWeak=lv.filter(x=>x>=2).length>=3;
+  S.w20y=null;const lv=['SOX','IXIC','SPX','DJI'].map(y=>{const L=last(y);return L?brk(pos(y,L.c)):null}).filter(x=>x!=null);S.usLv=lv;S.usWeak=lv.filter(x=>x.q).length>=3;
   return {v,e:evaluate(v)}}finally{Object.assign(S,K)}}
 function evaluate(v){
  const s=set(),c=num(v.taiex),L=num(v.ma10m);
@@ -950,6 +950,8 @@ document.addEventListener('wheel',e=>{const sv=e.target.closest&&e.target.closes
  const up=e=>{P.delete(e.pointerId);if(!P.size)st=null;else{const xs=[...P.values()];st={v:[...KV],w:st.w,x:xs[0],d:0}}};
  document.addEventListener('pointerup',up);document.addEventListener('pointercancel',up);}
 function maTags(p){if(!p)return '<span class="note">資料累積中</span> ';return [['月','m20',20],['季','m60',60],['年','m240',240]].map(([t,k,n])=>p[k]==null?`<span class="ma">${t} ${Math.min(p.n,n)}/${n}</span>`:`<span class="ma ${p.c<p[k]?'dn':'up'}">${t}${(k==='m240'&&p.est)||(k==='m60'&&p.est60)?'≈':''}${p.c<p[k]?'下':'上'}</span>`).join('')+' '}
+// 各條均線分開判斷（maState 的等級是最嚴重的一條，不能拿來數「跌破月線幾檔」）
+const brk=p=>p&&p.c!=null&&p.m20!=null?{m:p.c<p.m20,q:p.m60!=null&&p.c<p.m60,y:p.m240!=null&&p.c<p.m240}:null;
 function maState(p){if(!p||p.m20==null)return {lv:null,t:'均線資料累積中'};const lv=p.m240!=null&&p.c<p.m240?3:p.m60!=null&&p.c<p.m60?2:p.c<p.m20?1:0;return {lv,t:['站上均線','跌破月線・短線轉弱','跌破季線・中期轉弱','跌破年線・長期轉弱'][lv]}}
 const VIXB=[[15,'極度平靜','維持正常策略','var(--ice)'],[20,'正常波動','維持正常策略','var(--cold)'],[30,'開始不安','開始注意市場變化，適度調整資金','var(--warm)'],[40,'明顯恐慌','開始研究被誤殺的標的，原部位以「不亂賣」為主','var(--hot)'],[1e9,'極端恐慌','行動窗口，需有準備積極找買點','var(--boil)']];
 function renderUS(v){
@@ -960,9 +962,9 @@ function renderUS(v){
  const cls=x=>{const n=num(x);return n==null?'':n<0?'bad':'good'};
  const IX=[['費半','SOX','soxchg','極高','全球半導體景氣','台積電及電子族群連動'],['那斯達克','IXIC','ndx','中高','美國科技業景氣','供應鏈訂單前瞻'],['S&P 500','SPX','spx','中','美國整體市場','外資資金流向'],['道瓊','DJI','dji','低','美國傳統產業','整體經濟信心'],['VIX 恐慌指數','VIX',null,'高（反向，全球情緒）','美股未來 30 天預期波動（市場恐慌程度）','__VIX__'],['美債 10 年殖利率','TNX',null,'中（反向）','全球資金成本','外資動向：殖利率快速走高，資金從股市與新興市場流回美債（無風險報酬變高），壓抑高本益比電子股'],['美元指數','DXY',null,'中（反向）','美元強弱','資金流向：美元走強＝外資撤出新興市場（含台股），換回美元、流回美國資產（美債、美股），台幣貶值；美元走弱＝資金從美國流回新興市場與台股，台幣升值'],['黃金','GOLD',null,'中（反向，避險）','避險需求與實質利率','__GOLD__'],['西德州原油','OIL',null,'低','通膨與景氣','油價急漲推升通膨與升息預期；急跌代表需求轉弱'],['日經 225','N225',null,'中高（亞洲供應鏈）','日本製造與供應鏈','供應鏈連動：半導體設備與材料、被動元件、自動化與工具機等'],['韓股 KOSPI','KOSPI',null,'高（對照用）','亞洲記憶體與半導體景氣','亞洲科技股資金流向（本工具補充）']];
  const lv=[];
- $('#u-idx').innerHTML=IX.map(([nm,sym,key,lk,sym2,obs])=>{const L=last(sym),p=L?pos(sym,L.c):null;const chg=(v[key]!=null&&v[key]!=='')?v[key]:L&&L.chg!=null?L.chg.toFixed(2):null;const st=maState(p);if(['SOX','IXIC','SPX','DJI'].includes(sym))lv.push(st.lv);const IL=idxLamp(sym,L,p);return `<div class="irow"><b>${nm}<button type="button" class="kbtn" data-k="${sym}" data-kn="${esc(nm)}">K線</button>${IL?'<span style="display:block">'+lampH(IL)+'</span>':''}</b>${(()=>{if(!["TNX","DXY","OIL","VIX","GOLD"].includes(sym))return `<span class="${cls(chg)}">${pc(chg)}${pvMini(sym)}</span>`;const a2=series(sym),c0=L?L.c:null,c1=a2.length>1?a2.at(-2)[1]:null,inv=sym!=="OIL";const d=c0!=null&&c1!=null?c0-c1:null;const k=d==null?"":(inv?(d>0?"bad":"good"):(d>0?"bad":"good"));return `<span class="${k}">${c0==null?"—":sym==="TNX"?c0.toFixed(2)+"%":fmt(c0,2)}<small style="display:block">${d==null?"":sym==="TNX"?(d>0?"+":"")+Math.round(d*100)+"bp":pc(chg)}</small>${pvMini(sym)}</span>`})()}<span>${maTags(p)}<span class="note">連動${lk}・${st.t}・${align(p).t}・<b>${strength(p)}</b></span><span class="note" style="display:block;margin-top:2px">象徵：${sym2}｜<b style="color:var(--warm)">非常態觀察：${obs==="__VIX__"?vixObs(L&&L.c):obs==="__GOLD__"?goldRegime().obs:obs}</b></span></span></div>${sym==='VIX'?vixBands(L&&L.c):''}`}).join('');
- const known=lv.filter(x=>x!=null),w60=known.filter(x=>x>=2).length;
- $('#u-trend').textContent=!known.length?'美股均線位置：價格資料累積中':`美股：${known.filter(x=>x>=1).length}/${known.length} 檔跌破月線、${w60}/${known.length} 跌破季線、${known.filter(x=>x>=3).length}/${known.length} 跌破年線 → `+(known.filter(x=>x>=3).length>=2?'長期轉弱':w60>=3?'中期轉弱（國際指數同步走弱）':known.filter(x=>x>=1).length>=3?'短線轉弱':'結構仍強');
+ $('#u-idx').innerHTML=IX.map(([nm,sym,key,lk,sym2,obs])=>{const L=last(sym),p=L?pos(sym,L.c):null;const chg=(v[key]!=null&&v[key]!=='')?v[key]:L&&L.chg!=null?L.chg.toFixed(2):null;const st=maState(p);if(['SOX','IXIC','SPX','DJI'].includes(sym))lv.push(brk(p));const IL=idxLamp(sym,L,p);return `<div class="irow"><b>${nm}<button type="button" class="kbtn" data-k="${sym}" data-kn="${esc(nm)}">K線</button>${IL?'<span style="display:block">'+lampH(IL)+'</span>':''}</b>${(()=>{if(!["TNX","DXY","OIL","VIX","GOLD"].includes(sym))return `<span class="${cls(chg)}">${pc(chg)}${pvMini(sym)}</span>`;const a2=series(sym),c0=L?L.c:null,c1=a2.length>1?a2.at(-2)[1]:null,inv=sym!=="OIL";const d=c0!=null&&c1!=null?c0-c1:null;const k=d==null?"":(inv?(d>0?"bad":"good"):(d>0?"bad":"good"));return `<span class="${k}">${c0==null?"—":sym==="TNX"?c0.toFixed(2)+"%":fmt(c0,2)}<small style="display:block">${d==null?"":sym==="TNX"?(d>0?"+":"")+Math.round(d*100)+"bp":pc(chg)}</small>${pvMini(sym)}</span>`})()}<span>${maTags(p)}<span class="note">連動${lk}・${st.t}・${align(p).t}・<b>${strength(p)}</b></span><span class="note" style="display:block;margin-top:2px">象徵：${sym2}｜<b style="color:var(--warm)">非常態觀察：${obs==="__VIX__"?vixObs(L&&L.c):obs==="__GOLD__"?goldRegime().obs:obs}</b></span></span></div>${sym==='VIX'?vixBands(L&&L.c):''}`}).join('');
+ const known=lv.filter(x=>x!=null),w60=known.filter(x=>x.q).length;
+ $('#u-trend').textContent=!known.length?'美股均線位置：價格資料累積中':`美股：${known.filter(x=>x.m).length}/${known.length} 檔跌破月線、${w60}/${known.length} 跌破季線、${known.filter(x=>x.y).length}/${known.length} 跌破年線 → `+(known.filter(x=>x.y).length>=2?'長期轉弱':w60>=3?'中期轉弱（國際指數同步走弱）':known.filter(x=>x.m).length>=3?'短線轉弱':'結構仍強');
  S.usWeak=w60>=3;S.usLv=known;
  $('#u-adr').textContent=v.adr!=null&&v.adr!==''?`台積電 ADR ${pc(v.adr)}：費半動 → ADR 動 → 隔天台積電本股動 → 大盤跟著動。`:'費半動 → 台積電 ADR 動 → 隔天台積電本股動 → 大盤跟著動。';
  const A=[];const n=key=>num(v[key]);
@@ -991,8 +993,8 @@ function renderUS(v){
 function renderW20(v){
  const L=S.s50&&S.s50.list||[];const fiBy=(()=>{const ks=Object.keys(S.feed).sort().reverse();for(const k of ks)if(S.feed[k].fiBy)return S.feed[k].fiBy;return {}})();
  const rows=L.map(x=>{const sym=String(x.code),f=S.f[sym]||{},c=num(f.close),lp=last(sym),l=c!=null?{c,chg:lp&&lp.c===c?lp.chg:null}:lp,p=l?{c:l.c,m20:num(f.m20),m60:num(f.m60),m240:num(f.m240),n:240}:null;return {x,l,p,st:maState(p),fi:num(fiBy[sym])}});
- const k=rows.filter(r=>r.st.lv!=null),cnt=t=>k.filter(r=>r.st.lv>=t).length,pct=t=>k.length?Math.round(cnt(t)/k.length*100):null;
- const p1=pct(1),p2=pct(2),p3=k.filter(r=>r.p.m240!=null).length?Math.round(k.filter(r=>r.p.m240!=null&&r.p.c<r.p.m240).length/k.filter(r=>r.p.m240!=null).length*100):null;
+ const k=rows.filter(r=>r.st.lv!=null),pct=t=>k.length?Math.round(k.filter(r=>brk(r.p)[t]).length/k.length*100):null;
+ const p1=pct('m'),p2=pct('q'),p3=k.filter(r=>r.p.m240!=null).length?Math.round(k.filter(r=>r.p.m240!=null&&r.p.c<r.p.m240).length/k.filter(r=>r.p.m240!=null).length*100):null;
  S.w20y=p3;
  $('#w20-date').textContent=S.s50?`名單：市值前 50 大（${S.s50.date||''}）`:'名單：等待排程抓取';
  $('#w20-sum').innerHTML=[['跌破月線',p1],['跌破季線',p2],['跌破年線',p3]].map(([a,b])=>`<div><span class="note">${a}</span><div class="big ${b!=null&&b>=50?'bad':''}">${b==null?'—':b+'%'}</div><span class="note">${k.length?k.length+' 檔有資料':'資料累積中'}</span></div>`).join('');
@@ -1003,7 +1005,7 @@ function renderW20(v){
  const n=x=>num(v[x]);const fn=n('fiNet'),fs=n('fiStreak'),ff=n('fiFut'),fc=n('fiFutChg');
  const fd=Object.keys(S.feed).sort().reverse().find(k=>S.feed[k].fiBy),Q=rows.filter(r=>r.fi!=null&&r.l&&r.l.c).map(r=>({r,a:r.fi*r.l.c/1e5})),by=Q.filter(q=>q.a>0).sort((a,b)=>b.a-a.a),sl=Q.filter(q=>q.a<0).sort((a,b)=>a.a-b.a),mx=Math.max(...Q.map(q=>Math.abs(q.a)),.1),sum=Q.reduce((t,q)=>t+q.a,0);
  const col=(t,L,cl)=>`<div><b style="color:${cl}">${t}　${L.length} 檔</b>${L.slice(0,5).map(({r,a})=>`<div class="hb"><span><b>${esc(r.x.name)}</b> <span class="note">${esc(r.x.code)}</span><button type="button" class="kmini" data-sk="${esc(r.x.code)}" data-skn="${esc(r.x.name)}">K</button></span>${hbT(a,mx,cl)}<b style="color:${cl}">${a>0?'+':'-'}${Math.abs(a).toFixed(1)}</b></div>`).join('')||'<p class="note">無</p>'}</div>`;
- $('#fi-read').innerHTML=!Q.length?'<p class="note">等待外資資料</p>':`<p style="margin:4px 0 8px">50 檔合計 <b style="font-size:20px;color:${sum>=0?PVU:PVD}">${sum>=0?'買超':'賣超'} ${fmt(Math.abs(sum),0)} 億</b> <span class="note">${pvMD(fd)}・單位億元，用張數 × 收盤價估算</span></p><div class="pv-2">${col('買超',by,PVU)}${col('賣超',sl,PVD)}</div><p class="note" style="margin:8px 0 0">大盤的外資現貨、期貨與投信，看「全市場動向」的今日盤勢。</p>`;
+ $('#fi-read').innerHTML=!Q.length?'<p class="note">等待外資資料</p>':`<p style="margin:4px 0 8px">${Q.length} 檔合計 <b style="font-size:20px;color:${sum>=0?PVU:PVD}">${sum>=0?'買超':'賣超'} ${fmt(Math.abs(sum),0)} 億</b> <span class="note">${pvMD(fd)}・單位億元，用張數 × 收盤價估算</span></p><div class="pv-2">${col('買超',by,PVU)}${col('賣超',sl,PVD)}</div><p class="note" style="margin:8px 0 0">大盤的外資現貨、期貨與投信，看「全市場動向」的今日盤勢。</p>`;
 }
 
 
@@ -2014,7 +2016,7 @@ function riskCalc(){const v=merged().v,r=evaluate(v),s=set(),n=k=>num(v[k]);cons
  add('五層儀表板',14,r.n==null?null:100-r.n*20,`亮 ${r.n} 層`,'亮越多層代表非常態越深');
  {const m=n('maint');add('融資維持率',10,m==null?null:m>=166?95:m>=150?70:m>=140?45:m>=130?25:10,m==null?'—':fmt(m,1)+'%',m==null?'':mmState(m,v.date)+cfT(v,'maint'))}
  {const x=n('vix');add('美國 VIX',10,x==null?null:x<15?95:x<20?80:x<30?55:x<40?28:10,x==null?'—':fmt(x,1),x==null?'':x<20?'情緒平穩':x<30?'不安':x<40?'恐慌':'極端恐慌')}
- {const lv=S.usLv||[];add('美股四大指數',10,lv.length?100-lv.filter(q=>q>=2).length/lv.length*75-lv.filter(q=>q>=3).length/lv.length*25:null,lv.length?`${lv.filter(q=>q>=2).length}/${lv.length} 跌破季線、${lv.filter(q=>q>=3).length}/${lv.length} 跌破年線`:'—','國際領先指標')}
+ {const lv=S.usLv||[];add('美股四大指數',10,lv.length?100-lv.filter(q=>q.q).length/lv.length*75-lv.filter(q=>q.y).length/lv.length*25:null,lv.length?`${lv.filter(q=>q.q).length}/${lv.length} 跌破季線、${lv.filter(q=>q.y).length}/${lv.length} 跌破年線`:'—','國際領先指標')}
  {const rr=((S.s50&&S.s50.list)||[]).map((x,i)=>w50row(x,i+1)).filter(q=>q.c&&q.L&&q.L.m240),bp=rr.length?rr.filter(q=>q.c<q.L.m240).length/rr.length*100:null;add('權值 50 跌破年線比例',10,bp==null?null:100-bp*1.4,bp==null?'—':Math.round(bp)+'%','≥30% 為位置訊號')}
  {const b=S.otcma&&num(S.otcma.p60);add('市場廣度（站上季線比例）',9,b==null?null:Math.min(100,b*1.6),b==null?'—':fmt(b,1)+'%','全市場個股站上季線的比例')}
  {const fs=n('fiStreak'),ff=n('fiFut');add('外資動向',7,fs==null?null:(fs>=3?80:fs>0?65:fs<=-5?20:fs<0?40:50)-(ff!=null&&ff<-60000?10:0),fs==null?'—':(fs<0?'連 '+(-fs)+' 賣':'連 '+fs+' 買')+(ff!=null?`・期貨淨 ${fmt(ff)} 口`:''),'現貨連續買賣超＋台指期淨部位')}
@@ -2130,7 +2132,7 @@ function lampGauge(k,v,r,s){const n=q=>num(v[q]),C=r.cond[k-1],H=i=>!!C[3][i][0]
   return down('加權距 5 年線',d,Math.max(60,(d||0)*1.1),s.near5,`標準：+${s.near5}% 以內`,'%',{f:pc,hit:H(0)})+up('權值股跌破年線',isNaN(tp)?null:tp,30,'標準：30% 以上','%',{hit:H(1)})+tag('櫃買 10 年線',H(2),H(2)?'已跌破':'未跌破','標準：跌破')+tag('加權 10 年線',!!S2,e==null?null:pc(e),'標準：跌破（強亮）',{st:1,gap:e==null?'':`還要跌 ${f1(e/(100+e)*100)}%`})}
  if(k===3){const m=n('maint');return down('融資維持率',m,180,s.m1,`標準：低於 ${s.m1}%`,'%',{hit:H(0),st:S2,more:m==null?'':(cfT(v,'maint')?`<span style="color:var(--warm)">${cfT(v,'maint').replace(/[（）]/g,'')}</span><br>`:'')+(S2?'已低於 140%，壓力極大（強亮）':H(0)?`再降 ${f1(m-140)} 個百分點，低於 140% 就變成強亮`:'低於 140% 會變成強亮')})}
  if(k===4){const x=n('vix');return up('美國 VIX',x,s.vix1,`標準：高於 ${s.vix1}`,'',{hit:H(0),st:S2,more:S2?'已高於 40（強亮）':H(0)?'高於 40 會變成強亮':''})+up('連續無觀察類股',r.noObs,s.noobs,`標準：連續 ${s.noobs} 天`,' 天',{hit:H(1)})+up('跌停家數',n('limitDown'),s.ld,`標準：${s.ld} 家以上`,' 家',{hit:H(2)})}
- const w=(S.usLv||[]).filter(x=>x>=2).length,g=x=>x?'-'+f1(x)+'%':'0%';
+ const w=(S.usLv||[]).filter(x=>x.q).length,g=x=>x?'-'+f1(x)+'%':'0%';
  return up('費半距近 3 月高點',n('soxdd'),s.sox,`標準：跌 ${s.sox}% 以上`,'%',{f:g,hit:H(0)})+up('S&amp;P 500 距高點',n('spxdd'),s.spx,`標準：跌 ${s.spx}% 以上`,'%',{f:g,hit:H(1)})+up('美股四大指數跌破季線',(S.usLv||[]).length?w:null,3,'標準：3 檔以上',' 檔',{hit:H(2)})+tag('國安基金',H(3),H(3)?'已進場':'未進場','標準：進場（強亮）',{st:1})}
 function renderToday(){
  const {v,src}=merged(),r=evaluate(v),s=set();
