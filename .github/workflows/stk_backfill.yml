@@ -16,7 +16,7 @@ jobs:
           path: /tmp/stkraw
           key: stkraw-x
           restore-keys: stkraw-
-      - run: timeout 4800 python3 -u tools/stk.py fetch fill
+      - run: timeout 4800 python3 -u tools/stk.py fetch fill || echo "時間到，先用已抓到的"
       - uses: actions/cache/save@v4
         if: always()
         with:

@@ -171,7 +171,7 @@ def fill():
         for i in range(k[0] + 20, k[-1]):
             if i not in s and bisect.bisect(k, i) - bisect.bisect(k, i - 120) > 95:
                 miss[days[i]] = miss.get(days[i], 0) + 1
-    need = {d for d, n in miss.items() if n > 15} | {d for d in days if '2020-03-25' <= d <= '2020-08-10'}
+    need = {d for d, n in miss.items() if n > (15 if d < '2022-01-01' else 40)} | {d for d in days if '2020-03-25' <= d <= '2020-08-10'}
     need |= {days[ix[d] - 1] for d in need if ix[d]}
     print('官方補日', len(need), flush=True)
     for d in sorted(need):
@@ -436,9 +436,9 @@ def meta():
     B = F.basic()
     I = rd('idx.json')
     now = set()
-    for d in I['d'][-5:]:
+    for d in I['d']:
         now |= set(rd('d/%s.json' % d)['s'])
-    if len(now) < 1500:  # 月初剛收檔時，用上個月補
+    if I['m']:  # 連上個月有成交的一起列，成交稀少的股票才不會忽有忽無
         now |= {c for k in range(SH) for c in rd('m/%s/%02d.json' % (I['m'][-1], k))['s']}
     old = (rd('meta.json') or {}).get('s') or {}
     R = json.load(open(os.path.join(F.FEED, 'rot.json'), encoding='utf-8'))
