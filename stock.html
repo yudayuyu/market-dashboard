@@ -73,13 +73,6 @@ input,select{background:#0b1433;border:1px solid var(--line);border-radius:8px;p
 </main>
 <script>
 (()=>{
-// ---------- 資料來源（換平台時只要改這裡）----------
-const BASE='data/stk/';
-const SRC={
- fresh:p=>fetch(BASE+p,{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(p+' '+r.status);return r.json()}),
- fixed:p=>fetch(BASE+p+'?r='+(I.rev||1),{cache:'force-cache'}).then(r=>r.ok?r.json():null), // 寫好就不變的檔案，瀏覽器可一直沿用
- lead:()=>fetch('data/feed/lead.json',{cache:'no-cache'}).then(r=>r.json())
-};
 const $=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt=(v,d=0)=>v==null?'—':v.toLocaleString('zh-TW',{minimumFractionDigits:d,maximumFractionDigits:d}),pr=v=>fmt(v,v<50?2:v<500?1:0),sg=(v,d=2)=>v==null?'—':(v>0?'+':'')+v.toFixed(d);
 const LS={g(k,d){try{return JSON.parse(localStorage.getItem('stk-'+k))??d}catch(e){return d}},s(k,v){try{localStorage.setItem('stk-'+k,JSON.stringify(v))}catch(e){}}};
@@ -89,7 +82,7 @@ const CAP=[['','全部'],['1000-','1,000 億以上'],['300-1000','300～1,000 �
 const SORT=[['cap','市值大→小'],['chg','漲幅高→低'],['chgd','跌幅大→小'],['amt','成交額大→小'],['vol','成交量大→小'],['rs','RS 高→低'],['r5','RS5 高→低'],['r20','RS20 高→低'],['hd','離一年高最近'],['code','股票代號']];
 const FD={q:'',fk:'',fc:'',fi:'',fg:'',ft:'',fs:'',fr:'',so:'cap'};let f={...FD,...LS.g('f',{}),q:''};
 const opt=(el,L,v)=>{el.innerHTML=L.map(([k,t])=>`<option value="${esc(k)}">${esc(t)}</option>`).join('');el.value=v;if(el.selectedIndex<0)el.selectedIndex=0};
-function setup(){
+function setup(){A.length=0;
  for(const [c,m] of Object.entries(M.s)){const q=Q.s[c]||[];A.push({c,n:m[0],o:m[1],i:m[2],cap:q[0]!=null&&m[3]?m[3]*q[0]/1e4:null,p:q[0],chg:q[1],vol:q[2],amt:q[3],rs:q[4],r5:q[5],r20:q[6],r60:q[7],hd:q[8]})}
  const by={};A.forEach(x=>by[x.i]=(by[x.i]||0)+1);
  opt($('#fk'),[['','全部'],['0',`上市（${A.filter(x=>!x.o).length}）`],['1',`上櫃（${A.filter(x=>x.o).length}）`]],f.fk);
@@ -110,7 +103,7 @@ let n=0;const cp=v=>v==null?'—':v>=1e4?(v/1e4).toFixed(2)+' 兆':fmt(v,v<10?1:
 function more(){if(n>=V.length)return;const h=V.slice(n,n+60).map(x=>`<button type="button" class="row ${x.c===cur?'on':''}" data-c="${x.c}"><span><b>${esc(x.n)}</b> <span class="mut">${x.c}</span><small>${esc(x.i)}・${cp(x.cap)}・量 ${x.vol==null?'—':x.vol>=1e4?(x.vol/1e4).toFixed(1)+' 萬張':fmt(x.vol)+' 張'}</small></span><span class="p">${x.p==null?'—':pr(x.p)}<small class="${x.chg>0?'up':x.chg<0?'dn':''}">${sg(x.chg)}%</small></span>${x.rs?`<span class="rs" style="color:${RC(x.rs)}">RS<br>${x.rs}</span>`:'<span></span>'}</button>`).join('');n+=60;$('#rows').insertAdjacentHTML('beforeend',h)}
 $('#rows').addEventListener('scroll',e=>{const r=e.target;if(r.scrollTop+r.clientHeight>r.scrollHeight-500)more()},{passive:true});
 $('#rows').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b){document.body.classList.add('v');open(b.dataset.c)}});
-let qt;$('#q').addEventListener('input',e=>{clearTimeout(qt);qt=setTimeout(()=>{f.q=e.target.value;apply()},120)});
+let qt;$('#q').addEventListener('input',e=>{const v=e.target.value;clearTimeout(qt);qt=setTimeout(()=>{f.q=v;apply()},120)});
 $('#q').addEventListener('keydown',e=>{if(e.key==='Enter'){f.q=e.target.value;apply();if(V[0]){document.body.classList.add('v');open(V[0].c);e.target.blur()}}});
 for(const k of ['fk','fc','fi','fg','ft','fs','fr','so'])$('#'+k).addEventListener('change',e=>{f[k]=e.target.value;if(k==='ft'){f.fs='';subs()}clearQ();apply()});
 const clearQ=()=>{f.q='';$('#q').value=''};
@@ -120,14 +113,19 @@ $('#back').onclick=()=>document.body.classList.remove('v');
 const step=d=>{const i=V.findIndex(x=>x.c===cur),j=i<0?0:i+d;if(V[j])open(V[j].c)};$('#pv').onclick=()=>step(-1);$('#nx').onclick=()=>step(1);
 $('#tags').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const {k,v,s}=b.dataset;f={...FD,so:f.so,[k]:v};if(s)f.fs=s;clearQ();for(const x in FD)if(x!=='q')$('#'+x).value=f[x];subs();apply();document.body.classList.remove('v')});
 // ---------- 讀一檔股票：先近期、再接歷史 ----------
-const mem={},get=p=>mem[p]||(mem[p]=SRC.fixed(p).catch(()=>{delete mem[p];return null}));
 const CRC=(()=>{const t=[];for(let i=0;i<256;i++){let c=i;for(let k=0;k<8;k++)c=c&1?0xEDB88320^c>>>1:c>>>1;t.push(c>>>0)}return s=>{let c=~0;for(const x of s)c=t[(c^x.charCodeAt(0))&255]^c>>>8;return(~c)>>>0}})();
 const day=(d,r)=>{const c=r[0];return{d,o:c+r[1],h:c+r[2],l:c+r[3],c,v:r[4],r:r[5]||null}};
-async function recent(c){const k=String(CRC(c)%I.sh).padStart(2,'0');const [m,d]=await Promise.all([Promise.all(I.m.map(x=>get(`m/${x}/${k}.json`))),Promise.all(I.d.map(x=>get(`d/${x}.json`)))]);const out=[];
- for(const o of m)if(o&&o.s[c])o.s[c].forEach((r,i)=>{if(r)out.push(day(o.d[i],r))});for(const o of d)if(o){if(o.tx)TX[o.d]=TX[o.d]||o.tx;if(o.s[c])out.push(day(o.d,o.s[c]))}return out}
-async function older(c){const [cal,h,...ys]=await Promise.all([get('h/cal.json'),get(`h/${c}.json`),...I.y.map(async y=>{const [k,v]=await Promise.all([get(`y/${y}/cal.json`),get(`y/${y}/${c}.json`)]);return k&&v?v.map((r,i)=>r&&day(k[i],r)).filter(Boolean):[]})]);const out=[];
- if(h&&cal){const x=new Set(h.x),q=h.f;let p=0,j=0;for(let i=h.s;j<h.n;i++){if(x.has(i))continue;p+=h.c[j];const cl=p*q;out.push({d:cal[i],o:cl+h.o[j]*q,h:cl+h.h[j]*q,l:cl+h.l[j]*q,c:cl,v:h.v[j],r:h.r[j]||null});j++}}
- return out.concat(...ys)}
+const unpack=(h,cal)=>{const out=[];if(!h||!cal)return out;const x=new Set(h.x),q=h.f;let p=0,j=0;for(let i=h.s;j<h.n;i++){if(x.has(i))continue;p+=h.c[j];const cl=p*q;out.push({d:cal[i],o:cl+h.o[j]*q,h:cl+h.h[j]*q,l:cl+h.l[j]*q,c:cl,v:h.v[j],r:h.r[j]||null});j++}return out};
+const rows=(ms,ds,c)=>{const out=[];for(const o of ms)if(o&&o.s[c])o.s[c].forEach((r,i)=>{if(r)out.push(day(o.d[i],r))});for(const o of ds)if(o){if(o.tx)TX[o.d]=TX[o.d]||o.tx;if(o.s[c])out.push(day(o.d,o.s[c]))}return out};
+/*SRC：資料來源，換平台時只換這一塊*/
+const SRC=(()=>{const B='data/stk/',mem={};
+ const fresh=p=>fetch(B+p,{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(p+' '+r.status);return r.json()});
+ // 寫好就不變的檔案，瀏覽器可一直沿用
+ const get=p=>mem[p]||(mem[p]=fetch(B+p+'?r='+(I.rev||1),{cache:'force-cache'}).then(r=>r.ok?r.json():null).catch(()=>{delete mem[p];return null}));
+ return{load:()=>Promise.all(['idx.json','meta.json','quote.json'].map(fresh)),lead:()=>fetch('data/feed/lead.json',{cache:'no-cache'}).then(r=>r.json()),
+  async recent(c){const k=String(CRC(c)%I.sh).padStart(2,'0'),[m,d]=await Promise.all([Promise.all(I.m.map(x=>get(`m/${x}/${k}.json`))),Promise.all(I.d.map(x=>get(`d/${x}.json`)))]);return rows(m,d,c)},
+  async older(c){const [cal,h,...ys]=await Promise.all([get('h/cal.json'),get(`h/${c}.json`),...I.y.map(async y=>{const [k,v]=await Promise.all([get(`y/${y}/cal.json`),get(`y/${y}/${c}.json`)]);return k&&v?v.map((r,i)=>r&&day(k[i],r)).filter(Boolean):[]})]);return unpack(h,cal).concat(...ys)}}})();
+/*SRC_END*/
 function adjust(c,B){for(const [t,k] of I.adj[c]||[])for(const b of B)if(b.d<t){b.o*=k;b.h*=k;b.l*=k;b.c*=k;b.v/=k}for(const b of B){b.o/=100;b.h/=100;b.l/=100;b.c/=100}return B}
 let cur=null,D=[],B=[],P=LS.g('p','d'),view=[0,0],hov=-1,seq=0,done=false;
 const MAS=[[5,'#eef1fb'],[10,'#f7e463'],[20,'#ff9f43'],[60,'#5aa9ff'],[200,'#c38bff'],[400,'#38d6a5'],[1000,'#ff6fb5']];let ON=new Set(LS.g('ma',MAS.map(x=>x[0])));
@@ -138,7 +136,7 @@ async function open(c){const id=++seq,x=A.find(a=>a.c===c);if(!x)return;cur=c;LS
  const T=[['fi',x.i,'產業'],...M.g.filter(g=>g[1].includes(c)).map(g=>['fg',g[0],'族群'])],th=[];for(const [n,s] of M.t)for(const [a,cs] of s)if(cs.includes(c)&&!th.some(z=>z[0]===n&&z[1]===a))th.push([n,a]);
  $('#tags').innerHTML=T.map(([k,v,t])=>`<button type="button" data-k="${k}" data-v="${esc(v)}"><span class="mut">${t}</span> ${esc(v)}</button>`).join('')+th.slice(0,10).map(([n,a])=>`<button type="button" data-k="ft" data-v="${esc(n)}" data-s="${esc(a)}"><span class="mut">題材</span> ${esc(n===a?n:n+'・'+a)}</button>`).join('');
  D=[];B=[];draw();$('#info').textContent='載入 K 線…';
- const h=older(c),a=await recent(c);if(id!==seq)return;D=adjust(c,a);agg(true);
+ const h=SRC.older(c),a=await SRC.recent(c);if(id!==seq)return;D=adjust(c,a);agg(true);
  const b=await h;if(id!==seq)return;D=adjust(c,b).concat(D);done=true;agg(true);if(!D.length)$('#info').textContent='這檔股票沒有 K 線資料。'}
 // ---------- 週期與均線 ----------
 const RN={d:20,w:10,m:10};let RM=LS.g('rm','line'); // RS 圖：line＝RS 線＋均線、rate＝評分
@@ -201,11 +199,12 @@ function win(){const N=B.length,w=$('#nw');w.style.width=`max(${(view[1]-view[0]
 addEventListener('keydown',e=>{if(/INPUT|SELECT/.test(e.target.tagName))return;if(e.key==='ArrowDown'){e.preventDefault();step(1)}if(e.key==='ArrowUp'){e.preventDefault();step(-1)}});
 new ResizeObserver(()=>{nav();draw()}).observe($('#cw'));
 // ---------- 啟動 ----------
-(async()=>{try{[I,M,Q]=await Promise.all(['idx.json','meta.json','quote.json'].map(SRC.fresh));setup();apply();
-  const c=new URLSearchParams(location.search).get('c')||LS.g('c','2330');
-  SRC.lead().then(L=>{L.d.forEach((d,i)=>{if(L.tx[i])TX[d]=L.tx[i]})}).catch(()=>{}).finally(()=>open(M.s[c]?c:V[0].c));
+async function boot(){try{const [i,m,q]=await SRC.load();if(Q&&Q.d===q.d&&I.d.length===i.d.length)return;I=i;M=m;Q=q;setup();apply();
+  const L=await SRC.lead().catch(()=>null);if(L)L.d.forEach((d,i)=>{if(L.tx[i])TX[d]=L.tx[i]});
+  const c=cur||new URLSearchParams(location.search).get('c')||LS.g('c','2330');open(M.s[c]?c:V[0].c);
   try{parent.postMessage({tab:'stock',upd:Q.d},'*')}catch(e){}
- }catch(e){console.error(e);$('#rows').innerHTML='<p class="mut" style="padding:14px">資料讀取失敗，請重新整理再試一次。</p>';$('#nm').textContent='讀取失敗'}})();
+ }catch(e){console.error(e);if(!A.length){$('#rows').innerHTML='<p class="mut" style="padding:14px">資料讀取失敗，請重新整理再試一次。</p>';$('#nm').textContent='讀取失敗'}}}
+boot();
 })();
 </script>
 </body></html>

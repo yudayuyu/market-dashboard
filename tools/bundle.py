@@ -120,6 +120,19 @@ def kpack():
         for j in range(SHARD):
             out['M-%s-%d' % (m, j)] = {'d': ds, 's': {c: [row(k, d) if d in k['ohlc'] else 0 for d in ds] for c, k in K.items() if sh[c] == j and any(d in k['ohlc'] for d in ds)}}
     out.update(breadth_parts())
+    try:  # 股票分頁：當月日檔、月檔、報價、索引（歷史在網頁檔案裡，不進資料庫）
+        import sys
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import claude_stk
+        out.update(claude_stk.parts())
+        for i in (old.get('h') or {}):  # 新月份還沒用到的日檔編號先留著，等當天再覆蓋
+            if i.startswith('S-d-') and i not in out and rd(i):
+                out[i] = rd(i)
+    except Exception as e:
+        print('股票分頁資料', repr(e)[:200])
+        for i in (old.get('h') or {}):
+            if i.startswith('S-') and rd(i):
+                out[i] = rd(i)
     h = {}
     for i, o in sorted(out.items()):
         t = dump(o)

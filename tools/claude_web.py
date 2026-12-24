@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """產生 Claude 版網頁：src/app.html ＋ breadth.html（廣度與維持率分頁）→ 單一 HTML。
 用法：python3 tools/claude_web.py 輸出路徑
+股票分頁取自 stock.html，歷史 K 線檔由 tools/claude_stk.py 產生。
 廣度分頁直接取自 breadth.html，放在 shadow DOM 裡，樣式與程式都不會互相干擾；要改就改 breadth.html。"""
 import json, os, re, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -66,6 +67,52 @@ A = one(A, "addEventListener('hashchange',route);", "addEventListener('hashchang
 tpl = '<style>' + css + '</style><div class="bdroot">' + html + '</div>'
 sec = '<style>@media(max-width:1100px){.bdl{display:none}}</style>\n<section class="view" id="v-breadth"><div id="bdhost"></div><template id="bdtpl">' + tpl + '</template></section>\n'
 A = one(A, '<section class="view" id="v-tw">', sec + '<section class="view" id="v-tw">')
+# ---------- 股票分頁（取自 stock.html，放在 shadow DOM）----------
+T = rd('stock.html')
+tc = re.search(r'<style>(.*?)</style>', T, re.S).group(1)
+th = re.search(r'<main>(.*?)</main>', T, re.S).group(1)
+tj = re.search(r'</main>\s*<script>(.*?)</script>', T, re.S).group(1)
+tc = one(tc, ':root{color-scheme', ':host{color-scheme')
+tc = one(tc, 'html,body{margin:0;height:100%}\n', '')
+tc = one(tc, 'body{background:#060b22;', ':host{display:block;position:relative;height:calc(100dvh - var(--hdh,60px) - var(--nvh,0px));background:#060b22;')
+tc = one(tc, 'main{height:100%;display:grid', '.stkm{height:100%;display:grid')
+tc = one(tc, 'main{display:block}', '.stkm{display:block}')
+tc = one(tc, 'position:fixed;inset:0;z-index:5', 'position:absolute;inset:0;z-index:2')
+tc = one(tc, 'body.v #C', '.v #C')
+tj = one(tj, 'const $=s=>document.querySelector(s)', 'const $=s=>root.querySelector(s)')
+tj = one(tj, "document.querySelectorAll('.row.on')", "root.querySelectorAll('.row.on')")
+tj = one(tj, 'document.querySelector(`.row', 'root.querySelector(`.row')
+tj = tj.replace('document.body.classList', "$('.stkm').classList")
+tj = one(tj, "addEventListener('keydown',e=>{if(/INPUT|SELECT/.test(e.target.tagName))return;", "addEventListener('keydown',e=>{if(!root.host.offsetWidth||document.querySelector('dialog[open]')||/INPUT|SELECT|TEXTAREA/.test(e.composedPath()[0].tagName))return;")
+i, j = tj.index('/*SRC'), tj.index('/*SRC_END*/')
+tj = tj[:i] + r'''/*SRC：Claude 版。2026/11 以前＝網頁附帶的檔案（不變）；之後＝資料庫 kline/S-*，每個交易日新增一份*/
+const SRC=(()=>{const mem={},DB=async()=>{let q;for(let i=0;i<60&&!(q=window.__bdDb&&window.__bdDb());i++)await new Promise(r=>setTimeout(r,250));if(!q)throw new Error('no db');return q};
+ const doc=async id=>{const s=await(await DB()).doc(id).get();return s.exists?s.data():null};
+ // 讀過的日檔、月檔存在瀏覽器（IndexedDB），下次只讀新的那一天
+ const idb=new Promise(r=>{try{const q=indexedDB.open('stk',1);q.onupgradeneeded=()=>q.result.createObjectStore('k');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch(e){r(null)}});
+ const kv=async(m,k,v)=>{const d=await idb;if(!d)return;return new Promise(r=>{try{const s=d.transaction('k',m).objectStore('k'),q=v===undefined?s.get(k):s.put(v,k);q.onsuccess=()=>r(q.result);q.onerror=()=>r()}catch(e){r()}})};
+ const keep=(key,id,ok,rev=I.rev)=>mem[key]||(mem[key]=(async()=>{const k=rev+'/'+key;let v=await kv('readonly',k);if(!v){v=await doc('kline/'+id);if(!v||!ok(v)){delete mem[key];return null}kv('readwrite',k,v)}return v})().catch(e=>{console.error(e);delete mem[key];return null}));
+ // 清掉用不到的舊檔
+ const tidy=async i=>{const d=await idb;if(!d)return;const ok=new Set(['meta'+i.mh,'quote'+i.qh,...i.d.map(x=>'d'+x)]);try{const s=d.transaction('k','readwrite').objectStore('k'),q=s.getAllKeys();q.onsuccess=()=>q.result.forEach(k=>{const n=String(k).slice(i.rev.length+1);if(!String(k).startsWith(i.rev+'/')||!ok.has(n)&&!i.m.some(m=>n.startsWith('m'+m)))s.delete(k)})}catch(e){}};
+ const file=p=>mem[p]||(mem[p]=fetch(p).then(r=>r.ok?r.json():null).catch(()=>{delete mem[p];return null}));
+ return{load:async()=>{const i=await doc('kline/S-idx');if(!i)throw new Error('stk');const [m,q]=await Promise.all([keep('meta'+i.mh,'S-meta',()=>true,i.rev),keep('quote'+i.qh,'S-quote',()=>true,i.rev)]);if(!m||!q)throw new Error('stk');tidy(i);return[i,m,q]},lead:()=>doc('feed/lead'),
+  async recent(c){const k=Math.floor(CRC(c)%40/4),[m,d]=await Promise.all([Promise.all(I.m.map(x=>keep(`m${x}-${k}`,`S-m-${x}-${k}`,()=>true))),Promise.all(I.d.map((x,i)=>keep('d'+x,'S-d-'+String(i).padStart(2,'0'),v=>v.d===x)))]);return rows(m,d,c)},
+  async older(c){const f=n=>file(`stk/${I.pack}/${n}.json`),[cal,p]=await Promise.all([f('cal'),f('P'+String(CRC(c)%I.pn).padStart(3,'0'))]);return p?unpack(p[c],cal):[]}}})();
+''' + tj[j:]
+tj = one(tj, "try{parent.postMessage({tab:'stock',upd:Q.d},'*')}catch(e){}", '')
+tj = one(tj, 'boot();\n', '''let at=0;window.__stk={show(){const h=document.querySelector('header'),n=document.querySelector('nav.tabs'),s=root.host.style;s.setProperty('--hdh',(h?h.offsetHeight:0)+'px');s.setProperty('--nvh',(n&&getComputedStyle(n).position==='fixed'?n.offsetHeight:0)+'px');if(Date.now()-at>6e5){at=Date.now();boot()}else{nav();draw()}}};
+''')
+assert tj.lstrip().startswith('(()=>{')
+tj = tj.replace('(()=>{', "(()=>{const root=document.getElementById('stkhost').attachShadow({mode:'open'});root.appendChild(document.getElementById('stktpl').content.cloneNode(true));", 1)
+A = one(A, '<a href="#right" data-v="right">', '<a href="#stock" data-v="stock">股票</a><a href="#right" data-v="right">')
+A = one(A, "'w50','hold'", "'w50','stock','hold'")
+A = one(A, "window.__bd.show()};", "window.__bd.show();if(location.hash==='#stock'&&window.__stk)window.__stk.show();const t=document.querySelector('nav.tabs a[aria-current]');if(t)t.parentNode.scrollLeft=t.offsetLeft-t.parentNode.clientWidth/2+t.offsetWidth/2};addEventListener('resize',()=>{if(location.hash==='#stock')window.__bdShow()});")
+sec = '''<style>#v-stock{margin:-16px}body:has(#v-stock.on){padding-bottom:0}
+@media(max-width:760px){nav.tabs{justify-content:flex-start;overflow-x:auto;scrollbar-width:none}nav.tabs::-webkit-scrollbar{display:none}nav.tabs a,nav.tabs a[data-v=today]{flex:1 0 auto;min-width:46px;padding-inline:6px}body:has(#v-stock.on) main{padding-bottom:0}}</style>
+<section class="view" id="v-stock"><div id="stkhost"></div><template id="stktpl"><style>''' + tc + '</style><div class="stkm">' + th + '</div></template></section>\n'
+A = one(A, '<section class="view" id="v-right">', sec + '<section class="view" id="v-right">')
+i = A.rindex('</body>')
+A = A[:i] + '<script>' + tj + '</script>\n' + A[i:]
 i = A.rindex('</body>')
 A = A[:i] + "<script>\nwindow.__bd=(()=>{const root=document.getElementById('bdhost').attachShadow({mode:'open'});root.appendChild(document.getElementById('bdtpl').content.cloneNode(true));\n" + js + "\n})();window.__bdShow();\n</script>\n" + A[i:]
 open(sys.argv[1], 'w', encoding='utf-8').write(A)
