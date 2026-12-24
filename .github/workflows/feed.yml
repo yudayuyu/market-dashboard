@@ -52,4 +52,17 @@ jobs:
           git add data/feed data/stk
           git diff --staged --quiet || git commit -m "更新非常態市場觀察資料"
           git reset -q --hard HEAD
-          for i in 1 2 3; do git pull --rebase origin main && git push && break; sleep 10; done
+          # 執行期間若有人改過同一份資料，以這次抓到的為準，再重新打包；存不進去就讓排程顯示失敗
+          ok=0
+          for i in 1 2 3; do
+            if git pull --rebase -X theirs origin main; then
+              python3 tools/bundle.py
+              git add data/feed
+              git diff --staged --quiet || git commit -m "重新打包"
+              if git push; then ok=1; break; fi
+            else
+              git rebase --abort || true
+            fi
+            sleep 10
+          done
+          [ "$ok" = 1 ]
