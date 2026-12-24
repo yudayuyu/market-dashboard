@@ -68,7 +68,7 @@ input,select{background:#0b1433;border:1px solid var(--line);border-radius:8px;p
  <div id="cw"><canvas id="cv" role="img" aria-label="K 線、均線、成交量與 RS"></canvas></div>
  <div id="nv"><canvas id="nc"></canvas><div id="nw"><i class="a"></i><i class="b"></i></div></div>
  <div id="nt"><span></span><span>拖中間＝移動　拖兩端＝放大縮小</span><span></span></div>
- <p class="nt">K 線紅漲綠跌，已調整股票分割與減資，現金股利不調整。均線依目前週期計算：日 K 為 5 日、10 日…，週 K 為 5 週、10 週…。<b>RS 評分</b>（橘線，1～99）＝近 5／20／60 日相對加權的表現在全市場的排名，80 表示贏過約 8 成股票。<b>相對加權</b>（藍綠線）往上＝比大盤強。題材分類來自櫃買中心產業價值鏈資訊平台。</p>
+ <p class="nt">K 線紅漲綠跌，已調整股票分割與減資，現金股利不調整。均線依目前週期計算：日 K 為 5 日、10 日…，週 K 為 5 週、10 週…。<b>RS 線</b>（藍綠）＝個股相對加權的累積漲跌，畫面最左邊為 0%，往上＝比大盤強；<b>紫色虛線</b>＝RS 線的均線（日 K 20 日、週 K 10 週、月 K 10 月）；<b>綠點</b>＝RS 線一年新高。按「RS 線 ⇄」可切換成 <b>RS 評分</b>（1～99，近 5／20／60 日相對加權表現的全市場排名）。題材分類來自櫃買中心產業價值鏈資訊平台。</p>
 </section>
 </main>
 <script>
@@ -141,18 +141,20 @@ async function open(c){const id=++seq,x=A.find(a=>a.c===c);if(!x)return;cur=c;LS
  const h=older(c),a=await recent(c);if(id!==seq)return;D=adjust(c,a);agg(true);
  const b=await h;if(id!==seq)return;D=adjust(c,b).concat(D);done=true;agg(true);if(!D.length)$('#info').textContent='這檔股票沒有 K 線資料。'}
 // ---------- 週期與均線 ----------
+const RN={d:20,w:10,m:10};let RM=LS.g('rm','line'); // RS 圖：line＝RS 線＋均線、rate＝評分
 function agg(reset){const key=P==='d'?null:P==='m'?d=>d.slice(0,7):d=>{const t=new Date(d+'T00:00:00Z');t.setUTCDate(t.getUTCDate()-(t.getUTCDay()+6)%7);return t.toISOString().slice(0,10)};
  if(!key)B=D.map(b=>({...b}));else{B=[];let g=null,k0;for(const b of D){const k=key(b.d);if(k!==k0){g={...b,s:b.d};B.push(g);k0=k}else{g.h=Math.max(g.h,b.h);g.l=Math.min(g.l,b.l);g.c=b.c;g.v+=b.v;g.d=b.d;g.r=b.r??g.r}}}
  const N=B.length;for(const [n] of MAS){let s=0;for(let i=0;i<N;i++){s+=B[i].c;if(i>=n)s-=B[i-n].c;B[i]['m'+n]=i>=n-1?s/n:null}}
  let t=null;const ks=Object.keys(TX).sort();let j=0;for(const b of B){while(j<ks.length&&ks[j]<=b.d)t=TX[ks[j++]];b.x=t?b.c/t:null}
+ {const n=RN[P],hw={d:250,w:52,m:12}[P];for(let i=0;i<N;i++){const q=B.slice(Math.max(0,i+1-n),i+1);B[i].xa=q.length===n&&q.every(z=>z.x!=null)?q.reduce((s,z)=>s+z.x,0)/n:null;B[i].xh=i>=20&&B[i].x!=null&&B[i].x>=Math.max(...B.slice(Math.max(0,i-hw+1),i+1).map(z=>z.x??0))*.9999}}
  let s=0;for(let i=0;i<N;i++){s+=B[i].v;if(i>=20)s-=B[i-20].v;B[i].va=i>=19?s/20:null}
  const def=P==='d'?(innerWidth<860?90:180):P==='w'?(innerWidth<860?80:156):N;
  if(reset)view=[Math.max(0,N-def),N];hov=-1;bars();nav();draw()}
 const RG={d:[['3月',63],['半年',126],['1年',245],['3年',735],['全部',1e9]],w:[['1年',52],['3年',156],['5年',260],['全部',1e9]],m:[['3年',36],['5年',60],['全部',1e9]]};
 function bars(){$('#per').innerHTML=[['d','日K'],['w','週K'],['m','月K']].map(([k,t])=>`<button type="button" data-p="${k}" class="${P===k?'on':''}">${t}</button>`).join('')+'<span class="sp"></span>'+RG[P].map(([t,n])=>`<button type="button" data-g="${n}">${t}</button>`).join('');
- const z=B.at(-1)||{},u={d:'日',w:'週',m:'月'}[P];$('#ma').innerHTML=MAS.map(([n,c])=>`<button type="button" data-m="${n}" style="--c:${c}" class="${ON.has(n)?'on':''}" aria-pressed="${ON.has(n)}">${n}${u} ${z['m'+n]==null?(done?'資料不足':'…'):pr(z['m'+n])}</button>`).join('')}
+ const z=B.at(-1)||{},u={d:'日',w:'週',m:'月'}[P];$('#ma').innerHTML=MAS.map(([n,c])=>`<button type="button" data-m="${n}" style="--c:${c}" class="${ON.has(n)?'on':''}" aria-pressed="${ON.has(n)}">${n}${u} ${z['m'+n]==null?(done?'資料不足':'…'):pr(z['m'+n])}</button>`).join('')+`<button type="button" data-rm="1" class="on" style="--c:#5fd4c4" title="切換下方 RS 圖">${RM==='rate'?'RS 評分':'RS 線'} ⇄</button>`}
 $('#per').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.p){P=b.dataset.p;LS.s('p',P);agg(true)}else set(+b.dataset.g,B.length)};
-$('#ma').onclick=e=>{const b=e.target.closest('button');if(!b)return;const m=+b.dataset.m;ON.has(m)?ON.delete(m):ON.add(m);LS.s('ma',[...ON]);bars();draw()};
+$('#ma').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.rm){RM=RM==='rate'?'line':'rate';LS.s('rm',RM);bars();draw();return}const m=+b.dataset.m;ON.has(m)?ON.delete(m):ON.add(m);LS.s('ma',[...ON]);bars();draw()};
 const MIN=15;function set(sp,end){const N=B.length;if(!N)return;sp=Math.max(Math.min(MIN,N),Math.min(N,Math.round(sp)));end=Math.max(sp,Math.min(N,Math.round(end)));view=[end-sp,end];draw()}
 // ---------- 繪圖 ----------
 const cv=$('#cv'),g=cv.getContext('2d');let G={};
@@ -173,11 +175,16 @@ function draw(){const r=fit(cv),W=r.width,H=r.height;if(!W)return;g.font='11px "
  // 量
  const vm=Math.max(...S.map(x=>x.v),1),YV=v=>y2+h2*(1-v/vm);txt('成交量',2,y2-3,'#9aa6cf');txt(vn(vm),W-PR+4,y2+8,'#9aa6cf');S.forEach((x,i)=>{g.fillStyle=x.c>=x.o?'rgba(255,90,95,.75)':'rgba(46,204,113,.75)';g.fillRect(X(a+i)-w/2,YV(x.v),w,Math.max(.5,y2+h2-YV(x.v)))});path(x=>x.va,YV,'#ffd98a',1.1);line(0,y2+h2,W-PR,y2+h2,'rgba(140,170,255,.25)');
  // RS
- const YR=v=>y3+h3*(1-v/100);txt('RS 評分',2,y3-3,'#ff9f43');txt('相對加權',56,y3-3,'#5fd4c4');for(const v of[20,50,80]){line(0,YR(v),W-PR,YR(v),v===80?'rgba(255,159,67,.45)':'rgba(140,170,255,.13)',v===80?[4,3]:null);txt(v,W-PR+4,YR(v)+4,'#9aa6cf')}
- const xs=S.map(x=>x.x).filter(v=>v!=null);if(xs.length>1){const xl=Math.min(...xs),xh=Math.max(...xs);path(x=>x.x,v=>y3+3+(h3-6)*(1-(v-xl)/(xh-xl||1)),'#5fd4c4',1.3)}path(x=>x.r,YR,'#ff9f43',1.6);
+ const xs=S.map(x=>x.x).filter(v=>v!=null),x0=xs[0]??null,U={d:'日',w:'週',m:'月'}[P];
+ if(RM==='rate'){const YR=v=>y3+h3*(1-v/100);txt('RS 評分（1～99）',2,y3-3,'#ff9f43');for(const v of[20,50,80]){line(0,YR(v),W-PR,YR(v),v===80?'rgba(255,159,67,.45)':'rgba(140,170,255,.13)',v===80?[4,3]:null);txt(v,W-PR+4,YR(v)+4,'#9aa6cf')}path(x=>x.r,YR,'#ff9f43',1.6)}
+ else if(x0!=null){const pc=v=>(v/x0-1)*100,al=S.flatMap(x=>[x.x,x.xa]).filter(v=>v!=null).map(pc),xl=Math.min(0,...al),xh=Math.max(0,...al),YX=v=>y3+4+(h3-8)*(1-(v-xl)/(xh-xl||1));
+  txt('RS 線',2,y3-3,'#5fd4c4');txt(`- - ${RN[P]} ${U}均線`,40,y3-3,'#b48cff');txt('● 一年新高',118,y3-3,'#2ecc71');
+  for(const v of[xl,0,xh])if(v===0||Math.abs(v)>(xh-xl)*.18){line(0,YX(v),W-PR,YX(v),v===0?'rgba(255,255,255,.35)':'rgba(140,170,255,.13)');txt(v===0?'0%':sg(v,Math.abs(v)<100?1:0)+'%',W-PR+4,YX(v)+4,v>0?'#ff7b7f':v<0?'#3ddc84':'#9aa6cf')}
+  path(x=>x.xa==null?null:pc(x.xa),YX,'#b48cff',1.3,[5,3]);path(x=>x.x==null?null:pc(x.x),YX,'#5fd4c4',1.8);
+  g.fillStyle='#2ecc71';S.forEach((x,k)=>{if(x.xh){g.beginPath();g.arc(X(a+k),YX(pc(x.x)),Math.min(3,Math.max(1.6,bw*.3)),0,7);g.fill()}})}
  // 游標
  const i=hov>=a&&hov<b?hov:b-1,x=B[i],p=B[i-1];if(hov>=a&&hov<b){line(X(i),0,X(i),H-ax,'rgba(255,255,255,.55)',[3,3]);line(0,Y(x.c),W-PR,Y(x.c),'rgba(255,255,255,.3)',[3,3])}
- const ch=p?(x.c/p.c-1)*100:null,x0=xs.length?S.find(q=>q.x!=null).x:null;$('#info').innerHTML=`<b>${P==='d'?x.d:P==='m'?x.d.slice(0,7):x.s+' 週'}</b>　開 ${pr(x.o)}　高 ${pr(x.h)}　低 ${pr(x.l)}　收 <b class="${ch>0?'up':ch<0?'dn':''}">${pr(x.c)}（${sg(ch)}%）</b><br>量 ${vn(x.v)}${x.va?`（均量 ${(x.v/x.va).toFixed(1)} 倍）`:''}　<span style="color:#ff9f43">RS ${x.r??'—'}</span>　<span style="color:#5fd4c4">相對加權 ${x.x!=null&&x0?sg((x.x/x0-1)*100,1)+'%':'—'}</span>`;
+ const ch=p?(x.c/p.c-1)*100:null,up=x.x!=null&&x.xa!=null?x.x>=x.xa:null;$('#info').innerHTML=`<b>${P==='d'?x.d:P==='m'?x.d.slice(0,7):x.s+' 週'}</b>　開 ${pr(x.o)}　高 ${pr(x.h)}　低 ${pr(x.l)}　收 <b class="${ch>0?'up':ch<0?'dn':''}">${pr(x.c)}（${sg(ch)}%）</b><br>量 ${vn(x.v)}${x.va?`（均量 ${(x.v/x.va).toFixed(1)} 倍）`:''}　<span style="color:#ff9f43">RS ${x.r??'—'}</span>　<span style="color:#5fd4c4">相對加權 ${x.x!=null&&x0?sg((x.x/x0-1)*100,1)+'%':'—'}</span>${up==null?'':`　<span class="${up?'up':'dn'}">RS 線在 ${RN[P]} ${U}均線${up?'上':'下'}</span>`}${x.xh?'　<span style="color:#2ecc71">● 一年新高</span>':''}`;
  win()}
 const vn=v=>v>=1e4?(v/1e4).toFixed(v>=1e5?0:1)+' 萬張':fmt(v)+' 張';
 function nav(){const c=$('#nc'),r=fit(c),x=c.getContext('2d'),N=B.length;if(!N||!r.width)return;const lo=Math.min(...B.map(b=>b.c)),hi=Math.max(...B.map(b=>b.c));x.beginPath();const s=Math.max(1,Math.floor(N/r.width));for(let i=0;i<N;i+=s)x.lineTo(i/(N-1||1)*r.width,r.height-4-(r.height-8)*(B[i].c-lo)/(hi-lo||1));x.strokeStyle='#7fb2ff';x.stroke();x.lineTo(r.width,r.height);x.lineTo(0,r.height);x.fillStyle='rgba(127,178,255,.18)';x.fill();const t=$('#nt').children;t[0].textContent=B[0].d.slice(0,7).replace('-','/');t[2].textContent=B[N-1].d.slice(0,7).replace('-','/')}
