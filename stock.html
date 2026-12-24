@@ -21,11 +21,12 @@ input,select{background:#0b1433;border:1px solid var(--line);border-radius:8px;p
 #cnt{font-size:13px;color:var(--mut);display:flex;justify-content:space-between;align-items:center;gap:8px}
 #rows{overflow:auto;flex:1;min-height:0}
 .row{display:grid;grid-template-columns:minmax(0,1fr) 5.6em 3.4em;gap:8px;align-items:center;width:100%;min-height:56px;padding:6px 12px;border:0;border-bottom:1px solid rgba(255,255,255,.07);border-radius:0;background:none;text-align:left;white-space:normal}
-.row:hover{background:rgba(255,255,255,.04)}.row.on{background:#1d2c63}
+.row:hover{background:rgba(255,255,255,.04)}.row.on{background:#1d2c63;color:var(--ink);font-weight:400;box-shadow:inset 3px 0 var(--acc)}
 .row b{font-size:15.5px}.row small{display:block;font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row .p{text-align:right;font-weight:700;line-height:1.3}.row .p small{font-weight:500}
 .rs{justify-self:end;font-size:12px;font-weight:700;border:1px solid;border-radius:6px;padding:1px 6px;text-align:center}
 #C{display:flex;flex-direction:column;height:100%;min-height:0;overflow:auto;padding:10px 14px 16px}
+#C>*{flex:none}#C>#cw{flex:1 0 auto}
 #hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}#hd h1{font-size:21px;margin:0}
 #px{font-size:21px;font-weight:700}
 #tags{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}#tags button{min-height:28px;padding:1px 9px;font-size:12.5px;border-radius:99px;color:#cfe0ff}
@@ -37,8 +38,8 @@ input,select{background:#0b1433;border:1px solid var(--line);border-radius:8px;p
 #nw{position:absolute;top:0;bottom:0;background:rgba(95,212,255,.16);border-block:2px solid #5fd4ff;cursor:grab}#nw i{position:absolute;top:0;bottom:0;width:13px;background:#5fd4ff;cursor:ew-resize}#nw i.a{left:0}#nw i.b{right:0}#nw i::after{content:"";position:absolute;inset:0 -12px}
 #nt{display:flex;justify-content:space-between;font-size:12px;color:var(--mut);margin-top:2px}
 .nt{font-size:12px;color:var(--mut);margin:8px 0 0}
-#back{display:none}
-@media(max-width:860px){main{display:block}#L{border:0}#C{position:fixed;inset:0;z-index:5;background:#0a1230;display:none;padding:8px 10px 14px}body.v #C{display:flex}#back{display:inline-block}#cw{min-height:400px}
+#back,#ftg{display:none}
+@media(max-width:860px){main{display:block}#L{border:0}#C{position:fixed;inset:0;z-index:5;background:#0a1230;display:none;padding:8px 10px 14px}body.v #C{display:flex}#back,#ftg{display:inline-block}#fx{display:none!important}.fo #fx{display:grid!important}#hd{flex-wrap:nowrap;gap:6px}#hd h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#px{white-space:nowrap}#hd button{padding:3px 10px}#back{font-size:20px;line-height:1}#tags{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;flex:none}#tags::-webkit-scrollbar{display:none}#tags button{flex:none}#info{font-size:12.5px}#cw{min-height:400px}
  #hd h1,#px{font-size:18px}.bar button{padding:3px 9px}}
 @media(max-width:420px){.bar button{font-size:13px;padding:3px 7px}}
 </style></head>
@@ -46,8 +47,8 @@ input,select{background:#0b1433;border:1px solid var(--line);border-radius:8px;p
 <main>
 <section id="L" aria-label="股票清單">
  <div id="F">
-  <input id="q" type="search" placeholder="輸入股票代號或名稱" autocomplete="off" aria-label="搜尋股票">
-  <div class="g">
+  <div style="display:flex;gap:8px"><input id="q" type="search" placeholder="輸入股票代號或名稱" autocomplete="off" aria-label="搜尋股票"><button type="button" id="ftg" aria-expanded="false">篩選</button></div>
+  <div class="g" id="fx">
    <label>類別<select id="fk"></select></label><label>市值<select id="fc"></select></label>
    <label>產業<select id="fi"></select></label><label>族群<select id="fg"></select></label>
    <label>題材<select id="ft"></select></label><label>題材細項<select id="fs"></select></label>
@@ -58,7 +59,7 @@ input,select{background:#0b1433;border:1px solid var(--line);border-radius:8px;p
  <div id="rows"></div>
 </section>
 <section id="C" aria-label="K 線圖">
- <div id="hd"><button type="button" id="back">‹ 清單</button><h1 id="nm">載入中…</h1><span id="px"></span><span style="flex:1"></span><button type="button" id="pv" aria-label="上一檔">▲</button><button type="button" id="nx" aria-label="下一檔">▼</button></div>
+ <div id="hd"><button type="button" id="back" aria-label="回到清單">‹</button><h1 id="nm">載入中…</h1><span id="px"></span><span style="flex:1"></span><button type="button" id="pv" aria-label="上一檔">▲</button><button type="button" id="nx" aria-label="下一檔">▼</button></div>
  <div id="sub" class="mut" style="font-size:13px"></div>
  <div id="tags"></div>
  <div class="bar" id="per"></div>
@@ -104,7 +105,7 @@ function apply(top=true){LS.s('f',f);let g=f.fg&&M.g.find(x=>x[0]===f.fg);g=g&&n
  const k=f.so,s=k==='chgd'?x=>-(x.chg??-1e9):x=>x[k]??-1e9;V.sort(k==='code'?(x,y)=>x.c<y.c?-1:1:k==='chgd'?(x,y)=>(x.chg??1e9)-(y.chg??1e9):(x,y)=>s(y)-s(x));
  if(q)V.sort((x,y)=>(y.c===q)-(x.c===q));
  $('#cnt span').textContent=q?`搜尋到 ${V.length} 檔（搜尋時不套用篩選）`:`${V.length}／${A.length} 檔・${Q.d}`;$('#clr').style.visibility=q||Object.keys(FD).some(k=>k!=='so'&&f[k])?'':'hidden';
- n=0;$('#rows').innerHTML='';if(top)$('#rows').scrollTop=0;more();if(!V.length)$('#rows').innerHTML='<p class="mut" style="padding:14px">沒有符合條件的股票。</p>'}
+ {const k=['fk','fc','fi','fg','ft','fr'].filter(x=>f[x]!=='').length;$('#ftg').textContent=k?`篩選 ${k}`:'篩選';$('#ftg').classList.toggle('on',!!k)}n=0;$('#rows').innerHTML='';if(top)$('#rows').scrollTop=0;more();if(!V.length)$('#rows').innerHTML='<p class="mut" style="padding:14px">沒有符合條件的股票。</p>'}
 let n=0;const cp=v=>v==null?'—':v>=1e4?(v/1e4).toFixed(2)+' 兆':fmt(v,v<10?1:0)+' 億';
 function more(){if(n>=V.length)return;const h=V.slice(n,n+60).map(x=>`<button type="button" class="row ${x.c===cur?'on':''}" data-c="${x.c}"><span><b>${esc(x.n)}</b> <span class="mut">${x.c}</span><small>${esc(x.i)}・${cp(x.cap)}・量 ${x.vol==null?'—':x.vol>=1e4?(x.vol/1e4).toFixed(1)+' 萬張':fmt(x.vol)+' 張'}</small></span><span class="p">${x.p==null?'—':pr(x.p)}<small class="${x.chg>0?'up':x.chg<0?'dn':''}">${sg(x.chg)}%</small></span>${x.rs?`<span class="rs" style="color:${RC(x.rs)}">RS<br>${x.rs}</span>`:'<span></span>'}</button>`).join('');n+=60;$('#rows').insertAdjacentHTML('beforeend',h)}
 $('#rows').addEventListener('scroll',e=>{const r=e.target;if(r.scrollTop+r.clientHeight>r.scrollHeight-500)more()},{passive:true});
@@ -113,6 +114,7 @@ let qt;$('#q').addEventListener('input',e=>{clearTimeout(qt);qt=setTimeout(()=>{
 $('#q').addEventListener('keydown',e=>{if(e.key==='Enter'){f.q=e.target.value;apply();if(V[0]){document.body.classList.add('v');open(V[0].c);e.target.blur()}}});
 for(const k of ['fk','fc','fi','fg','ft','fs','fr','so'])$('#'+k).addEventListener('change',e=>{f[k]=e.target.value;if(k==='ft'){f.fs='';subs()}clearQ();apply()});
 const clearQ=()=>{f.q='';$('#q').value=''};
+$('#ftg').onclick=()=>{const o=$('#L').classList.toggle('fo');$('#ftg').setAttribute('aria-expanded',o)};
 $('#clr').onclick=()=>{f={...FD,so:f.so};clearQ();for(const k in FD)if(k!=='q')$('#'+k).value=f[k];subs();apply()};
 $('#back').onclick=()=>document.body.classList.remove('v');
 const step=d=>{const i=V.findIndex(x=>x.c===cur),j=i<0?0:i+d;if(V[j])open(V[j].c)};$('#pv').onclick=()=>step(-1);$('#nx').onclick=()=>step(1);
@@ -133,8 +135,8 @@ async function open(c){const id=++seq,x=A.find(a=>a.c===c);if(!x)return;cur=c;LS
  document.querySelectorAll('.row.on').forEach(e=>e.classList.remove('on'));const r=document.querySelector(`.row[data-c="${c}"]`);if(r)r.classList.add('on');
  $('#nm').textContent=`${x.n} ${c}`;$('#px').innerHTML=x.p==null?'':`${pr(x.p)} <span class="${x.chg>0?'up':x.chg<0?'dn':''}" style="font-size:.8em">${sg(x.chg)}%</span>`;
  $('#sub').innerHTML=`${x.o?'上櫃':'上市'}・市值 ${cp(x.cap)}・成交 ${x.amt==null?'—':fmt(x.amt,x.amt<10?1:0)+' 億'}${x.rs?`・<b style="color:${RC(x.rs)}">RS ${x.rs}</b>（RS5 ${sg(x.r5,1)}／RS20 ${sg(x.r20,1)}／RS60 ${sg(x.r60,1)}）`:''}・離一年高 ${sg(x.hd,1)}%`;
- const T=[['fi',x.i,'產業'],...M.g.filter(g=>g[1].includes(c)).map(g=>['fg',g[0],'族群'])],th=[];for(const [n,s] of M.t)for(const [a,cs] of s)if(cs.includes(c))th.push([n,a]);
- $('#tags').innerHTML=T.map(([k,v,t])=>`<button type="button" data-k="${k}" data-v="${esc(v)}"><span class="mut">${t}</span> ${esc(v)}</button>`).join('')+th.slice(0,8).map(([n,a])=>`<button type="button" data-k="ft" data-v="${esc(n)}" data-s="${esc(a)}"><span class="mut">題材</span> ${esc(n===a?n:n+'・'+a)}</button>`).join('');
+ const T=[['fi',x.i,'產業'],...M.g.filter(g=>g[1].includes(c)).map(g=>['fg',g[0],'族群'])],th=[];for(const [n,s] of M.t)for(const [a,cs] of s)if(cs.includes(c)&&!th.some(z=>z[0]===n&&z[1]===a))th.push([n,a]);
+ $('#tags').innerHTML=T.map(([k,v,t])=>`<button type="button" data-k="${k}" data-v="${esc(v)}"><span class="mut">${t}</span> ${esc(v)}</button>`).join('')+th.slice(0,10).map(([n,a])=>`<button type="button" data-k="ft" data-v="${esc(n)}" data-s="${esc(a)}"><span class="mut">題材</span> ${esc(n===a?n:n+'・'+a)}</button>`).join('');
  D=[];B=[];draw();$('#info').textContent='載入 K 線…';
  const h=older(c),a=await recent(c);if(id!==seq)return;D=adjust(c,a);agg(true);
  const b=await h;if(id!==seq)return;D=adjust(c,b).concat(D);done=true;agg(true);if(!D.length)$('#info').textContent='這檔股票沒有 K 線資料。'}
