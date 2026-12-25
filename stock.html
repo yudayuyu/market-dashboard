@@ -127,6 +127,11 @@ const SRC=(()=>{const B='data/stk/',mem={};
   async older(c){const [cal,h,...ys]=await Promise.all([get('h/cal.json'),get(`h/${c}.json`),...I.y.map(async y=>{const [k,v]=await Promise.all([get(`y/${y}/cal.json`),get(`y/${y}/${c}.json`)]);return k&&v?v.map((r,i)=>r&&day(k[i],r)).filter(Boolean):[]})]);return unpack(h,cal).concat(...ys)}}})();
 /*SRC_END*/
 function adjust(c,B){for(const [t,k] of I.adj[c]||[])for(const b of B)if(b.d<t){b.o*=k;b.h*=k;b.l*=k;b.c*=k;b.v/=k}for(const b of B){b.o/=100;b.h/=100;b.l/=100;b.c/=100}return B}
+// 給其他分頁（持股、觀察類股…）用：K 線包沒收錄的個股，改讀這裡的全市場日 K，回傳近 500 根
+let kAt=0;async function kline(c){if(!I.d||Date.now()-kAt>6e5){const r=await SRC.load();I=r[0];M=M||r[1];kAt=Date.now()}
+ const [a,b]=await Promise.all([SRC.older(c),SRC.recent(c)]),L=adjust(c,a.concat(b)).slice(-500);if(!L.length)return null;
+ const r=x=>+x.toFixed(2),o={sym:c,name:M&&M.s[c]?M.s[c][0]:'',closes:{},ohlc:{},vol:{},rs:{}};for(const x of L){o.closes[x.d]=r(x.c);o.ohlc[x.d]=[x.o,x.h,x.l,x.c].map(r);o.vol[x.d]=x.v;if(x.r)o.rs[x.d]=x.r}
+ if(!Object.keys(o.rs).length)delete o.rs;return o}
 let cur=null,D=[],B=[],P=LS.g('p','d'),view=[0,0],hov=-1,seq=0,done=false;
 const MAS=[[5,'#eef1fb'],[10,'#f7e463'],[20,'#ff9f43'],[60,'#5aa9ff'],[200,'#c38bff'],[400,'#38d6a5'],[1000,'#ff6fb5']];let ON=new Set(LS.g('ma',MAS.map(x=>x[0])));
 async function open(c){const id=++seq,x=A.find(a=>a.c===c);if(!x)return;cur=c;LS.s('c',c);done=false;

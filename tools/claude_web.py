@@ -100,7 +100,7 @@ const SRC=(()=>{const mem={},DB=async()=>{let q;for(let i=0;i<60&&!(q=window.__b
   async older(c){const f=n=>file(`stk/${I.pack}/${n}.json`),[cal,p]=await Promise.all([f('cal'),f('P'+String(CRC(c)%I.pn).padStart(3,'0'))]);return p?unpack(p[c],cal):[]}}})();
 ''' + tj[j:]
 tj = one(tj, "try{parent.postMessage({tab:'stock',upd:Q.d},'*')}catch(e){}", '')
-tj = one(tj, 'boot();\n', '''let at=0;window.__stk={show(){const h=document.querySelector('header'),n=document.querySelector('nav.tabs'),s=root.host.style;s.setProperty('--hdh',(h?h.offsetHeight:0)+'px');s.setProperty('--nvh',(n&&getComputedStyle(n).position==='fixed'?n.offsetHeight:0)+'px');if(Date.now()-at>6e5){at=Date.now();boot()}else{nav();draw()}}};
+tj = one(tj, 'boot();\n', '''let at=0;window.__stk={kline,show(){const h=document.querySelector('header'),n=document.querySelector('nav.tabs'),s=root.host.style;s.setProperty('--hdh',(h?h.offsetHeight:0)+'px');s.setProperty('--nvh',(n&&getComputedStyle(n).position==='fixed'?n.offsetHeight:0)+'px');if(Date.now()-at>6e5){at=Date.now();boot()}else{nav();draw()}}};
 ''')
 assert tj.lstrip().startswith('(()=>{')
 tj = tj.replace('(()=>{', "(()=>{const root=document.getElementById('stkhost').attachShadow({mode:'open'});root.appendChild(document.getElementById('stktpl').content.cloneNode(true));", 1)
