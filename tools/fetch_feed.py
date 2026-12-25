@@ -1580,6 +1580,65 @@ def klines():
     LOG['note'].append('日 K 更新 %d 檔%s' % (n, '；失敗 ' + ','.join(bad[:20]) if bad else ''))
 
 
+def etf_events(a, b):
+    """官方 ETF 分割、反分割：{代號: [[恢復買賣日, 倍數＝參考價÷停止買賣前收盤]]}"""
+    out = {}
+    j = get('https://www.twse.com.tw/rwd/zh/split/TWTCAU?startDate=%s&endDate=%s&response=json' % (a.replace('-', ''), b.replace('-', '')), gap=3)
+    k = get('https://www.tpex.org.tw/www/zh-tw/bulletin/etfSplitRslt?startDate=%s&endDate=%s&response=json' % (a.replace('-', '%2F'), b.replace('-', '%2F')), gap=3)
+    for rows, i in ((j.get('data') or [], 4), (((k.get('tables') or [{}])[0]).get('data') or [], 3)):
+        for r in rows:
+            n = re.sub(r'\D', '', str(r[0]))
+            p0, p1 = num(r[i]), num(r[i + 1])
+            if len(n) == 7 and p0 and p1:
+                out.setdefault(str(r[1]).strip(), []).append(['%d-%s-%s' % (int(n[:3]) + 1911, n[3:5], n[5:]), round(p1 / p0, 6)])
+    return out
+
+
+@step('ETF 日 K（鉅亨網）')
+def etf_klines(minutes=12):
+    """全部上市、上櫃 ETF（代號 00 開頭）的日 K，存成和個股一樣的檔案；已有最新一天的不重抓"""
+    E = load('_etf') or {}
+    N = dict(E.get('n') or {})
+    codes = set(E['d'][max(E['d'])]) if E.get('d') else set()
+    days = sorted(load('px-TAIEX')['closes'])
+    for d in days[:-6:-1]:  # 上櫃 ETF 名單：最近一個有資料的交易日
+        j = get('https://www.tpex.org.tw/www/zh-tw/afterTrading/otc?date=%s&type=EW&response=json' % d.replace('-', '%2F'), gap=3)
+        L = [r for r in ((j.get('tables') or [{}])[0]).get('data') or [] if re.match(r'^00\d{2,4}[A-Z]?$', str(r[0]).strip())]
+        if L:
+            for r in L:
+                codes.add(str(r[0]).strip())
+                N[str(r[0]).strip()] = str(r[1]).strip()
+            break
+    A, new = adj_events(), 0
+    for c, ev in etf_events((TODAY - timedelta(days=760)).isoformat(), TODAY.isoformat()).items():
+        for t, f in ev:
+            if t not in [x[0] for x in A.get(c, [])]:
+                A.setdefault(c, []).append([t, f])
+                new += 1
+    if new:
+        save('_adj', A)
+    t0, n, skip, bad = time.time(), 0, 0, []
+    for c in sorted(codes):
+        p = os.path.join(KDIR, c + '.json')
+        have = khas(c)
+        if have and max(json.load(open(p, encoding='utf-8'))['ohlc']) >= days[-1]:
+            skip += 1
+            continue
+        if time.time() - t0 > minutes * 60:
+            bad.append('時間到，其餘下次補')
+            break
+        try:
+            rows = kfetch('TWS:%s:STOCK' % c, 30 if have else 730)
+            if rows:
+                ksave(c, c, N.get(c, ''), rows)
+                n += 1
+            else:
+                bad.append(c)
+        except Exception:
+            bad.append(c)
+    LOG['note'].append('ETF 日 K 更新 %d 檔、已是最新 %d 檔、分割 %d 筆%s' % (n, skip, new, '；失敗 ' + ','.join(bad[:20]) if bad else ''))
+
+
 def stk_days(n=30):
     """股票分頁的官方每日 K（data/stk/d、m）最近 n 天：{日期: {代號: [開,高,低,收,量]}}（已還原）"""
     S, out = os.path.join(ROOT, 'data', 'stk'), {}
@@ -2126,6 +2185,7 @@ def main():
     flow()
     bk_weekly()
     klines()
+    etf_klines()
     ksync()
     rs_history()
     rv_create()
