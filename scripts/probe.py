@@ -1,46 +1,25 @@
-import urllib.request, json, time
+"""一次性檢查：鉅亨網有沒有 ETF（上市、上櫃）的日 K，以及櫃買每日行情裡的 ETF 代號。"""
+import os, sys, re, json
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools'))
+import fetch_feed as F
 
-UA = {"User-Agent": "Mozilla/5.0"}
-
-def get(url):
-    req = urllib.request.Request(url, headers=UA)
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return json.loads(r.read().decode("utf-8", "replace"))
-
-def show_tables(j, rows=6):
-    print("頂層欄位:", list(j.keys()))
-    for i, t in enumerate(j.get("tables", [])):
-        d = t.get("data") or []
-        print("表%d 標題=%s 筆數=%d 欄位鍵=%s" % (i, t.get("title"), len(d), list(t.keys())))
-        if t.get("fields"):
-            print("  欄位:", t["fields"])
-        for r in d[:rows]:
-            print("  ", r)
-        for k, v in t.items():
-            if k not in ("data", "fields", "title"):
-                print("  [%s]" % k, str(v)[:300])
-
-TESTS = [
-    ("證交所 信用交易統計 2026-12-09",
-     "https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?date=20261209&selectType=MS&response=json", 6),
-    ("證交所 信用交易統計 2022-08-23",
-     "https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?date=20220823&selectType=MS&response=json", 6),
-    ("櫃買 融資融券 結構 115/12/09",
-     "https://www.tpex.org.tw/web/stock/margin_trading/margin_balance/margin_bal_result.php?l=zh-tw&o=json&d=115/12/09", 0),
-    ("櫃買 融資融券 新站候選 2026/12/09",
-     "https://www.tpex.org.tw/www/zh-tw/margin/balance?date=2026%2F12%2F09&id=&response=json", 0),
-]
-
-for name, url, rows in TESTS:
-    print("=" * 60)
-    print(name)
+E = F.load('_etf')['d']
+last = E[max(E)]
+for c in ('0050', '0056', '00878', '00919', '00631L', '00400A', '00679B', '00937B', '006208', '006201'):
     try:
-        j = get(url)
-        show_tables(j, rows)
-        if "SUMMARY" in name or rows == 0:
-            for t in j.get("tables", []):
-                d = t.get("data") or []
-                print("  最後 3 筆:", d[-3:])
+        r = F.kfetch('TWS:%s:STOCK' % c, 730)
+        k = sorted(r)
+        print(c, len(k), k[0] if k else '', k[-1] if k else '', r[k[-1]] if k else '', '證交所', last.get(c))
+        for a, b in zip(k, k[1:]):
+            if not .7 < r[b][3] / r[a][3] < 1.4:
+                print('   跳價', a, r[a][3], b, r[b][3])
     except Exception as e:
-        print("失敗:", repr(e))
-    time.sleep(6)
+        print(c, repr(e))
+for u in ('https://www.tpex.org.tw/www/zh-tw/afterTrading/otc?date=2026%2F12%2F24&type=EW&response=json', 'https://www.tpex.org.tw/www/zh-tw/afterTrading/otc?date=2026%2F12%2F24&type=AL&response=json'):
+    try:
+        j = F.get(u)
+        for t in j.get('tables') or []:
+            d = [x for x in t.get('data') or [] if re.match(r'^00', str(x[0]).strip())]
+            print(u[-24:], t.get('title'), t.get('fields'), len(t.get('data') or []), 'ETF', len(d), d[:2])
+    except Exception as e:
+        print(u, repr(e))
