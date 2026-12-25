@@ -518,12 +518,19 @@ async function loadPack(id){
  const docs=await Promise.all([w[0],...KIX.m.map(m=>'M-'+m+'-'+w[1])].map(kDoc)),o={sym:id,name:'',closes:{},ohlc:{},vol:{},rs:{}};
  docs.forEach((D,i)=>{if(!D||!D.s)return;const e=D.s[id];if(!e)return;const a=i?e:e.r;if(!i)o.name=e.n;D.d.forEach((d,j)=>{const r=a[j];if(!r)return;o.ohlc[d]=r.slice(0,4);o.closes[d]=r[3];if(r[4]!=null)o.vol[d]=r[4];if(r[5]!=null)o.rs[d]=r[5]})});
  if(!Object.keys(o.rs).length)delete o.rs;return Object.keys(o.closes).length?o:null}
+// 上市、上櫃 ETF 日 K：網頁附帶的檔案（tools/etf_pack.py 產生），K 線包還沒收錄時用
+const EK={};async function loadEtf(id){if(!/^00\d{2,4}[A-Z]?$/.test(id))return null;let h=0;for(const x of id)h=(h*31+x.charCodeAt(0))%16;
+ const D=await(EK[h]||(EK[h]=fetch('stk/etf/E'+h+'.json').then(r=>{if(!r.ok)throw new Error('etf '+r.status);return r.json()}).catch(e=>{delete EK[h];throw e}))),e=D.s[id];if(!e)return null;
+ const o={sym:id,name:e.n,closes:{},ohlc:{},vol:{}};e.r.forEach((r,i)=>{if(!r)return;const d=D.d[i];o.ohlc[d]=r.slice(0,4);o.closes[d]=r[3];if(r[4]!=null)o.vol[d]=r[4]});return o}
 async function loadK(id){if(KC[id]&&Date.now()-KC[id].__t<6e5)return KC[id];let o=null;
  try{if(window.__GH){const r=await fetch('data/feed/kline/'+encodeURIComponent(id)+'.json?v='+(window.FEED_UPD||''));if(r.ok)o=await r.json()}
-  else if(typeof db!=='undefined'&&db){o=await loadPack(id);if(!o&&/^[0-9A-Z]+$/.test(id)){const sn=await db.doc('kline/p-'+id).get();if(sn.exists)o=sn.data()}}}catch(e){console.error(e)}
+  else if(typeof db!=='undefined'&&db){
+   // 依序找：K 線包 → 股票分頁的全市場日 K → ETF 檔 → 個人補的 K 線；前一個讀取失敗就試下一個
+   const L=[()=>loadPack(id),()=>/^[1-9]\d{3}$/.test(id)&&window.__stk?window.__stk.kline(id):null,()=>loadEtf(id),async()=>{if(!/^[0-9A-Z]+$/.test(id))return null;const sn=await db.doc('kline/p-'+id).get();return sn.exists?sn.data():null}];
+   for(const f of L){try{o=await f()}catch(e){console.error(e)}if(o&&o.closes)break}}}catch(e){console.error(e)}
  if(o&&o.closes){Object.defineProperty(o,'__t',{value:Date.now()});KC[id]=o}return o&&o.closes?o:null}
 function kMsg(t){$('#k-title').textContent=t;$('#kdlg .seg').innerHTML='';$('#k-body').innerHTML='<p class="note" style="padding:20px">'+esc(t)+'</p>';if(!$('#kdlg').open)$('#kdlg').showModal()}
-async function openStockK(code,name){kMsg('載入 '+name+' K 線…');const o=await loadK(code);if(!o){kMsg(name+' '+code+'：K 線資料還沒建立，下次自動更新後就有。');return}
+async function openStockK(code,name){code=cleanCode(code);kMsg('載入 '+name+' K 線…');const o=await loadK(code);if(!o){kMsg(name+' '+code+'：K 線資料還沒建立，下次自動更新後就有。');return}
  const sym='K'+code;S.px[sym]={sym,name,closes:o.closes,ohlc:o.ohlc,vol:o.vol||null,rsh:o.rs||null};KSYM=sym;KNM=(name||o.name||'')+' '+code;KMODE='d';openK()}
 async function openSecK(n){kMsg('載入 '+n+' 類股 K 線…');const o=await loadK('SEC'+String(KSECN[n]).padStart(2,'0'));if(!o){kMsg(n+'：K 線資料還沒建立。');return}
  const sym='Q'+n;S.px[sym]={sym,name:n,closes:o.closes,ohlc:o.ohlc,vol:o.vol||null};KSYM=sym;KNM=n+' 類股指數';KMODE='d';openK()}

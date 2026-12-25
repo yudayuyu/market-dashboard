@@ -1,14 +1,8 @@
 name: probe
 on: workflow_dispatch
-permissions:
-  contents: write
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - run: |
-          python3 -c "import sys,json;sys.path.insert(0,'tools');import fetch_feed as F;F.etf_klines(20);print(json.dumps(F.LOG,ensure_ascii=False))"
-          git config user.name "github-actions"; git config user.email "actions@users.noreply.github.com"
-          git add data/feed/kline data/feed/_adj.json; git commit -qm "ETF 日 K 首次回補"; git pull --rebase; git push
+      - run: python3 scripts/probe.py
