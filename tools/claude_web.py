@@ -51,7 +51,7 @@ async function loadData(){
   if(days.length<30)throw new Error('empty');
   at=Date.now();
   if(n&&D[n-1].t===days[days.length-1].t)return;
-  calcMom(days);calcBoil(days);D=days.filter(x=>x.t>=SHOW_FROM);IS_DEMO=false;n=D.length;
+  calcMom(days);calcIce(days);D=days.filter(x=>x.t>=SHOW_FROM);IS_DEMO=false;n=D.length;
   $('#mkbar').style.display=D[n-1].u1!=null?'':'none';
   $('.sub').textContent='資料至 '+D[n-1].t+'｜來源：證交所、櫃買中心公開資料（由 GitHub 版同步）';
   summary();setView(n-252,n);fit();
