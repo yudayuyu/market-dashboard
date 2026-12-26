@@ -1,46 +1,52 @@
-import urllib.request, json, time
+"""回測用長期資料：一次性抓取，寫到 backtest/raw/。只在研究分支執行。"""
+import gzip, json, os, time, urllib.request, urllib.parse
+from datetime import datetime, timezone, timedelta
 
 UA = {"User-Agent": "Mozilla/5.0"}
+OUT = "backtest/raw"
+os.makedirs(OUT, exist_ok=True)
+
 
 def get(url):
-    req = urllib.request.Request(url, headers=UA)
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return json.loads(r.read().decode("utf-8", "replace"))
+    for k in range(4):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
+                return json.loads(r.read().decode("utf-8", "replace"))
+        except Exception as e:
+            print("重試", k, url[:90], repr(e)[:150], flush=True)
+            time.sleep(5 + 15 * k)
 
-def show_tables(j, rows=6):
-    print("頂層欄位:", list(j.keys()))
-    for i, t in enumerate(j.get("tables", [])):
-        d = t.get("data") or []
-        print("表%d 標題=%s 筆數=%d 欄位鍵=%s" % (i, t.get("title"), len(d), list(t.keys())))
-        if t.get("fields"):
-            print("  欄位:", t["fields"])
-        for r in d[:rows]:
-            print("  ", r)
-        for k, v in t.items():
-            if k not in ("data", "fields", "title"):
-                print("  [%s]" % k, str(v)[:300])
 
-TESTS = [
-    ("證交所 信用交易統計 2026-12-09",
-     "https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?date=20261209&selectType=MS&response=json", 6),
-    ("證交所 信用交易統計 2022-08-23",
-     "https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?date=20220823&selectType=MS&response=json", 6),
-    ("櫃買 融資融券 結構 115/12/09",
-     "https://www.tpex.org.tw/web/stock/margin_trading/margin_balance/margin_bal_result.php?l=zh-tw&o=json&d=115/12/09", 0),
-    ("櫃買 融資融券 新站候選 2026/12/09",
-     "https://www.tpex.org.tw/www/zh-tw/margin/balance?date=2026%2F12%2F09&id=&response=json", 0),
-]
+def save(name, o):
+    with gzip.open(f"{OUT}/{name}.json.gz", "wt", encoding="utf-8") as f:
+        json.dump(o, f, ensure_ascii=False, separators=(",", ":"))
 
-for name, url, rows in TESTS:
-    print("=" * 60)
-    print(name)
+
+for name, sym in [("TWII", "^TWII"), ("TWOII", "^TWOII"), ("VIX", "^VIX"), ("SOX", "^SOX"), ("SPX", "^GSPC"),
+                  ("IXIC", "^IXIC"), ("DJI", "^DJI"), ("0050", "0050.TW"), ("00631L", "00631L.TW")]:
+    j = get("https://query1.finance.yahoo.com/v8/finance/chart/%s?period1=820454400&period2=%d&interval=1d&events=div%%2Csplit"
+            % (urllib.parse.quote(sym), int(time.time())))
     try:
-        j = get(url)
-        show_tables(j, rows)
-        if "SUMMARY" in name or rows == 0:
-            for t in j.get("tables", []):
-                d = t.get("data") or []
-                print("  最後 3 筆:", d[-3:])
+        r = j["chart"]["result"][0]
+        off = r["meta"].get("gmtoffset", 0)
+        q = r["indicators"]["quote"][0]
+        adj = (r["indicators"].get("adjclose") or [{}])[0].get("adjclose")
+        rows = [[datetime.fromtimestamp(t + off, timezone.utc).date().isoformat(), q["open"][i], q["high"][i], q["low"][i],
+                 q["close"][i], q["volume"][i], adj[i] if adj else None] for i, t in enumerate(r["timestamp"])]
+        save(name, rows)
+        print(name, len(rows), rows[0][0], rows[-1], flush=True)
     except Exception as e:
-        print("失敗:", repr(e))
-    time.sleep(6)
+        print(name, "失敗", repr(e)[:200], str(j)[:200], flush=True)
+    time.sleep(2)
+
+FM = "https://api.finmindtrade.com/api/v4/data?dataset=%s&start_date=%s"
+for name, ds, start in [("fm_margin", "TaiwanStockTotalMarginPurchaseShortSale", "2001-01-01"),
+                        ("fm_inst", "TaiwanStockTotalInstitutionalInvestors", "2004-01-01"),
+                        ("fm_taiex", "TaiwanStockPrice&data_id=TAIEX", "2000-01-01"),
+                        ("fm_tpex", "TaiwanStockPrice&data_id=TPEx", "2000-01-01")]:
+    j = get(FM % (ds, start)) or {}
+    d = j.get("data") or []
+    print(name, len(d), d[:1], d[-1:], j.get("msg"), flush=True)
+    if d:
+        save(name, d)
+    time.sleep(3)
