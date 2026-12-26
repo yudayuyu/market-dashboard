@@ -1,20 +1,46 @@
-import json, urllib.request, urllib.parse, re, time
-UA = {"User-Agent": "market-dashboard (github actions)"}
-def raw(u):
+import urllib.request, json, time
+
+UA = {"User-Agent": "Mozilla/5.0"}
+
+def get(url):
+    req = urllib.request.Request(url, headers=UA)
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return json.loads(r.read().decode("utf-8", "replace"))
+
+def show_tables(j, rows=6):
+    print("頂層欄位:", list(j.keys()))
+    for i, t in enumerate(j.get("tables", [])):
+        d = t.get("data") or []
+        print("表%d 標題=%s 筆數=%d 欄位鍵=%s" % (i, t.get("title"), len(d), list(t.keys())))
+        if t.get("fields"):
+            print("  欄位:", t["fields"])
+        for r in d[:rows]:
+            print("  ", r)
+        for k, v in t.items():
+            if k not in ("data", "fields", "title"):
+                print("  [%s]" % k, str(v)[:300])
+
+TESTS = [
+    ("證交所 信用交易統計 2026-12-09",
+     "https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?date=20261209&selectType=MS&response=json", 6),
+    ("證交所 信用交易統計 2022-08-23",
+     "https://www.twse.com.tw/rwd/zh/marginTrading/MI_MARGN?date=20220823&selectType=MS&response=json", 6),
+    ("櫃買 融資融券 結構 115/12/09",
+     "https://www.tpex.org.tw/web/stock/margin_trading/margin_balance/margin_bal_result.php?l=zh-tw&o=json&d=115/12/09", 0),
+    ("櫃買 融資融券 新站候選 2026/12/09",
+     "https://www.tpex.org.tw/www/zh-tw/margin/balance?date=2026%2F12%2F09&id=&response=json", 0),
+]
+
+for name, url, rows in TESTS:
+    print("=" * 60)
+    print(name)
     try:
-        with urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=30) as r: return r.status, r.read().decode("utf-8", "replace")
+        j = get(url)
+        show_tables(j, rows)
+        if "SUMMARY" in name or rows == 0:
+            for t in j.get("tables", []):
+                d = t.get("data") or []
+                print("  最後 3 筆:", d[-3:])
     except Exception as e:
-        return repr(e)[:80], getattr(e, "read", lambda: b"")()[:300].decode("utf-8", "replace")
-s, t = raw("https://cdn.cboe.com/api/global/us_indices/definitions/all_indices.json")
-print("RES cboe", s, len(t))
-try:
-    for x in json.loads(t):
-        if re.search("taiwan|taifex|taiex|TWN|TWVIX", json.dumps(x), re.I): print("RES hit", json.dumps(x)[:600])
-except Exception as e: print("RES", repr(e), t[:200])
-for k in ("VIXTWN", "TWVIX", "VIXTW"):
-    s, t = raw("https://cdn.cboe.com/api/global/delayed_quotes/quotes/_%s.json" % k); print("RES cboeq", k, s, t[:500].replace("\n", " "))
-s, t = raw("https://www.cboe.com/robots.txt"); print("RES robots", s, t[:600].replace("\n", " / "))
-s, t = raw("https://api.finmindtrade.com/api/v4/data?dataset=TaiwanOptionVix&start_date=2026-12-21&end_date=2026-12-24"); print("RES finmind", s, t[:400])
-for k in ("TWS:VIX:INDEX", "TWS:VIXTWN:INDEX", "TWF:VIX:INDEX", "TWF:VIXTWN:INDEX"):
-    n = int(time.time()); s, t = raw("https://ws.api.cnyes.com/ws/api/v1/charting/history?resolution=D&symbol=%s&from=%d&to=%d" % (k, n, n - 20 * 86400)); print("RES cnyes", k, s, t[:250])
-s, t = raw("https://data.gov.tw/api/front/dataset/list?" + urllib.parse.urlencode({"q": "波動率指數"})); print("RES gov", s, t[:400])
+        print("失敗:", repr(e))
+    time.sleep(6)
