@@ -80,6 +80,7 @@ code{background:var(--grid);padding:1px 5px;border-radius:4px;font-size:.82rem;w
 
 <details><summary>這張圖怎麼看</summary>
 <p>第一格是加權指數日 K 線，紅漲綠跌。第二格是重點：當天融資維持率低於所選門檻的個股有幾檔，柱子越高越紅，代表越多融資戶面臨追繳與斷頭壓力。</p>
+<p>K 線圖上的火焰與橘色底色是<b>滾水區</b>（右側非常態）：10 日、10 週、10 月線同時上揚，而且收盤高於 10 月線 10% 以上（Claude 版依設定的「遠離長均線」門檻）。每一段連續的滾水區標一個火焰，放在該段最高點上方；拉遠看時相鄰太近的火焰會合併，底色仍標出每一天。</p>
 <p>第三格是市場廣度，也就是有多少比例的股票站在 20 日與 60 日均線之上。指數創高但比例持續下滑，通常代表只剩少數權值股在撐盤。</p>
 <p>「大盤整體維持率（推算）」是由每檔個股的融資成本推算出來的整體數字，圖中標出 130% 追繳線與 150% 警戒線。這是推算值，不是證交所公布的官方數字。櫃買指數只有收盤值，所以畫成折線。</p>
 </details>
@@ -157,6 +158,18 @@ function calcMom(days){
   days.forEach(s=>{const u=gU(s,m),d=gD(s,m),r=(u+d)>0?(u-d)/(u+d)*1000:0;
    e19=e19==null?r:e19+(r-e19)*2/20;e39=e39==null?r:e39+(r-e39)*2/40;
    (s.mo||(s.mo=[]))[m]=e19-e39})})}
+// 滾水區（大盤水溫）：與主程式 riskHist 同一套判斷。10／50／200 日線都上揚（比 5 天前高 0.1% 以上），且收盤高於 200 日線 far% 以上。
+// far 是「遠離長均線」門檻，預設 10%；Claude 版由 window.__bdFar 帶入設定值。放在全部資料上算，讓均線有暖機期。
+const farOf=()=>(window.__bdFar&&window.__bdFar())||10;
+const isBoil=s=>!!s.up3&&s.gp>=farOf();
+function calcBoil(days){
+ const P=[0];days.forEach(s=>P.push(P[P.length-1]+s.c));
+ const ma=(i,k)=>i+1>=k?(P[i+1]-P[i+1-k])/k:null,rise=(i,k)=>{const a=ma(i,k),b=ma(i-5,k);return a!=null&&b!=null&&(a-b)/b>.001};
+ days.forEach((s,i)=>{const m=ma(i,200);s.gp=m?(s.c/m-1)*100:null;s.up3=rise(i,10)&&rise(i,50)&&rise(i,200)})}
+// 火焰圖案（16×16，底部中央為原點）
+const FLAME=new Path2D('M0.6-16C1.4-12.4 5.8-10.6 5.8-5.6C5.8-2.2 3.3 0 0 0C-3.3 0-5.8-2.2-5.8-5.6C-5.8-8-4.6-9.6-3.4-10.8C-3.2-9.4-2.6-8.6-1.8-8.2C-2-11.4-1.2-14.2 0.6-16Z'),
+ FLAME2=new Path2D('M0.3-8C0.8-6.2 2.8-5.4 2.8-2.9C2.8-1.2 1.6-0.4 0-0.4C-1.6-0.4-2.8-1.3-2.8-2.9C-2.8-4.6-0.6-5.6 0.3-8Z');
+function flame(x,y,k=1){cx.save();cx.translate(x,y);cx.scale(k,k);cx.fillStyle='#ff5a1f';cx.strokeStyle='rgba(4,10,24,.8)';cx.lineWidth=1.5;cx.stroke(FLAME);cx.fill(FLAME);cx.fillStyle='#ffd60a';cx.fill(FLAME2);cx.restore()}
 const PR=46,PB=22,PT=4,GAP=6,FR=[.22,.13,.14,.13,.12,.14,.12];
 function setView(a,b){const len=clamp(b-a,20,n);a=clamp(a,0,n-len);V.a=a;V.b=a+len;
  document.querySelectorAll('#per button').forEach(x=>x.classList.toggle('on',Math.abs(+x.dataset.d-len)<.5&&V.b===n))}
@@ -216,17 +229,25 @@ function draw(){
  const candle=(pp,K,title,mp)=>{
   const lk=K.l||K.c,hk=K.h||K.c;
   let l0=Infinity,h0=-Infinity;S.forEach(s=>{l0=Math.min(l0,s[lk]);h0=Math.max(h0,s[hk])});
-  const pd=(h0-l0)*.05;l0-=pd;h0+=pd;frame(pp,l0,h0,v=>Math.round(v),title);
+  const pd=(h0-l0)*.05;l0-=pd;h0+=pd;
+  // 滾水區：連續的日子合成一段，只取畫面內的部分
+  const bz=[];if(mp==='m')S.forEach((s,j)=>{if(!isBoil(s))return;const q=bz[bz.length-1];if(q&&q.e===j-1){q.e=j;if(s.h>S[q.t].h)q.t=j}else bz.push({s:j,e:j,t:j})});
+  if(bz.length)h0+=(h0-l0)*.16;
+  frame(pp,l0,h0,v=>Math.round(v),title);
   const YY=scale(pp,l0,h0);clip(pp);
+  cx.fillStyle='rgba(255,110,40,.17)';bz.forEach(q=>{const a=X(i0+q.s-.5);cx.fillRect(a,pp.y,Math.max(1,X(i0+q.e+.5)-a),pp.h)});
   if(K.o){S.forEach((s,j)=>{const xx=X(i0+j),col=s[K.c]>=s[K.o]?C.up:C.dn;cx.strokeStyle=cx.fillStyle=col;
    cx.beginPath();cx.moveTo(xx,YY(s[K.h]));cx.lineTo(xx,YY(s[K.l]));cx.stroke();
    const t=YY(Math.max(s[K.o],s[K.c]));cx.fillRect(xx-bw/2,t,bw,Math.max(1,YY(Math.min(s[K.o],s[K.c]))-t))})}
   else{cx.strokeStyle=C.cy;cx.lineWidth=1.6;cx.beginPath();S.forEach((s,j)=>{const xx=X(i0+j),yy=YY(s[K.c]);j?cx.lineTo(xx,yy):cx.moveTo(xx,yy)});cx.stroke()}
   MAS.forEach((k,m)=>{if(!on[k])return;cx.strokeStyle=MC[m];cx.lineWidth=1.3;cx.beginPath();let st=false;
    S.forEach((s,j)=>{const v=s[mp+k];if(v==null)return;const xx=X(i0+j),yy=YY(v);st?cx.lineTo(xx,yy):cx.moveTo(xx,yy);st=true});cx.stroke()});
+  // 每段在最高點上方放一個火焰；縮小時會疊在一起的，只留較長的那段（底色仍全部保留）
+  const put=[];[...bz].sort((a,b)=>b.e-b.s-a.e+a.s).forEach(q=>{const x=clamp(X(i0+q.t),8,cw-8);if(put.some(v=>Math.abs(v-x)<14))return;put.push(x);flame(x,Math.max(pp.y+34,YY(S[q.t].h)-3))});
   cx.restore();
   cx.textAlign='left';cx.textBaseline='top';let lx=8+cx.measureText(title).width+14;
-  MAS.forEach((k,m)=>{if(!on[k])return;cx.fillStyle=MC[m];const tx='● '+k;cx.fillText(tx,lx,pp.y+4);lx+=cx.measureText(tx).width+10})};
+  MAS.forEach((k,m)=>{if(!on[k])return;cx.fillStyle=MC[m];const tx='● '+k;cx.fillText(tx,lx,pp.y+4);lx+=cx.measureText(tx).width+10});
+  if(mp==='m'){flame(lx+5,pp.y+15,.75);cx.fillStyle='#ff8a4c';cx.fillText('滾水區',lx+13,pp.y+4)}};
  candle(P[0],{o:'o',h:'h',l:'l',c:'c'},'加權指數','m');
  if(P[1])candle(P[1],{c:'bc'},'櫃買指數（收盤）','b');
 
@@ -293,13 +314,14 @@ function draw(){
   if(!TIPON){const w=cx.measureText(s.t).width+12,bx=Math.max(0,Math.min(cw-w,xx-w/2));cx.fillStyle=C.cy;cx.fillRect(bx,H-PB+1,w,18);cx.fillStyle='#04121a';cx.textBaseline='top';cx.fillText(s.t,bx+6,H-PB+4)}
   const pv=D[hover-1]||s,chg=(s.c/pv.c-1)*100,f=v=>v.toFixed(0);
   tip.innerHTML='<b>'+s.t+'</b><br>收 <b style="color:'+(chg>=0?C.up:C.dn)+'">'+f(s.c)+' ('+(chg>=0?'+':'')+chg.toFixed(2)+'%)</b>　開 '+f(s.o)+'<br>高 '+f(s.h)+'　低 '+f(s.l)
+   +(isBoil(s)?'<br><b style="color:#ff8a4c">🔥 滾水區</b>　高於 10 月線 '+fx(s.gp)+'%':'')
    +'<br>櫃買 收 <b>'+s.bc.toFixed(2)+'</b>'+(MAS.some(k=>on[k]&&s['m'+k]!=null)?'<br>加權均線 '+maTip(s):'')
    +'<br>'+MKS[MKI]+'　上漲 <b style="color:#f2667a">'+gu(s)+'</b>　下跌 <b style="color:#2fd896">'+gd(s)+'</b> 家'
    +'<br>漲跌動能 <b>'+fx(s.mo?s.mo[MKI]:null,1)+'</b>'
    +'<br>維持率 &lt; '+TH[thr]+'%：<b>'+s.cnt[thr]+'</b> 檔<br>站上 20 日線：<b>'+fx(s.p20)+'%</b>　60 日線：<b>'+fx(s.p60)+'%</b><br>推算維持率：<b>'+fx(s.est,2)+'%</b>';
   tip.style.display='block';const tw=tip.offsetWidth;tip.style.left=(xx>cw/2?Math.max(4,PR+xx-tw-14):PR+xx+14)+'px';
   if(MOB()){const col=chg>=0?C.up:C.dn,it=(a,b)=>'<span>'+a+' <b>'+b+'</b></span>';
-   $('#info').innerHTML='<div><b>'+s.t+'</b>　收 <b style="color:'+col+'">'+f(s.c)+' ('+(chg>=0?'+':'')+chg.toFixed(2)+'%)</b></div><div class="g">'
+   $('#info').innerHTML='<div><b>'+s.t+'</b>　收 <b style="color:'+col+'">'+f(s.c)+' ('+(chg>=0?'+':'')+chg.toFixed(2)+'%)</b>'+(isBoil(s)?'　<b style="color:#ff8a4c">🔥 滾水區</b>':'')+'</div><div class="g">'
     +it('櫃買',s.bc.toFixed(2))+it('上漲','<span style="color:#f2667a">'+gu(s)+'</span>')
     +it('下跌','<span style="color:#2fd896">'+gd(s)+'</span>')+it('&lt; '+TH[thr]+'%',s.cnt[thr]+' 檔')
     +it('漲跌動能',fx(s.mo?s.mo[MKI]:null,1))
@@ -359,7 +381,7 @@ function summary(){
 async function loadData(){
  let real=null;
  try{const r=await fetch('data/data.json',{cache:'no-cache'});if(r.ok){const j=await r.json();if(j&&j.days&&j.days.length>30)real=j}}catch(e){}
- if(real){calcMom(real.days);D=real.days.filter(x=>x.t>=SHOW_FROM);IS_DEMO=false}else{D=makeDemo();calcMom(D);IS_DEMO=true}
+ if(real){calcMom(real.days);calcBoil(real.days);D=real.days.filter(x=>x.t>=SHOW_FROM);IS_DEMO=false}else{D=makeDemo();calcMom(D);calcBoil(D);IS_DEMO=true}
  $('#mkbar').style.display=(D.length&&D[D.length-1].u1!=null)||IS_DEMO?'':'none';
  n=D.length;
  $('.demo').style.display=IS_DEMO?'':'none';
