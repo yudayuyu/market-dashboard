@@ -51,7 +51,7 @@ async function loadData(){
   if(days.length<30)throw new Error('empty');
   at=Date.now();
   if(n&&D[n-1].t===days[days.length-1].t)return;
-  calcMom(days);D=days.filter(x=>x.t>=SHOW_FROM);IS_DEMO=false;n=D.length;
+  calcMom(days);calcIce(days);D=days.filter(x=>x.t>=SHOW_FROM);IS_DEMO=false;n=D.length;
   $('#mkbar').style.display=D[n-1].u1!=null?'':'none';
   $('.sub').textContent='資料至 '+D[n-1].t+'｜來源：證交所、櫃買中心公開資料（由 GitHub 版同步）';
   summary();setView(n-252,n);fit();
@@ -63,7 +63,7 @@ return{show(){const h=document.querySelector('header');root.host.style.setProper
 
 A = one(A, '</a><a href="#today" data-v="today">', '</a><a href="#breadth" data-v="breadth"><span>廣度<span class="bdl">與維持率</span></span></a><a href="#today" data-v="today">')
 A = one(A, "const VIEWS=['risk','today',", "const VIEWS=['risk','breadth','today',")
-A = one(A, "addEventListener('hashchange',route);", "addEventListener('hashchange',route);\nwindow.__bdDb=()=>typeof db==='undefined'?null:db;window.__bdShow=()=>{if(location.hash==='#breadth'&&window.__bd)window.__bd.show()};addEventListener('hashchange',()=>requestAnimationFrame(window.__bdShow));")
+A = one(A, "addEventListener('hashchange',route);", "addEventListener('hashchange',route);\nwindow.__bdDb=()=>typeof db==='undefined'?null:db;window.__bdFar=()=>num(set().far);window.__bdShow=()=>{if(location.hash==='#breadth'&&window.__bd)window.__bd.show()};addEventListener('hashchange',()=>requestAnimationFrame(window.__bdShow));")
 tpl = '<style>' + css + '</style><div class="bdroot">' + html + '</div>'
 sec = '<style>@media(max-width:1100px){.bdl{display:none}}</style>\n<section class="view" id="v-breadth"><div id="bdhost"></div><template id="bdtpl">' + tpl + '</template></section>\n'
 A = one(A, '<section class="view" id="v-tw">', sec + '<section class="view" id="v-tw">')
