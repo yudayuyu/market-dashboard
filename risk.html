@@ -2,9 +2,17 @@
 <html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>風險總評｜非常態市場觀察</title>
 <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;800&family=Red+Hat+Text:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/app.css?v=7d7a4a62"></head>
+<link rel="stylesheet" href="assets/app.css?v=6b775bd2"></head>
 <body data-tab="risk"><main>
 <section class="view on" id="v-risk">
+<style>
+.act-r{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:4px 14px;padding:12px 0;border-top:1px solid var(--line)}@media(max-width:600px){.act-r{grid-template-columns:minmax(0,1fr)}}
+.act-r>.k{font-size:13px;color:var(--mut);padding-top:4px}.act-r .a{font-size:20px;font-weight:800;line-height:1.35}
+.act-r ul{list-style:none;margin:6px 0 0;padding:0;font-size:14px}.act-r li{display:flex;gap:8px;padding:3px 0}.act-r li>i{font-style:normal;font-weight:800;width:1.2em;flex:none;text-align:center}
+.act-s{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;padding:4px 0;font-size:14px}
+#rk-act summary::before{content:'▸';margin-right:8px;color:var(--mut)}#rk-act details[open]>summary::before{content:'▾'}#rk-act summary::-webkit-details-marker{display:none}
+</style>
+<div class="card" id="rk-act" hidden></div>
 <div class="card" id="rk-top"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">市場風險總評</h2><span class="note" id="rk-date"></span></div>
  <div id="rk-gauge"></div></div>
 <div class="card" id="rk-pos" hidden></div>
@@ -19,7 +27,7 @@
 </main>
 <dialog id="fdlg" aria-labelledby="f-title"><div class="kh"><b id="f-title" style="font-size:17px"></b><button type="button" id="f-close" aria-label="關閉">✕</button></div><div class="kb" id="f-body"></div></dialog>
 <dialog id="kdlg" aria-labelledby="k-title"><div class="kh"><b id="k-title" style="font-size:17px"></b><span style="flex:1"></span><button type="button" id="k-max" aria-label="放到最大" title="放到最大" style="margin-right:6px">⛶</button><button type="button" id="k-close" aria-label="關閉">✕</button></div><div class="kb"><div class="seg row" style="gap:6px;margin-bottom:8px"></div><div id="k-body"></div></div></dialog>
-<script src="assets/core.js?v=7d7a4a62"></script>
+<script src="assets/core.js?v=6b775bd2"></script>
 <script>
 // 這個分頁自己的繪圖；出錯只影響這一頁
 window.TAB_CALLS=[mv=>renderUS(merged().v),mv=>renderRisk(),mv=>renderRiskHist()];

@@ -31,6 +31,10 @@ jobs:
         if: always()
         continue-on-error: true
         run: timeout 900 python3 -u tools/stk.py daily
+      - name: 每日行動卡
+        if: always()
+        continue-on-error: true
+        run: timeout 300 python3 tools/action.py
       - name: 打包
         if: always()
         run: python3 tools/bundle.py
