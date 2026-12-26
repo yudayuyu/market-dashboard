@@ -7,6 +7,8 @@
 import bisect, json, os, re, sys, time, math, glob, traceback, urllib.request, urllib.parse
 from datetime import datetime, date, timedelta, timezone
 
+import twvix_calc
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FEED = os.path.join(ROOT, 'data', 'feed')
 TZ = timezone(timedelta(hours=8))
@@ -441,29 +443,6 @@ def taifex():
             t = '%s-%s-%s' % (ds[:4], ds[4:6], ds[6:8])
     if net is None:
         raise RuntimeError('期交所資料找不到外資臺股期貨淨未平倉｜%s' % json.dumps(rows[:3], ensure_ascii=False)[:900])
-    # 開放資料常晚一天，最新一天改抓期交所下載檔
-    latest = recent_days(1)[0]
-    if latest > t:
-        try:
-            body = urllib.parse.urlencode({'queryStartDate': latest.replace('-', '/'), 'queryEndDate': latest.replace('-', '/'), 'commodityId': 'TXF'}).encode()
-            req = urllib.request.Request('https://www.taifex.com.tw/cht/3/futContractsDateDown', data=body, headers=UA)
-            with urllib.request.urlopen(req, timeout=45) as r:
-                txt = r.read().decode('big5', 'replace')
-            for line in txt.splitlines():
-                c = [x.strip() for x in line.split(',')]
-                if len(c) >= 14 and '外資' in c[2] and ('臺股期貨' in c[1] or 'TX' in c[1]):
-                    n2 = num(c[13])
-                    if n2 is not None:
-                        ds = c[0].replace('/', '-')
-                        if ds == latest:
-                            prev_t, prev_n = t, net
-                            d0 = load('d-' + prev_t)
-                            if d0 is not None:
-                                d0['fiFut'] = int(prev_n)
-                                save('d-' + prev_t, d0)
-                            t, net = latest, n2
-        except Exception as e:
-            LOG['note'].append('期交所下載檔：' + repr(e)[:150])
     d = load('d-' + t)
     if d is None:
         raise RuntimeError('期交所資料日期 %s 尚無每日文件' % t)
@@ -477,19 +456,6 @@ def taifex():
     if prev is not None:
         d['fiFutChg'] = int(net - prev)
     save('d-' + t, d)
-
-
-def taifex_csv(name, a, b, **kw):
-    """期交所下載檔（日期區間最多約一個月）"""
-    body = urllib.parse.urlencode({'queryStartDate': a.replace('-', '/'), 'queryEndDate': b.replace('-', '/'), **kw}).encode()
-    req = urllib.request.Request('https://www.taifex.com.tw/cht/3/' + name, data=body, headers=UA)
-    with urllib.request.urlopen(req, timeout=45) as r:
-        t = r.read()
-    try:
-        t = t.decode('utf-8')
-    except UnicodeDecodeError:
-        t = t.decode('cp950', 'replace')
-    return [[x.strip() for x in ln.split(',')] for ln in t.splitlines()[1:] if re.match(r'^\d{4}/', ln)]
 
 
 @step('今日盤勢：法人、期貨、選擇權、融資的近 60 天')
@@ -518,21 +484,19 @@ def chips():
                 q[k] += num(r[3]) or 0
         for k, v in q.items():
             V[k][d] = round(v / 1e8, 1)
-    # 期交所：外資臺股期貨淨未平倉、選擇權 P/C 比
-    for i in range(0, len(ds), 18):
-        c = ds[i:i + 18]
-        if i + 18 < len(ds) and all(V['fut'].get(d) is not None and V['pc'].get(d) is not None for d in c):
-            continue
-        try:
-            for r in taifex_csv('futContractsDateDown', c[0], c[-1], commodityId='TXF'):
-                if len(r) >= 14 and '外資' in r[2] and '臺股期貨' in r[1]:
-                    V['fut'][r[0].replace('/', '-')] = int(num(r[13]))
-            for r in taifex_csv('pcRatioDown', c[0], c[-1]):
-                if len(r) >= 7:
-                    V['pcv'][r[0].replace('/', '-')] = num(r[3])
-                    V['pc'][r[0].replace('/', '-')] = num(r[6])
-        except Exception as e:
-            LOG['note'].append('期交所 %s：%s' % (c[0], repr(e)[:100]))
+    # 期交所開放資料：選擇權 P/C 比（近 20 個交易日）；外資臺股期貨淨未平倉用 taifex() 存進每日文件的數字
+    try:
+        for r in get('https://openapi.taifex.com.tw/v1/PutCallRatio'):
+            t = str(r.get('Date', ''))
+            t = '%s-%s-%s' % (t[:4], t[4:6], t[6:])
+            a, b = num(r.get('PutCallVolumeRatio%')), num(r.get('PutCallOIRatio%'))
+            if a is not None and b is not None:
+                V['pcv'][t], V['pc'][t] = a, b
+    except Exception as e:
+        LOG['note'].append('期交所 P/C 比：' + repr(e)[:100])
+    for d in ds:
+        if V['fut'].get(d) is None:
+            V['fut'][d] = (load('d-' + d) or {}).get('fiFut')
     # 櫃買收盤、加權成交金額（億元）
     try:
         n = 20 if sum(v is not None for v in V['tv'].values()) >= 50 else 100
@@ -569,91 +533,58 @@ def chips():
     LOG['note'].append('今日盤勢：' + '、'.join('%s %d' % (k, sum(v is not None for v in out[k])) for k in keys))
 
 
-@step('台指 VIX（期交所）')
+@step('台指 VIX（以期交所開放資料估算）')
 def twvix():
-    vals = {}
-    diag = []
-    # 1) 期交所開放資料
-    try:
-        sw = get('https://openapi.taifex.com.tw/swagger.json')
-        cand = [p for p in sw.get('paths', {}) if 'vix' in p.lower() or 'volatility' in p.lower()]
-        diag.append('openapi:' + ','.join(cand[:5]))
-        for p in cand:
-            rows = get('https://openapi.taifex.com.tw/v1' + p)
-            for r in rows if isinstance(rows, list) else []:
-                ds = next((str(v) for k, v in r.items() if 'date' in k.lower() or '日期' in k), '')
-                ds = re.sub(r'\D', '', ds)
-                cl = next((num(v) for k, v in r.items() if 'close' in k.lower() or '收盤' in k), None)
-                if len(ds) == 8 and cl:
-                    vals['%s-%s-%s' % (ds[:4], ds[4:6], ds[6:])] = cl
-            if vals:
-                break
-    except Exception as e:
-        diag.append('openapi錯誤:' + repr(e)[:80])
-    # 2) 期交所網頁（近三個月每日收盤）
-    if not vals:
-        try:
-            html = get('https://www.taifex.com.tw/cht/7/vixDaily3MNew', raw=True).decode('utf-8', 'replace')
-            for row in re.findall(r'<tr[^>]*>(.*?)</tr>', html, re.S):
-                cells = [re.sub(r'<[^>]+>|\s', '', c) for c in re.findall(r'<t[dh][^>]*>(.*?)</t[dh]>', row, re.S)]
-                if len(cells) >= 2 and re.match(r'^\d{4}/\d{1,2}/\d{1,2}$', cells[0]):
-                    y, m, d = cells[0].split('/')
-                    nums = [num(c) for c in cells[1:] if num(c) is not None]
-                    if nums:
-                        vals['%s-%02d-%02d' % (y, int(m), int(d))] = nums[-1]
-            links = re.findall(r"['\"](/?[^'\"]*?(?:file|download)[^'\"]*?\.(?:txt|csv))['\"]", html, re.I)
-            diag.append('下載檔:' + ','.join(links[:3]))
-            for ln in links[:4]:
-                url = ln if ln.startswith('http') else 'https://www.taifex.com.tw' + ('' if ln.startswith('/') else '/') + ln
-                txt = get(url, raw=True).decode('big5', 'replace')
-                for line in txt.splitlines():
-                    c = re.split(r'[\s,]+', line.strip())
-                    if len(c) >= 2:
-                        ds = re.sub(r'\D', '', c[0])
-                        if len(ds) == 8 and ds.startswith('20'):
-                            nums = [num(x) for x in c[1:] if num(x) is not None]
-                            if nums:  # 欄位：時間、13:45 指數、收盤前 1 分鐘平均；取 13:45 指數
-                                vals['%s-%s-%s' % (ds[:4], ds[4:6], ds[6:])] = nums[1] if len(nums) >= 3 else nums[-1]
-                if not vals:
-                    diag.append('檔案內容:' + txt[:200].replace('\n', '/'))
-            diag.append('網頁筆數:%d' % len(vals))
-            if not vals:
-                i = html.find('<input')
-                diag.append('網頁片段:' + re.sub(r'\s+', ' ', html[i:i + 700]))
-        except Exception as e:
-            diag.append('網頁錯誤:' + repr(e)[:80])
-    # 3) 期交所每日分鐘檔（最後一筆＝收盤）
-    if not vals:
-        for t in recent_days(6):
-            try:
-                txt = get('https://www.taifex.com.tw/file/taifex/Dailydownload/vix/log2data/%snew.txt' % t.replace('-', ''), tries=1, raw=True).decode('big5', 'replace')
-                last = None
-                for line in txt.splitlines():
-                    c = line.split()
-                    if len(c) >= 3 and c[0].replace('/', '') == t.replace('-', '') and num(c[-1]):
-                        last = num(c[-1])
-                if last:
-                    vals[t] = last
-                else:
-                    diag.append('%s分鐘檔:%s' % (t, txt[:120].replace('\n', '/')))
-            except Exception as e:
-                diag.append('%s分鐘檔錯誤:%s' % (t, repr(e)[:60]))
-    if not vals:
-        raise RuntimeError('抓不到台指 VIX｜' + '｜'.join(diag))
+    """期交所網站 2026-12-25 起要求真人驗證，不再抓網頁；開放資料沒有這個指數，
+    改用選擇權每日結算價計算（算法見 twvix_calc.py）。官方數字已存的日期不覆寫。"""
     px = load('px-TWVIX', {'sym': 'TWVIX', 'name': '台指 VIX', 'closes': {}})
-    for k, v in vals.items():
-        if 5 < v < 150:
-            px['closes'][k] = round(v, 2)
-    px['closes'] = dict(sorted(px['closes'].items())[-520:])
-    save('px-TWVIX', px)
-    n = 0
-    for t in recent_days(60):
-        if t in vals and 5 < vals[t] < 150:
-            d = load('d-' + t)
-            d['twvix'] = round(vals[t], 2)
-            save('d-' + t, d)
-            n += 1
-    LOG['note'].append('台指 VIX 寫入 %d 天（%s）' % (n, '｜'.join(diag)))
+    est = set(px.get('est') or [])
+    want = [t for t in recent_days(10) if t not in px['closes']]
+    vals, diag = {}, []
+
+    def add(t, rows):
+        v = twvix_calc.index(date.fromisoformat(t), twvix_calc.books(rows))
+        if v and 5 < v < 150:
+            vals[t] = v
+        else:
+            diag.append('%s 算不出來（%d 筆）' % (t, len(rows)))
+
+    if want:
+        # 1) 期交所開放資料（只有最新一天）
+        try:
+            rows = [r for r in get('https://openapi.taifex.com.tw/v1/DailyMarketReportOpt')
+                    if r.get('Contract') == 'TXO' and r.get('TradingSession') == '一般']
+            ds = str(rows[0]['Date']) if rows else ''
+            t = '%s-%s-%s' % (ds[:4], ds[4:6], ds[6:])
+            diag.append('開放資料 ' + t)
+            if t in want:
+                add(t, [(r['ContractMonth(Week)'], num(r['StrikePrice']), 'c' if r['CallPut'] == '買權' else 'p', num(r['SettlementPrice'])) for r in rows])
+        except Exception as e:
+            diag.append('開放資料錯誤:' + repr(e)[:80])
+        # 2) 還缺的日子用 FinMind 的選擇權日資料補
+        for t in [t for t in want if t not in vals]:
+            try:
+                rows = [r for r in finmind('TaiwanOptionDaily', 'TXO', t, t) if r['date'] == t and r['trading_session'] == 'position']
+                if rows:
+                    add(t, [(r['contract_date'], r['strike_price'], r['call_put'][0], r['settlement_price']) for r in rows])
+                else:
+                    diag.append('FinMind 尚無 ' + t)
+            except Exception as e:
+                diag.append('FinMind %s 錯誤:%s' % (t, repr(e)[:60]))
+        # 盤後才公布，最新一天還沒有是正常的；更早的日子也缺才算失敗
+        if any(t not in vals for t in want if t < recent_days(1)[0]):
+            LOG['fail']['台指 VIX 缺日'] = '｜'.join(diag)[:400]
+    for t, v in vals.items():
+        px['closes'][t] = v
+        est.add(t)
+        d = load('d-' + t)
+        d['twvix'], d['twvixEst'] = v, True
+        save('d-' + t, d)
+    if vals:
+        px['closes'] = dict(sorted(px['closes'].items())[-520:])
+        px['est'] = sorted(t for t in est if t in px['closes'])
+        save('px-TWVIX', px)
+    LOG['note'].append('台指 VIX 估算 %d 天%s' % (len(vals), '（%s）' % '｜'.join(diag) if diag else ''))
 
 
 # ---------------------------------------------------------------- 4. 權值 50 大
@@ -1190,8 +1121,8 @@ def bk_weekly():
     LOG['note'].append('庫藏股週K：更新 %d 檔，新建 %s' % (len(have), ','.join(new[:3]) or '無'))
 
 
-def finmind(ds, code, start):
-    j = get('https://api.finmindtrade.com/api/v4/data?dataset=%s&data_id=%s&start_date=%s' % (ds, code, start), tries=2, gap=2.5)
+def finmind(ds, code, start, end=None):
+    j = get('https://api.finmindtrade.com/api/v4/data?dataset=%s&data_id=%s&start_date=%s%s' % (ds, code, start, '&end_date=' + end if end else ''), tries=2, gap=2.5)
     if j.get('status') not in (200, None):
         raise RuntimeError('FinMind %s %s：%s' % (ds, code, str(j.get('msg'))[:80]))
     return j.get('data') or []

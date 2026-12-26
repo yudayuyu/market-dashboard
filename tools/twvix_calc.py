@@ -1,7 +1,9 @@
 """用臺指選擇權（TXO）收盤行情試算 30 天波動率指數，公式比照 Cboe VIX 的無模型變異數。
 
 期交所網站自 2026-12-25 起不再讓程式讀取台指 VIX，開放資料也沒有這個指數，
-因此改用開放資料的選擇權每日行情計算。結果是估計值，和官方數字會有差距。
+因此改用開放資料的選擇權每日結算價計算。結果是估計值：
+和 2026-09-01～12-24 的 77 個官方收盤值相比，平均差 0.12 點、最大差 1.1 點
+（不含官方值疑似有誤的 2026-11-24）。
 """
 import math
 from datetime import date, timedelta
@@ -10,12 +12,10 @@ RATE = 0.0175
 
 
 def expiry(month):
-    """到期日：202701＝當月第 3 個週三、202701W1＝第 1 個週三、202701F1＝第 1 個週五"""
+    """月契約到期日：當月第 3 個週三（遇假日順延的一兩天差異不處理）"""
     y, m = int(month[:4]), int(month[4:6])
-    kind, n = (month[6], int(month[7:])) if len(month) > 6 else ('W', 3)
-    wd = {'W': 2, 'F': 4}[kind]
     first = date(y, m, 1)
-    return first + timedelta(days=(wd - first.weekday()) % 7 + 7 * (n - 1))
+    return first + timedelta(days=(2 - first.weekday()) % 7 + 14)
 
 
 def variance(book, T):
@@ -52,14 +52,22 @@ def variance(book, T):
     return 2 / T * s - (F / K0 - 1) ** 2 / T
 
 
-def index(day, books, weekly=True, min_days=7):
-    """day：date；books：{契約月份: book}。取 30 天前後兩個到期日內插"""
+def books(rows):
+    """rows：(契約月份, 履約價, 'c'/'p', 結算價)，整理成 {契約月份: {履約價: {'c':, 'p':}}}"""
+    o = {}
+    for m, k, side, v in rows:
+        o.setdefault(str(m).strip(), {}).setdefault(k, {})[side] = v if v and v > 0 else None
+    return o
+
+
+def index(day, books):
+    """day：date；books：見上。只用月契約，取 30 天前後兩個到期日內插（加入週契約反而離官方值較遠）"""
     e = []
     for m, b in books.items():
-        if len(m) > 6 and not weekly:
+        if len(m) > 6:
             continue
         n = (expiry(m) - day).days
-        if n < min_days:
+        if n < 2:
             continue
         v = variance(b, n / 365)
         if v and v > 0:
