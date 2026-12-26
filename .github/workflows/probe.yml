@@ -6,3 +6,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 scripts/probe.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: out
+          path: out
+          if-no-files-found: ignore

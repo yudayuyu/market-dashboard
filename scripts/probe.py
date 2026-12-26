@@ -1,5 +1,6 @@
-"""探查：期交所開放資料與 FinMind 的臺指選擇權每日行情，能不能用來計算台指 VIX。"""
-import json, time, collections, urllib.request
+"""探查：下載近幾個月臺指選擇權每日行情（FinMind）與期交所開放資料，供試算台指 VIX。"""
+import gzip, json, os, time, urllib.request
+from datetime import date, timedelta
 
 UA = {"User-Agent": "market-dashboard (github actions)"}
 
@@ -9,24 +10,23 @@ def get(url):
         return json.loads(r.read().decode("utf-8", "replace"))
 
 
-sw = get("https://openapi.taifex.com.tw/swagger.json")
-for p, s in sw.get("paths", {}).items():
-    print(p, (s.get("get") or {}).get("summary"))
-for p in ("/DailyMarketReportOpt",):
-    r = get("https://openapi.taifex.com.tw/v1" + p)
-    t = [x for x in r if x.get("Contract") == "TXO"]
-    print(p, len(r), "TXO", len(t))
-    print(json.dumps(t[:3] + t[len(t) // 2:len(t) // 2 + 6], ensure_ascii=False))
-    for k in t[0]:
-        c = collections.Counter(str(x[k]) for x in t)
-        if len(c) < 40:
-            print(k, dict(c))
-for u in ("dataset=TaiwanOptionDaily&data_id=TXO&start_date=2026-12-24&end_date=2026-12-24",):
+os.makedirs("out", exist_ok=True)
+for n in ("DailyMarketReportOpt", "PutCallRatio", "MarketDataOfMajorInstitutionalTradersDetailsOfFuturesContractsBytheDate"):
+    r = get("https://openapi.taifex.com.tw/v1/" + n)
+    if n == "DailyMarketReportOpt":
+        r = [x for x in r if x["Contract"] == "TXO"]
+    json.dump(r, gzip.open("out/%s.json.gz" % n, "wt"), ensure_ascii=False)
+    print(n, len(r))
+days = sorted(json.load(open("data/feed/px-TWVIX.json"))["closes"])
+rows, t0 = [], time.time()
+for i in range(0, len(days), 6):
+    a, b = days[i], days[min(i + 5, len(days) - 1)]
     try:
-        j = get("https://api.finmindtrade.com/api/v4/data?" + u)
-        d = j.get("data") or []
-        print(u, j.get("msg"), len(d), json.dumps(d[:3] + d[len(d) // 2:len(d) // 2 + 3], ensure_ascii=False))
-        for k in ("date", "contract_date", "trading_session", "option_id"):
-            print(k, dict(collections.Counter(str(x.get(k)) for x in d)))
+        d = get("https://api.finmindtrade.com/api/v4/data?dataset=TaiwanOptionDaily&data_id=TXO&start_date=%s&end_date=%s" % (a, b)).get("data") or []
     except Exception as e:
-        print(u, repr(e), getattr(e, "read", lambda: b"")()[:300])
+        print(a, b, repr(e)); continue
+    k = [[x["date"], x["contract_date"], x["strike_price"], x["call_put"][0], x["close"], x["settlement_price"], x["volume"]] for x in d if x["trading_session"] == "position"]
+    rows += k
+    print(a, b, len(d), len(k), sorted({x["date"] for x in d})[-1:], round(time.time() - t0))
+    time.sleep(1)
+json.dump(rows, gzip.open("out/txo.json.gz", "wt"))
