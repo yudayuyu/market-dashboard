@@ -1386,7 +1386,33 @@ function renderRepair(){const el=$('#rp-body');if(!el)return;const R=repairCalc(
  ${[1,2,3].map(n=>`<div style="margin-top:12px"><b style="font-size:14px">${NM[n]}</b><div class="rpg" style="margin-top:6px">${R.I.filter(x=>x.st===n).map(repTile).join('')}</div></div>`).join('')}
  <p class="note" style="font-size:12px;margin:10px 0 0">黃色虛線＝達標的位置，圖右邊是最新一天，點小圖可看當天數字。</p>
  <p class="note" style="font-size:12px;margin:8px 0 0">風險總評看「現在多危險」，修復訊號看「危險是不是正在解除」。看的是方向變化，不是水準；三個階段依序確認，前一階段成立才往下一階段判斷。</p>`}
-function renderRisk(){if(!$('#rk-gauge'))return;try{renderHome()}catch(e){console.error(e)}const {v,r,I,score}=riskCalc();$('#rk-date').textContent=v.date||'';
+// 每日行動卡：資料與門檻都來自 data/feed/act.json（tools/action.py），這裡只負責顯示
+function renderAct(){const el=$('#rk-act'),A=S.act;if(!el)return;el.hidden=!A;if(!A)return;
+ const R=A.rule,md=d=>d.slice(5).replace('-','/'),f0=x=>fmt(x,0),pc=x=>x==null?'待公布':(x>0?'+':'')+x.toFixed(1)+'%',t=A.taiex,B=A.ev&&A.ev.b,P=A.panic,C=A.cut,hot=A.lamps[0];
+ const li=(ok,h)=>`<li><i style="color:${ok==null?'var(--mut)':ok?'var(--cold)':'var(--mut)'}">${ok==null?'?':ok?'✓':'○'}</i><span>${h}</span></li>`;
+ const row=(k,a,c,h)=>`<div class="act-r"><div class="k">${k}</div><div><div class="a" style="color:${c}">${a}</div>${h}</div></div>`;
+ // 右側：持股與新進場
+ const BY={2:'費半裂痕',3:'熱後跌破月線'};let r;
+ if(C)r=row('持股與新進場',C.d===A.date?'今天減到一半，停止新進場':'部位維持一半，暫停新進場','var(--hot)',`<div class="note">${md(C.d)} 起，原因：${BY[C.by]}。兩項都達成才加回：</div><ul>${li(t>A.m20&&A.up,`加權站上上揚的月線 ${f0(A.m20)}（現在 ${f0(t)}，月線${A.up?'上揚':'未上揚'}）`)}${li(A.sox.dd==null?null:A.sox.dd>R.soxback,`費半距 3 個月高點 ${-R.soxback}% 以內（現在 ${pc(A.sox.dd)}）`)}</ul>`);
+ else if(hot)r=row('持股與新進場','不加碼、不用槓桿，停損上移','var(--warm)','<div class="note">市場過熱。過熱本身不是賣點，轉弱才減碼。</div>');
+ else r=row('持股與新進場','照原本紀律操作','var(--cold)','<div class="note">沒有過熱，也沒有轉弱訊號。</div>');
+ // 左側：恐慌分批
+ const W=[20,30,50],lv3=A.m60*(1+R.m60/100),nx=B?B.findIndex(x=>!x):-1,nw=B?B.map((x,i)=>x&&x.d===A.date?i:-1).filter(i=>i>=0):[];
+ const RULE3=[`恐慌分數 ${R.panic} 分以上`,`站上 10 日線 ${f0(A.m10)}，且站上月線家數比 10 日低點多 ${R.up20} 個百分點（現在 ${A.p20up==null?'待公布':'+'+A.p20up.toFixed(1)}）`,`加權站上 ${f0(lv3)}（季線加 ${R.m60}%），${t>lv3?'已達到':`還差 ${((lv3/t-1)*100).toFixed(1)}%`}`];
+ const l=B?row('恐慌分批資金',nw.length?`今天投入第 ${nw.map(i=>i+1).join('、')} 批（${nw.map(i=>W[i]+'%').join('、')}）`:nx<0?'三批都已完成':`等第 ${nx+1} 批（${W[nx]}%）`,nw.length?'#8b9cff':'var(--ink)',`<ul>${B.map((x,i)=>li(!!x,`第 ${i+1} 批 ${W[i]}%：${x?`${md(x.d)} 條件成立，加權 ${f0(x.t)}，至今 ${pc((t/x.t-1)*100)}`:RULE3[i]}`)).join('')}</ul>`)
+  :row('恐慌分批資金','不動作','var(--ink)',`<div class="note">恐慌分數 ${P.n}／6，${R.panic} 分以上才投入第 1 批 ${W[0]}%。</div>`);
+ // 突破名單
+ const T=A.list.at(-1),old=A.list.slice(0,-1).filter(x=>x.s.length).reverse(),stk=x=>`<div class="act-s"><b>${esc(x.n)}</b><span class="note">${esc(x.c)}・${esc(x.ind)}</span><button type="button" class="kmini" data-sk="${esc(x.c)}" data-skn="${esc(x.n)}">K</button><span>${fmt(x.p,x.p<100?2:x.p<1000?1:0)}（${pc(x.ch)}）・量 ${x.vr} 倍</span></div>`,now=T&&T.d===A.date?T.s:null;
+ const s=row('突破名單',now==null?'個股收盤待公布':now.length?`今天 ${now.length} 檔${C?'，先觀察不進場':''}`:'今天沒有，不用找',now&&now.length&&!C?'var(--warm)':'var(--ink)',(now||[]).map(stk).join('')+(old.length?`<details style="margin-top:4px"><summary class="note" style="cursor:pointer;min-height:36px;display:flex;align-items:center">近 10 個交易日出現過 ${old.reduce((a,x)=>a+x.s.length,0)} 檔</summary>${old.map(x=>`<div class="note" style="margin-top:6px">${md(x.d)}</div>${x.s.map(stk).join('')}`).join('')}</details>`:''));
+ // 明細
+ const lamp=(on,n,h)=>`<div class="pv" style="border-top:3px solid ${on?'var(--hot)':'var(--line)'}"><div class="l"><span>${n}</span><em style="color:${on?'var(--hot)':'var(--mut)'}">${on?'亮':'未亮'}</em></div><div class="s">${h}</div></div>`,H=A.heat,V=(x,u)=>x==null?'待公布':x+u,PN=[['融資維持率','%',`低於 ${R.pest}%`],['站上季線家數','%',`低於 ${R.p60}%`],['站上月線家數','%',`低於 ${R.p20}%`],['創一年新低家數','%',`${R.nl}% 以上`],['加權距一年高','%',`${R.dd}% 以下`],['近 5 日單日最多跌停',' 家',`${R.ld} 家以上`]];
+ const chip=(on,n,c)=>`<span class="pill" style="${on?`background:${c};color:#10131f`:'color:var(--mut)'}">${n}</span>`,chips=chip(hot,'過熱'+(hot?'':' 未亮'),'var(--hot)')+chip(A.lamps[1],'費半裂痕'+(A.lamps[1]?'':' 未亮'),'var(--hot)')+chip(A.lamps[2],'熱後轉弱'+(A.lamps[2]?'':' 未亮'),'var(--hot)')+chip(P.n>=R.panic,`恐慌 ${P.n}／6`,'#8b9cff');
+ el.innerHTML=`<div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">每日行動卡</h2><span class="note">${md(A.date)} 收盤・加權 ${f0(t)}</span></div>${A.wait.length?`<p class="note" style="margin:6px 0 0;color:var(--warm)">${A.wait.join('、')}尚未公布，未公布的項目先不計分，晚上會更新。</p>`:''}<div class="act-s" style="margin:8px 0 6px">${chips}</div>${r}${l}${s}
+ <details style="border-top:1px solid var(--line)"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">三燈與恐慌分數明細</summary>
+ <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:8px">${lamp(hot,'燈 1　過熱',`三項達兩項：高於 10 月線 ${R.bias}%（${pc(H[0][0])}）、維持率 ${R.est}% 以上（${V(H[1][0],'%')}）、60 日漲 ${R.r60}%（${pc(H[2][0])}）`)}${lamp(A.lamps[1],'燈 2　費半裂痕',`加權離一年高 ${R.near}% 以內（${pc(A.sox.tdd)}），費半離高點 ${-R.sox}% 以上（${pc(A.sox.dd)}），連續 ${R.run} 天（${A.sox.run} 天）`)}${lamp(A.lamps[2],'燈 3　熱後轉弱',`20 日內亮過燈 1，且低於月線 ${R.brk}%（月線 ${f0(A.m20)}）`)}</div>
+ <ul class="act-p" style="list-style:none;margin:10px 0 0;padding:0;font-size:14px">${P.it.map(([v,ok],i)=>`<li style="display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line)"><span>${PN[i][0]} <span class="note">${PN[i][2]}</span></span><b style="color:${ok?'#8b9cff':'var(--ink)'}">${V(v,PN[i][1])}${ok?'　+1':''}</b></li>`).join('')}</ul></details>
+ <p class="note" style="font-size:12px;margin:8px 0 0">規則來自歷史回測，樣本不多，不是投資建議。這張卡和下方的風險總評是兩套算法，結論可能不同；總評分數反映的是趨勢強弱。</p>`}
+function renderRisk(){if(!$('#rk-gauge'))return;try{renderAct()}catch(e){console.error(e)}try{renderHome()}catch(e){console.error(e)}const {v,r,I,score}=riskCalc();$('#rk-date').textContent=v.date||'';
  if(score==null){$('#rk-gauge').innerHTML='<p class="note">資料不足，無法評分。</p>';return}
  const [lb,col]=riskLabel(score);
  const posture=score>=70?['積極','#2ecc71']:score>=50?['警戒','#f4c542']:score>=30?['保守','#ff9f43']:['留現金','#ff5a5f'];
@@ -1613,7 +1639,7 @@ const VIEWS=[];function route(){}
 function ingest(docs){S.feed={};S.px={};S.fq={};S.bk={};S.rv={};S.f={};
  for(const [id,o] of Object.entries(docs)){if(!o)continue;
   if(id.startsWith('px-'))S.px[id.slice(3)]=o;else if(id.startsWith('fq-'))S.fq[id.slice(3)]=o;else if(id.startsWith('bk-'))S.bk[id.slice(3)]=o;else if(id.startsWith('rv-'))S.rv[id.slice(3)]=o;else if(id.startsWith('f-'))S.f[id.slice(2)]=o;
-  else if(id==='s50')S.s50=o;else if(id==='otcma')S.otcma=o;else if(id==='lead')S.lead=o;else if(id==='rot')S.rot=o;else if(id==='w50')S.w50=o;else if(id==='b50')S.b50=o;else if(id==='obs')S.obs=o;else if(id==='hot')S.hot=o;else if(id==='rs')S.rs=o;else if(id==='rcand')S.rcand=o;else if(id==='flow')S.flow=o;else if(id==='chips')S.chips=o;else if(id==='breadth')S.breadth=o;else if(id==='top20')S.top20=o;else if(id.startsWith('d-'))S.feed[id.slice(2)]=o}
+  else if(id==='s50')S.s50=o;else if(id==='otcma')S.otcma=o;else if(id==='lead')S.lead=o;else if(id==='rot')S.rot=o;else if(id==='w50')S.w50=o;else if(id==='b50')S.b50=o;else if(id==='obs')S.obs=o;else if(id==='hot')S.hot=o;else if(id==='rs')S.rs=o;else if(id==='rcand')S.rcand=o;else if(id==='flow')S.flow=o;else if(id==='chips')S.chips=o;else if(id==='breadth')S.breadth=o;else if(id==='act')S.act=o;else if(id==='top20')S.top20=o;else if(id.startsWith('d-'))S.feed[id.slice(2)]=o}
  for(const [k,p] of Object.entries(S.bk))S.px['BK'+k]={sym:'BK'+k,name:p.name,closes:Object.fromEntries(Object.entries(p.ohlcW||{}).map(([d,r])=>[d,r[3]])),ohlc:p.ohlcW||{}}}
 function tabRender(){const mv=merged().v;for(const f of (window.TAB_CALLS||[])){try{f(mv)}catch(e){console.error(e)}}try{stampCards()}catch(e){console.error(e)}try{addKBtns();addRsTags()}catch(e){console.error(e)}
  try{parent.postMessage({tab:document.body.dataset.tab,upd:window.FEED_UPD||''},'*')}catch(e){}}
