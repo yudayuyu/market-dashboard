@@ -68,7 +68,7 @@ input,select{background:#0b1433;border:1px solid var(--line);border-radius:8px;p
  <div id="cw"><canvas id="cv" role="img" aria-label="K 線、均線、成交量與 RS"></canvas></div>
  <div id="nv"><canvas id="nc"></canvas><div id="nw"><i class="a"></i><i class="b"></i></div></div>
  <div id="nt"><span></span><span>拖中間＝移動　拖兩端＝放大縮小</span><span></span></div>
- <p class="nt">K 線紅漲綠跌，已調整股票分割與減資，現金股利不調整。均線依目前週期計算：日 K 為 5 日、10 日…，週 K 為 5 週、12 週、20 週…，月 K 為 3 月、5 月…60 月，年 K 為 5 年、10 年（從 2017 年起）；歷史不夠長時顯示資料不足。<b>RS 線</b>（藍綠）＝個股相對加權的累積漲跌，畫面最左邊為 0%，往上＝比大盤強；<b>紫色虛線</b>＝RS 線的均線（日 K 20 日、週 K 10 週、月 K 10 月、年 K 3 年）；<b>綠點</b>＝RS 線一年新高。按「RS 線 ⇄」可切換成 <b>RS 評分</b>（1～99，近 5／20／60 日相對加權表現的全市場排名）。題材分類來自櫃買中心產業價值鏈資訊平台。</p>
+ <p class="nt">K 線紅漲綠跌，已調整股票分割與減資，現金股利不調整。均線依目前週期計算：日 K 為 5 日、10 日…，週 K 為 5 週、12 週…60 週，月 K 為 3 月、5 月…60 月，年 K 為 5 年、10 年（從 2017 年起）；歷史不夠長時顯示資料不足。<b>RS 線</b>（藍綠）＝個股相對加權的累積漲跌，畫面最左邊為 0%，往上＝比大盤強；<b>紫色虛線</b>＝RS 線的均線（日 K 20 日、週 K 10 週、月 K 10 月、年 K 3 年）；<b>綠點</b>＝RS 線一年新高。按「RS 線 ⇄」可切換成 <b>RS 評分</b>（1～99，近 5／20／60 日相對加權表現的全市場排名）。題材分類來自櫃買中心產業價值鏈資訊平台。</p>
 </section>
 </main>
 <script>
@@ -133,9 +133,9 @@ let kAt=0;async function kline(c){if(!I.d||Date.now()-kAt>6e5){const r=await SRC
  const r=x=>+x.toFixed(2),o={sym:c,name:M&&M.s[c]?M.s[c][0]:'',closes:{},ohlc:{},vol:{},rs:{}};for(const x of L){o.closes[x.d]=r(x.c);o.ohlc[x.d]=[x.o,x.h,x.l,x.c].map(r);o.vol[x.d]=x.v;if(x.r)o.rs[x.d]=x.r}
  if(!Object.keys(o.rs).length)delete o.rs;return o}
 let cur=null,D=[],B=[],P=LS.g('p','d'),view=[0,0],hov=-1,seq=0,done=false;
-const MAS=[[3,'#ff8fd0','m'],[5,'#eef1fb'],[10,'#f7e463','dmy'],[12,'#3ee6f0','wm'],[20,'#ff9f43','dwm'],[60,'#5aa9ff','dwm'],[200,'#c38bff','d'],[400,'#38d6a5','dw'],[1000,'#ff6fb5','dw']];let ON=new Set(LS.g('ma',MAS.map(x=>x[0])));
+const MAS=[[3,'#ff8fd0','m'],[5,'#eef1fb'],[10,'#f7e463','dmy'],[12,'#3ee6f0','wm'],[20,'#ff9f43','dwm'],[40,'#ff8fd0','w'],[60,'#5aa9ff','dwm'],[200,'#c38bff','d'],[400,'#38d6a5','d'],[1000,'#ff6fb5','d']];let ON=new Set(LS.g('ma',MAS.map(x=>x[0])));
 // 第三欄＝只在這些週期出現的均線（d 日、w 週、m 月、y 年），沒寫＝全部；以前存過均線設定的人，第一次自動打開
-const mas=()=>MAS.filter(x=>!x[2]||x[2].includes(P));if(!LS.g('maNew',0)){ON.add(3).add(12);LS.s('ma',[...ON]);LS.s('maNew',1)}
+const mas=()=>MAS.filter(x=>!x[2]||x[2].includes(P));{const v=LS.g('maNew',0);if(v<2){if(!v)ON.add(3).add(12);ON.add(40);LS.s('ma',[...ON]);LS.s('maNew',2)}}
 async function open(c){const id=++seq,x=A.find(a=>a.c===c);if(!x)return;cur=c;LS.s('c',c);done=false;
  document.querySelectorAll('.row.on').forEach(e=>e.classList.remove('on'));const r=document.querySelector(`.row[data-c="${c}"]`);if(r)r.classList.add('on');
  $('#nm').textContent=`${x.n} ${c}`;$('#px').innerHTML=x.p==null?'':`${pr(x.p)} <span class="${x.chg>0?'up':x.chg<0?'dn':''}" style="font-size:.8em">${sg(x.chg)}%</span>`;
