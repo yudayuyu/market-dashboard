@@ -1237,6 +1237,55 @@ def rv_create():
     LOG['note'].append('月營收新建 %s（尚缺 %d 檔）' % (','.join(done) or '無', len(todo) - len(done)))
 
 
+@step('月營收缺月補齊（FinMind）')
+def rv_repair():
+    """月營收停在舊月份的股票重抓補齊；基本面卡（f-）缺營收欄位時從 rv- 補上。
+    每月 10 日為申報期限，13 日起才把上個月當成應有的月份。"""
+    y, m = TODAY.year, TODAY.month - (1 if TODAY.day >= 13 else 2)
+    if m < 1:
+        y, m = y - 1, m + 12
+    want = '%04d-%02d' % (y, m)
+    back = lambda k: '%d-%s' % (int(k[:4]) - 1, k[5:])
+    late, fixed, miss, filled = [], [], [], 0
+    for p in sorted(glob.glob(os.path.join(FEED, 'rv-*.json'))):
+        with open(p, encoding='utf-8') as f:
+            if json.load(f)['m'][-1] < want:
+                late.append(os.path.basename(p)[3:-5])
+    for c in late[:12]:
+        rv = load('rv-' + c)
+        try:
+            rows = finmind('TaiwanStockMonthRevenue', c, '%d-01-01' % (y - 2))
+        except Exception as e:
+            LOG['note'].append('月營收補齊 %s：%s' % (c, repr(e)[:80]))
+            miss.append(c)
+            continue
+        mv = {'%04d-%02d' % (int(r['revenue_year']), int(r['revenue_month'])): r['revenue'] / 1e8 for r in rows if r.get('revenue')}
+        add = [k for k in sorted(mv) if k > rv['m'][-1]]
+        for k in add:
+            rv['m'].append(k)
+            rv['rev'].append(r2(mv[k]))
+            rv['yoy'].append(r2((mv[k] / mv[back(k)] - 1) * 100) if mv.get(back(k)) else None)
+        if add:
+            for k in ('m', 'rev', 'yoy'):
+                rv[k] = rv[k][-60:]
+            rv['upd'] = TODAY.isoformat()
+            save('rv-' + c, rv)
+        (fixed if rv['m'][-1] >= want else miss).append(c)
+    for c in s50codes():
+        f, rv = load('f-' + c), load('rv-' + c)
+        if f is None or rv is None or (f.get('revYm') or '') >= rv['m'][-1]:
+            continue
+        k, V = rv['m'][-1], dict(zip(rv['m'], rv['rev']))
+        ms = ['%s-%02d' % (k[:4], i) for i in range(1, int(k[5:]) + 1)]
+        full = all(V.get(x) is not None and V.get(back(x)) is not None for x in ms)
+        base = sum(V[back(x)] for x in ms) if full else 0
+        f.update({'rev': rv['rev'][-1], 'revYoY': rv['yoy'][-1], 'revYm': k,
+                  'revCum': r2((sum(V[x] for x in ms) / base - 1) * 100) if base > 0 else None})
+        save('f-' + c, f)
+        filled += 1
+    LOG['note'].append('月營收補齊 %s；仍缺 %s；基本面卡補營收 %d 檔' % (','.join(fixed) or '無', ','.join(miss + late[12:]) or '無', filled))
+
+
 def fin_quarters(c, start):
     """回傳 {季: {rev,gp,op,ni,eps,ocf,fcf}}，單位億元；現金流由累計值相減成單季。"""
     inc = finmind('TaiwanStockFinancialStatements', c, start)
@@ -2189,6 +2238,7 @@ def main():
     ksync()
     rs_history()
     rv_create()
+    rv_repair()
     fq_fill()
     # 國安基金：沿用前一天的設定（人工判斷）
     days = recent_days(2)
