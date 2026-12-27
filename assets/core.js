@@ -144,7 +144,7 @@ function evaluate(v){
 
 let KSYM=null,KNM='',KMODE='d',KV=null,KB=[];
 // 週 K、月 K 可開關的均線（用每週、每月收盤價計算），開關狀態存在瀏覽器
-const KPMA={w:[[12,'#3ee6f0'],[20,'#ff9f43']],m:[[3,'#ff8fd0'],[12,'#3ee6f0']]},KPU={w:'週',m:'月'};
+const KPMA={w:[[12,'#3ee6f0'],[20,'#ff9f43'],[40,'#ff8fd0']],m:[[3,'#ff8fd0'],[12,'#3ee6f0']]},KPU={w:'週',m:'月'};
 let KPOFF=(()=>{try{return new Set(JSON.parse(localStorage.getItem('kMaOff')||'[]'))}catch(e){return new Set()}})();
 const kpOn=()=>(KPMA[KB.per]||[]).filter(([n])=>!KPOFF.has(KB.per+n));
 const kWk=d=>{const t=new Date(d+'T00:00:00');t.setDate(t.getDate()-((t.getDay()+6)%7));return t.toISOString().slice(0,10)},kMo=d=>d.slice(0,7);
