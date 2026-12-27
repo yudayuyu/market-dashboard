@@ -143,6 +143,12 @@ function evaluate(v){
 
 
 let KSYM=null,KNM='',KMODE='d',KV=null,KB=[];
+// 週 K、月 K 可開關的均線（用每週、每月收盤價計算），開關狀態存在瀏覽器
+const KPMA={w:[[12,'#3ee6f0'],[20,'#ff9f43']],m:[[3,'#ff8fd0'],[12,'#3ee6f0']]},KPU={w:'週',m:'月'};
+let KPOFF=(()=>{try{return new Set(JSON.parse(localStorage.getItem('kMaOff')||'[]'))}catch(e){return new Set()}})();
+const kpOn=()=>(KPMA[KB.per]||[]).filter(([n])=>!KPOFF.has(KB.per+n));
+const kWk=d=>{const t=new Date(d+'T00:00:00');t.setDate(t.getDate()-((t.getDay()+6)%7));return t.toISOString().slice(0,10)},kMo=d=>d.slice(0,7);
+function kpBar(){const L=KPMA[KB.per];if(!L)return '';const z=KB.bars.at(-1)||{};return `<div class="seg row" id="k-pma" style="gap:6px;margin-bottom:6px"><span class="note">均線</span>${L.map(([n,c])=>{const on=!KPOFF.has(KB.per+n),v=z['p'+n];return `<button type="button" data-kpma="${KB.per+n}" aria-pressed="${on}" style="background:none;color:${on?c:'var(--mut)'};border-color:${on?c:'var(--line)'}">${n}${KPU[KB.per]} ${v==null?'資料不足':fmt(v,v<100?2:0)}</button>`}).join('')}</div>`}
 function vixObs(x){if(x==null)return '尚無資料';const b=VIXB.find(z=>x<z[0]);return `目前 ${x.toFixed(2)}，屬「${b[1]}」區：${b[2]}`}
 function vixBands(x){const lab=['&lt;15','15–20','20–30','30–40','&gt;40'];return `<div style="display:grid;grid-template-columns:4.2em 5em minmax(0,1fr);gap:4px 8px;margin:0 0 8px;padding:8px 0;font-size:13px;border-bottom:1px solid var(--line)">${VIXB.map((b,i)=>{const on=x!=null&&x<b[0]&&(i===0||x>=VIXB[i-1][0]);return `<span style="background:${b[3]};color:#0b1433;border-radius:4px;text-align:center;font-weight:700;${on?'outline:2px solid var(--ink)':''}">${lab[i]}</span><b style="${on?'color:var(--ink)':'color:var(--mut)'}">${b[1]}</b><span style="${on?'color:var(--ink)':'color:var(--mut)'}">${b[2]}${i===3?'（亮第 4 層燈）':i===4?'（第 4 層強亮、三角型第 1 批條件）':''}</span>`}).join('')}</div>`}
 function kBars(sym,mode){
@@ -151,9 +157,14 @@ function kBars(sym,mode){
  const isBK=/^(BK|RC)/.test(String(sym)),M=isBK?{m20:roll(13),m60:roll(52),m240:roll(104)}:{m20:roll(20),m60:roll(60),m240:roll(240)};
  let real=0;const day=a.map(([d,c],i)=>{const r=O[d],vl=VO[d]??null;if(r){real++;return {d,i,vl,o:r[0],h:r[1],l:r[2],c:r[3]}}const p=i?v[i-1]:c;return {d,i,vl,o:p,h:Math.max(p,c),l:Math.min(p,c),c}});
  let bars=day;
- if(mode==='w'){bars=[];let cur=null;day.forEach(b=>{const dt=new Date(b.d+'T00:00:00');dt.setDate(dt.getDate()-((dt.getDay()+6)%7));const k=dt.toISOString().slice(0,10);if(!cur||cur.k!==k){if(cur)bars.push(cur);cur={...b,k}}else{cur.h=Math.max(cur.h,b.h);cur.l=Math.min(cur.l,b.l);cur.c=b.c;cur.d=b.d;cur.i=b.i;if(b.vl!=null)cur.vl=(cur.vl||0)+b.vl}});if(cur)bars.push(cur)}
- {const n=mode==='w'?10:20;bars.forEach((b,i)=>{b.va=null;if(i+1<n)return;let t=0;for(let j=i+1-n;j<=i;j++){if(bars[j].vl==null)return;t+=bars[j].vl}b.va=t/n})}
- return {bars,M,real,n:a.length,v};
+ const kf=mode==='w'?kWk:mode==='m'?kMo:null;
+ if(kf){bars=[];let cur=null;day.forEach(b=>{const k=kf(b.d);if(!cur||cur.k!==k){if(cur)bars.push(cur);cur={...b,k}}else{cur.h=Math.max(cur.h,b.h);cur.l=Math.min(cur.l,b.l);cur.c=b.c;cur.d=b.d;cur.i=b.i;if(b.vl!=null)cur.vl=(cur.vl||0)+b.vl}});if(cur)bars.push(cur)}
+ {const n=kf?10:20;bars.forEach((b,i)=>{b.va=null;if(i+1<n)return;let t=0;for(let j=i+1-n;j<=i;j++){if(bars[j].vl==null)return;t+=bars[j].vl}b.va=t/n})}
+ // 週、月均線；加權與櫃買的日線只有約 1 年，前面不足的部分用長期收盤（feed/lead）補
+ const per=kf?mode:isBK?'w':null;if(per){const pk=per==='w'?kWk:kMo,L=S.lead,q=L&&L.d&&(sym==='TAIEX'?L.tx:sym==='TPEX'?L.tp:null),pre=[];
+  if(q&&bars.length){const d0=day[0].d,k1=pk(d0);let k0=null;L.d.forEach((d,i)=>{if(d>=d0||!q[i])return;const k=pk(d);if(k===k1)return;if(k===k0)pre[pre.length-1]=q[i];else{pre.push(q[i]);k0=k}})}
+  const c=pre.concat(bars.map(b=>b.c)),o=pre.length;for(const [n] of KPMA[per])bars.forEach((b,i)=>{const e=o+i+1;b['p'+n]=e>=n?c.slice(e-n,e).reduce((x,y)=>x+y,0)/n:null})}
+ return {bars,M,real,n:a.length,v,per};
 }
 function hxAttr(xs,ts,y0,y1){return ` data-hx="${esc(JSON.stringify({x:xs.map(v=>+(+v).toFixed(1)),t:ts,y0,y1}))}"`}
 {const hxOf=sv=>{let H=sv.__hx;if(!H||sv.__hxs!==sv.getAttribute('data-hx')){try{H=JSON.parse(sv.getAttribute('data-hx'))}catch(e){return null}sv.__hx=H;sv.__hxs=sv.getAttribute('data-hx')}return H};
@@ -176,22 +187,22 @@ function volSvg(B,x,bw,W,H,PL,PR,PB0,VH,FS){const gap=FS*2.7,base=H-PB0,h=VH-gap
 function kSvg(){
  const {bars,M}=KB,[s0,s1]=KV,B=bars.slice(s0,s1);if(!B.length)return '';
  const ml=k=>B.map(b=>M[k][b.i]);
- const all=[...B.flatMap(b=>[b.h,b.l]),...['m20','m60','m240'].flatMap(k=>ml(k).filter(x=>x!=null)),...(String(KSYM).startsWith('RC')?(()=>{const k=rcItem(KSYM.slice(2))||{};return [...(k.next||[]).map(n=>n.v),k.box?k.box.upper:null].filter(v=>v!=null)})():[])];
+ const all=[...B.flatMap(b=>[b.h,b.l]),...['m20','m60','m240'].flatMap(k=>ml(k).filter(x=>x!=null)),...kpOn().flatMap(([n])=>B.map(b=>b['p'+n]).filter(x=>x!=null)),...(String(KSYM).startsWith('RC')&&KMODE!=='m'?(()=>{const k=rcItem(KSYM.slice(2))||{};return [...(k.next||[]).map(n=>n.v),k.box?k.box.upper:null].filter(v=>v!=null)})():[])];
  const nar=innerWidth<600,FS=nar?20:11;const lo=Math.min(...all),hi=Math.max(...all),hasV=B.some(b=>b.vl),VH=hasV?(nar?170:90):0,PB0=nar?34:22,W=720,H=(nar?640:320)+VH,PL=6,PR=nar?96:58,PT=10,PB=PB0+VH,N=B.length,bw=(W-PL-PR)/N;
  const x=i=>PL+bw*(i+.5),y=q=>PT+(H-PT-PB)*(1-(q-lo)/((hi-lo)||1));
- const line=(k,col,dash)=>{let d='',pen=false;ml(k).forEach((q,i)=>{if(q==null){pen=false;return}d+=(pen?'L':'M')+x(i).toFixed(1)+' '+y(q).toFixed(1);pen=true});return d?`<path d="${d}" fill="none" stroke="${col}" stroke-width="1.4" ${dash?'stroke-dasharray="5 3"':''}/>`:''};
+ const line=(k,col,dash)=>{let d='',pen=false;(typeof k==='string'?ml(k):k).forEach((q,i)=>{if(q==null){pen=false;return}d+=(pen?'L':'M')+x(i).toFixed(1)+' '+y(q).toFixed(1);pen=true});return d?`<path d="${d}" fill="none" stroke="${col}" stroke-width="1.4" ${dash?'stroke-dasharray="5 3"':''}/>`:''};
  const ticks=[0,.25,.5,.75,1].map(t=>lo+(hi-lo)*t);
  const hiB=B.reduce((m,b,i)=>b.h>B[m].h?i:m,0),loB=B.reduce((m,b,i)=>b.l<B[m].l?i:m,0);
  const lab=B.map((b,i)=>[i,b.d.slice(0,7)]).filter((z,i,arr)=>i===0||z[1]!==arr[i-1][1]);const step=Math.ceil(lab.length/8);
  return `<svg id="k-svg" data-hxl="k" viewBox="0 0 ${W} ${H}"${hxAttr(B.map((b,i)=>x(i)),B.map(b=>`${b.d}
 開 ${fmt(b.o,b.o<100?2:0)}　高 ${fmt(b.h,b.h<100?2:0)}
-低 ${fmt(b.l,b.l<100?2:0)}　收 ${fmt(b.c,b.c<100?2:0)}${b.vl!=null?'\n'+vTxt(b.vl)+(b.va?`（均量 ${(b.vl/b.va).toFixed(1)} 倍）`:''):''}`),PT,H-PB0)} style="width:100%;height:auto;display:block;touch-action:none;cursor:grab" role="img" aria-label="${esc(KNM)} K線">
+低 ${fmt(b.l,b.l<100?2:0)}　收 ${fmt(b.c,b.c<100?2:0)}${b.vl!=null?'\n'+vTxt(b.vl)+(b.va?`（均量 ${(b.vl/b.va).toFixed(1)} 倍）`:''):''}${kpOn().map(([n])=>b['p'+n]==null?'':`\n${n} ${KPU[KB.per]}線 ${fmt(b['p'+n],b['p'+n]<100?2:0)}`).join('')}`),PT,H-PB0)} style="width:100%;height:auto;display:block;touch-action:none;cursor:grab" role="img" aria-label="${esc(KNM)} K線">
  ${ticks.map(t=>`<line x1="${PL}" x2="${W-PR}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${W-PR+4}" y="${y(t)+4}" font-size="${FS}" fill="var(--mut)">${fmt(t,t<100?2:0)}</text>`).join('')}
  ${lab.filter((_,k)=>k%step===0).map(([i,m])=>`<text x="${x(i)}" y="${H-8}" font-size="${FS}" fill="var(--mut)">${m.slice(2).replace('-','/')}</text>`).join('')}
  ${B.map((b,i)=>{const up=b.c>=b.o,col=up?'#ff5a5f':'#2ecc71';return `<line x1="${x(i)}" x2="${x(i)}" y1="${y(b.h)}" y2="${y(b.l)}" stroke="${col}"/><rect x="${x(i)-bw*.36}" y="${y(Math.max(b.o,b.c))}" width="${Math.max(.8,bw*.72)}" height="${Math.max(1,Math.abs(y(b.o)-y(b.c)))}" fill="${col}"/>`}).join('')}
- ${line('m20','#f4c542')}${line('m60','#5aa9ff')}${line('m240','#c38bff',1)}
+ ${line('m20','#f4c542')}${line('m60','#5aa9ff')}${line('m240','#c38bff',1)}${kpOn().map(([n,c])=>line(B.map(b=>b['p'+n]),c)).join('')}
  ${hasV?volSvg(B,x,bw,W,H,PL,PR,PB0,VH,FS):''}
- ${String(KSYM).startsWith('BK')?bbSvg(B,x,y,W,PR,PT,FS):''}${String(KSYM).startsWith('RC')?rcSvg(B,x,y,W,H,PR,PT,PB,FS):''}
+ ${KMODE==='m'?'':String(KSYM).startsWith('BK')?bbSvg(B,x,y,W,PR,PT,FS):String(KSYM).startsWith('RC')?rcSvg(B,x,y,W,H,PR,PT,PB,FS):''}
  <text x="${Math.min(x(hiB),W-PR-30)}" y="${Math.max(12,y(B[hiB].h)-4)}" font-size="${FS}" fill="#ff5a5f" text-anchor="middle">高 ${fmt(B[hiB].h,B[hiB].h<100?2:0)}</text>
  <text x="${Math.min(x(loB),W-PR-30)}" y="${Math.min(H-PB+12,y(B[loB].l)+13)}" font-size="${FS}" fill="#2ecc71" text-anchor="middle">低 ${fmt(B[loB].l,B[loB].l<100?2:0)}</text>
  </svg><div class="note" style="display:flex;justify-content:space-between;font-size:12px"><span>${B[0].d} ～ ${B.at(-1).d}</span><span>${N} 根</span></div>`;
@@ -223,7 +234,7 @@ function kNote(){if(String(KSYM).startsWith('BK'))return kNoteBB();if(String(KSY
  if(m20!=null&&m60!=null&&m240!=null&&m20<m60&&m60>m240)st.push('月線跌破季線、季線仍在年線上 → 高檔轉弱');
  if(m20!=null&&m60!=null&&m240!=null&&m20<m60&&m60<m240)st.push('空頭排列（月＜季＜年）');
  st.push(`距近 3 月高點 -${dd.toFixed(1)}%`+(dd>=20?'（熊市級跌幅，非常態）':dd>=10?'（修正）':''));
- return `<div class="note" style="display:flex;gap:12px;flex-wrap:wrap;font-size:12px;margin-top:4px"><span style="color:#ff5a5f">■ 漲</span><span style="color:#2ecc71">■ 跌</span><span style="color:#f4c542">── 月線</span><span style="color:#5aa9ff">── 季線</span><span style="color:#c38bff">- - 年線</span>${KB.bars.some(b=>b.vl)?`<span style="color:#ffd98a">── ${KMODE==='w'?'10 週':'20 日'}均量</span>`:''}</div>
+ return `<div class="note" style="display:flex;gap:12px;flex-wrap:wrap;font-size:12px;margin-top:4px"><span style="color:#ff5a5f">■ 漲</span><span style="color:#2ecc71">■ 跌</span><span style="color:#f4c542">── 月線</span><span style="color:#5aa9ff">── 季線</span><span style="color:#c38bff">- - 年線</span>${KB.bars.some(b=>b.vl)?`<span style="color:#ffd98a">── ${{w:'10 週',m:'10 個月'}[KMODE]||'20 日'}均量</span>`:''}</div>
  <p style="margin:8px 0 0"><b>非常態觀察：</b>${st.map(esc).join('；')}</p>
  <p class="note" style="margin:6px 0 0">${real>=n*.9?`開高低收為真實行情（${KSYM==='TAIEX'?'你的 GitHub 儀表板／證交所':KSYM==='TPEX'?'鉅亨網／櫃買中心':/^[KGQ]/.test(String(KSYM))?'鉅亨網':'Yahoo Finance'}）。`:real?`其中 ${real} 天為真實開高低收，其餘以收盤價組成。`:'目前只有收盤價：開盤用前一日收盤，影線為收盤高低，沒有盤中真實高低點。'}操作：拖曳圖表左右平移；滑鼠滾輪、雙指、放大鏡或橫桿可放大縮小。</p>`;
 }
@@ -241,11 +252,12 @@ function kZoom(sp){const t=KB.bars.length,[a,b]=KV;sp=Math.max(kMin(),Math.min(t
  document.addEventListener('pointermove',e=>{if(!g||e.pointerId!==g.id)return;const d=Math.round((e.clientX-g.x)/g.w*g.t),m=kMin(),[a,b]=g.v;if(g.m==='m')kSet(b-a,b+d);else if(g.m==='a'){const n=Math.max(0,Math.min(b-m,a+d));kSet(b-n,b)}else{const n=Math.min(g.t,Math.max(a+m,b+d));kSet(n-a,n)}});
  const u=e=>{if(g&&e.pointerId===g.id)g=null};document.addEventListener('pointerup',u);document.addEventListener('pointercancel',u)}
 function kSet(span,end){const t=KB.bars.length;span=Math.max(10,Math.min(t,Math.round(span)));end=Math.max(span,Math.min(t,Math.round(end??KV[1])));KV=[end-span,end];kDraw()}
-function openK(){const d=$('#kdlg');const isBK=/^(BK|RC)/.test(String(KSYM));KB=kBars(KSYM,KMODE);const t=KB.bars.length;const def=String(KSYM).startsWith('RC')?Math.min(t,innerWidth<600?60:t):isBK?t:KMODE==='w'?Math.min(t,104):Math.min(t,250);KV=[t-def,t];
+function openK(){const d=$('#kdlg');const isBK=/^(BK|RC)/.test(String(KSYM));KB=kBars(KSYM,KMODE);const t=KB.bars.length;const def=String(KSYM).startsWith('RC')?Math.min(t,innerWidth<600?60:t):isBK?t:KMODE==='w'?Math.min(t,104):KMODE==='m'?t:Math.min(t,250);KV=[t-def,t];
  $('#k-title').textContent=KNM+' K 線';
- $('#kdlg .seg').innerHTML=isBK?'<span class="note">週 K</span><span style="flex:1"></span>'+[['52','1年'],['104','2年'],['260','5年'],['all','全部']].map(([n,tt])=>`<button type="button" data-kr="${n}">${tt}</button>`).join(''):[['d','日K'],['w','週K']].map(([m,tt])=>`<button type="button" data-km="${m}" class="${KMODE===m?'on':''}">${tt}</button>`).join('')+'<span style="flex:1"></span>'+(KMODE==='w'?[['26','半年'],['52','1年'],['all','全部']]:[['21','1月'],['63','3月'],['126','半年'],['250','1年'],['all','全部']]).map(([n,tt])=>`<button type="button" data-kr="${n}">${tt}</button>`).join('');
- $('#k-body').innerHTML='<div id="k-chart"></div>'+kNav()+(()=>{try{return rsBlock()}catch(e){return ''}})()+kNote();kDraw();if(!d.open)d.showModal()}
+ $('#kdlg .seg').innerHTML=isBK?[['d','週K'],['m','月K']].map(([m,tt])=>`<button type="button" data-km="${m}" class="${KMODE===m?'on':''}">${tt}</button>`).join('')+(KMODE==='m'?'<span class="note">事件標記請看週K</span>':'')+'<span style="flex:1"></span>'+(KMODE==='m'?[['24','2年'],['60','5年'],['all','全部']]:[['52','1年'],['104','2年'],['260','5年'],['all','全部']]).map(([n,tt])=>`<button type="button" data-kr="${n}">${tt}</button>`).join(''):[['d','日K'],['w','週K'],['m','月K']].map(([m,tt])=>`<button type="button" data-km="${m}" class="${KMODE===m?'on':''}">${tt}</button>`).join('')+'<span style="flex:1"></span>'+(KMODE==='w'?[['26','半年'],['52','1年'],['all','全部']]:KMODE==='m'?[['12','1年'],['all','全部']]:[['21','1月'],['63','3月'],['126','半年'],['250','1年'],['all','全部']]).map(([n,tt])=>`<button type="button" data-kr="${n}">${tt}</button>`).join('');
+ $('#k-body').innerHTML=kpBar()+'<div id="k-chart"></div>'+kNav()+(()=>{try{return rsBlock()}catch(e){return ''}})()+kNote();kDraw();if(!d.open)d.showModal()}
 document.addEventListener('click',e=>{const rk=e.target.closest('[data-rck]');if(rk){openRC(rk.dataset.rck);return}const b=e.target.closest('[data-k]');if(b){KSYM=b.dataset.k;KNM=b.dataset.kn;KMODE='d';openK();return}
+ const wb=e.target.closest('[data-kpma]');if(wb){const k=wb.dataset.kpma;KPOFF.has(k)?KPOFF.delete(k):KPOFF.add(k);try{localStorage.setItem('kMaOff',JSON.stringify([...KPOFF]))}catch(x){}$('#k-pma').outerHTML=kpBar();kDraw();return}
  const m=e.target.closest('[data-km]');if(m){KMODE=m.dataset.km;openK();return}
  const r=e.target.closest('[data-kr]');if(r){kSet(r.dataset.kr==='all'?KB.bars.length:+r.dataset.kr,KB.bars.length);return}
  const z=e.target.closest('[data-kz]');if(z){const sp=KV[1]-KV[0];kZoom(z.dataset.kz==='in'?sp/1.4:sp*1.4);return}
@@ -670,7 +682,7 @@ function ldrLine(r){const L=S.rs&&S.rs.ldr;if(!L||!L.now||!r)return '';const D=L
 function taiexCloses(){const L=S.lead;if(L&&L.d&&L.tx){if(!S.__txc||S.__txc.n!==L.d.length){const o={};L.d.forEach((d,i)=>{if(L.tx[i])o[d]=L.tx[i]});S.__txc={n:L.d.length,closes:o}}return S.__txc}return S.px.TAIEX}
 function rsSeries(){const sym=String(KSYM),T=taiexCloses();if(!'KGQ'.includes(sym[0])||!T||!T.closes||!KB)return null;const td=Object.keys(T.closes).sort();
  const tAt=d=>{let lo=0,hi=td.length-1,k=-1;while(lo<=hi){const m=(lo+hi)>>1;if(td[m]<=d){k=m;lo=m+1}else hi=m-1}return k<0?null:T.closes[td[k]]};
- const v=KB.bars.map(b=>{const t=tAt(b.d);return t?b.c/t*1e4:null}),n=KMODE==='w'?10:20,hw=KMODE==='w'?52:250;
+ const v=KB.bars.map(b=>{const t=tAt(b.d);return t?b.c/t*1e4:null}),n=KMODE==='d'?20:10,hw={w:52,m:12}[KMODE]||250;
  const ma=v.map((_,i)=>{if(i+1<n)return null;const a=v.slice(i+1-n,i+1);return a.some(x=>x==null)?null:a.reduce((x,y)=>x+y,0)/n});
  const nh=v.map((q,i)=>q!=null&&i>=20&&q>=Math.max(...v.slice(Math.max(0,i-hw+1),i+1).filter(x=>x!=null))*0.9999);
  return {v,ma,nh,n}}
@@ -701,7 +713,7 @@ function rsBlock(){const sym=String(KSYM),kd=sym[0];if(!'KGQ'.includes(kd))retur
  return `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><b>RS 線（相對加權）</b>${rv==null?'':kd==='K'?rsBadge(code).replace(/<span class="rsdeep"[\s\S]*$/,''):`<span class="rsb" style="color:${rsColor(rv)};border:1px solid ${rsColor(rv)}66;background:${rsColor(rv)}14" title="族群成分股 RS 評分平均">RS 均 ${rv}</span>`}<span style="color:${sig[0]};font-size:13px">${sig[1]}</span></div>
  <div style="display:flex;flex-wrap:wrap;gap:12px;font-size:13px;margin-top:4px"><span>RS5 ${sg(r5)}</span><span>RS20 ${sg(r20)}</span><span>RS60 ${sg(r60)}</span><span>綜合 ${sg(sc)}</span><span class="note">距 20 日高 ${((c/pHi-1)*100).toFixed(1)}%・距一年高 ${yh.toFixed(1)}%</span>${deepTag(+yh.toFixed(1))}</div>
  <div id="k-rs" style="margin-top:4px"></div>
- <p class="note" style="font-size:12px;margin:2px 0 0">RS5／RS20／RS60＝${who}相對加權的強度，正數＝贏大盤、負數＝輸大盤，+50＝結果是加權的 1.5 倍；綜合＝RS5×20%＋RS20×50%＋RS60×30%（資料到 ${ds[N-1]}）。圖：實線＝個股相對加權的累積漲跌（畫面最左邊那天為 0%）、虛線＝${KMODE==='w'?'10 週':'20 日'}均線、綠點＝RS 線一年新高；跟上方 K 線同步縮放、平移，移動任一張圖的指標，兩張圖會在同一天顯示日期，提示框也有當天的 RS 評分${kd==='G'?'（成分股平均）':''}。${rv==null?'':kd==='K'?`RS 評分 ${rv}＝綜合分數贏過全市場 ${rv}% 的股票。`:`RS 均 ${rv}＝成分股 RS 評分的平均。`}</p></div>`}
+ <p class="note" style="font-size:12px;margin:2px 0 0">RS5／RS20／RS60＝${who}相對加權的強度，正數＝贏大盤、負數＝輸大盤，+50＝結果是加權的 1.5 倍；綜合＝RS5×20%＋RS20×50%＋RS60×30%（資料到 ${ds[N-1]}）。圖：實線＝個股相對加權的累積漲跌（畫面最左邊那天為 0%）、虛線＝${{w:'10 週',m:'10 個月'}[KMODE]||'20 日'}均線、綠點＝RS 線一年新高；跟上方 K 線同步縮放、平移，移動任一張圖的指標，兩張圖會在同一天顯示日期，提示框也有當天的 RS 評分${kd==='G'?'（成分股平均）':''}。${rv==null?'':kd==='K'?`RS 評分 ${rv}＝綜合分數贏過全市場 ${rv}% 的股票。`:`RS 均 ${rv}＝成分股 RS 評分的平均。`}</p></div>`}
 function renderHot(){const el=$('#hot-list');if(!el||!el.isConnected&&!document.body.contains(el))return;const H=S.hot;
  if(!H){el.innerHTML='<p class="note">資料累積中。</p>';return}
  let th=100;try{th=+(localStorage.getItem('hotCap')??100)}catch(e){}
