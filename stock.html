@@ -68,7 +68,7 @@ input,select{background:#0b1433;border:1px solid var(--line);border-radius:8px;p
  <div id="cw"><canvas id="cv" role="img" aria-label="K 線、均線、成交量與 RS"></canvas></div>
  <div id="nv"><canvas id="nc"></canvas><div id="nw"><i class="a"></i><i class="b"></i></div></div>
  <div id="nt"><span></span><span>拖中間＝移動　拖兩端＝放大縮小</span><span></span></div>
- <p class="nt">K 線紅漲綠跌，已調整股票分割與減資，現金股利不調整。均線依目前週期計算：日 K 為 5 日、10 日…，週 K 為 5 週、10 週…；年 K 從 2017 年起，長均線會顯示資料不足。<b>RS 線</b>（藍綠）＝個股相對加權的累積漲跌，畫面最左邊為 0%，往上＝比大盤強；<b>紫色虛線</b>＝RS 線的均線（日 K 20 日、週 K 10 週、月 K 10 月、年 K 3 年）；<b>綠點</b>＝RS 線一年新高。按「RS 線 ⇄」可切換成 <b>RS 評分</b>（1～99，近 5／20／60 日相對加權表現的全市場排名）。題材分類來自櫃買中心產業價值鏈資訊平台。</p>
+ <p class="nt">K 線紅漲綠跌，已調整股票分割與減資，現金股利不調整。均線依目前週期計算：日 K 為 5 日、10 日…，週 K 為 5 週、10 週…（週 K 另有 12 週線，月 K 另有 3 月、12 月線）；年 K 從 2017 年起，長均線會顯示資料不足。<b>RS 線</b>（藍綠）＝個股相對加權的累積漲跌，畫面最左邊為 0%，往上＝比大盤強；<b>紫色虛線</b>＝RS 線的均線（日 K 20 日、週 K 10 週、月 K 10 月、年 K 3 年）；<b>綠點</b>＝RS 線一年新高。按「RS 線 ⇄」可切換成 <b>RS 評分</b>（1～99，近 5／20／60 日相對加權表現的全市場排名）。題材分類來自櫃買中心產業價值鏈資訊平台。</p>
 </section>
 </main>
 <script>
@@ -133,7 +133,9 @@ let kAt=0;async function kline(c){if(!I.d||Date.now()-kAt>6e5){const r=await SRC
  const r=x=>+x.toFixed(2),o={sym:c,name:M&&M.s[c]?M.s[c][0]:'',closes:{},ohlc:{},vol:{},rs:{}};for(const x of L){o.closes[x.d]=r(x.c);o.ohlc[x.d]=[x.o,x.h,x.l,x.c].map(r);o.vol[x.d]=x.v;if(x.r)o.rs[x.d]=x.r}
  if(!Object.keys(o.rs).length)delete o.rs;return o}
 let cur=null,D=[],B=[],P=LS.g('p','d'),view=[0,0],hov=-1,seq=0,done=false;
-const MAS=[[5,'#eef1fb'],[10,'#f7e463'],[20,'#ff9f43'],[60,'#5aa9ff'],[200,'#c38bff'],[400,'#38d6a5'],[1000,'#ff6fb5']];let ON=new Set(LS.g('ma',MAS.map(x=>x[0])));
+const MAS=[[3,'#ff8fd0','m'],[5,'#eef1fb'],[10,'#f7e463'],[12,'#3ee6f0','wm'],[20,'#ff9f43'],[60,'#5aa9ff'],[200,'#c38bff'],[400,'#38d6a5'],[1000,'#ff6fb5']];let ON=new Set(LS.g('ma',MAS.map(x=>x[0])));
+// 第三欄＝只在這些週期出現的均線（3 只在月 K、12 在週 K 與月 K）；以前存過均線設定的人，第一次自動打開
+const mas=()=>MAS.filter(x=>!x[2]||x[2].includes(P));if(!LS.g('maNew',0)){ON.add(3).add(12);LS.s('ma',[...ON]);LS.s('maNew',1)}
 async function open(c){const id=++seq,x=A.find(a=>a.c===c);if(!x)return;cur=c;LS.s('c',c);done=false;
  document.querySelectorAll('.row.on').forEach(e=>e.classList.remove('on'));const r=document.querySelector(`.row[data-c="${c}"]`);if(r)r.classList.add('on');
  $('#nm').textContent=`${x.n} ${c}`;$('#px').innerHTML=x.p==null?'':`${pr(x.p)} <span class="${x.chg>0?'up':x.chg<0?'dn':''}" style="font-size:.8em">${sg(x.chg)}%</span>`;
@@ -147,7 +149,7 @@ async function open(c){const id=++seq,x=A.find(a=>a.c===c);if(!x)return;cur=c;LS
 const RN={d:20,w:10,m:10,y:3};let RM=LS.g('rm','line'); // RS 圖：line＝RS 線＋均線、rate＝評分
 function agg(reset){const key=P==='d'?null:P==='m'?d=>d.slice(0,7):P==='y'?d=>d.slice(0,4):d=>{const t=new Date(d+'T00:00:00Z');t.setUTCDate(t.getUTCDate()-(t.getUTCDay()+6)%7);return t.toISOString().slice(0,10)};
  if(!key)B=D.map(b=>({...b}));else{B=[];let g=null,k0;for(const b of D){if(P==='y'&&b.d<'2017')continue; /* 2016 只有最後幾天，不成一年 */const k=key(b.d);if(k!==k0){g={...b,s:b.d};B.push(g);k0=k}else{g.h=Math.max(g.h,b.h);g.l=Math.min(g.l,b.l);g.c=b.c;g.v+=b.v;g.d=b.d;g.r=b.r??g.r}}}
- const N=B.length;for(const [n] of MAS){let s=0;for(let i=0;i<N;i++){s+=B[i].c;if(i>=n)s-=B[i-n].c;B[i]['m'+n]=i>=n-1?s/n:null}}
+ const N=B.length;for(const [n] of mas()){let s=0;for(let i=0;i<N;i++){s+=B[i].c;if(i>=n)s-=B[i-n].c;B[i]['m'+n]=i>=n-1?s/n:null}}
  let t=null;const ks=Object.keys(TX).sort();let j=0;for(const b of B){while(j<ks.length&&ks[j]<=b.d)t=TX[ks[j++]];b.x=t?b.c/t:null}
  {const n=RN[P],hw={d:250,w:52,m:12,y:1e9}[P];for(let i=0;i<N;i++){const q=B.slice(Math.max(0,i+1-n),i+1);B[i].xa=q.length===n&&q.every(z=>z.x!=null)?q.reduce((s,z)=>s+z.x,0)/n:null;B[i].xh=i>=20&&B[i].x!=null&&B[i].x>=Math.max(...B.slice(Math.max(0,i-hw+1),i+1).map(z=>z.x??0))*.9999}}
  let s=0;for(let i=0;i<N;i++){s+=B[i].v;if(i>=20)s-=B[i-20].v;B[i].va=i>=19?s/20:null}
@@ -155,7 +157,7 @@ function agg(reset){const key=P==='d'?null:P==='m'?d=>d.slice(0,7):P==='y'?d=>d.
  if(reset)view=[Math.max(0,N-def),N];hov=-1;bars();nav();draw()}
 const RG={d:[['3月',63],['半年',126],['1年',245],['3年',735],['全部',1e9]],w:[['1年',52],['3年',156],['5年',260],['全部',1e9]],m:[['3年',36],['5年',60],['全部',1e9]],y:[['全部',1e9]]};
 function bars(){$('#per').innerHTML=[['d','日K'],['w','週K'],['m','月K'],['y','年K']].map(([k,t])=>`<button type="button" data-p="${k}" class="${P===k?'on':''}">${t}</button>`).join('')+'<span class="sp"></span>'+RG[P].map(([t,n])=>`<button type="button" data-g="${n}">${t}</button>`).join('');
- const z=B.at(-1)||{},u={d:'日',w:'週',m:'月',y:'年'}[P];$('#ma').innerHTML=MAS.map(([n,c])=>`<button type="button" data-m="${n}" style="--c:${c}" class="${ON.has(n)?'on':''}" aria-pressed="${ON.has(n)}">${n}${u} ${z['m'+n]==null?(done?'資料不足':'…'):pr(z['m'+n])}</button>`).join('')+`<button type="button" data-rm="1" class="on" style="--c:#5fd4c4" title="切換下方 RS 圖">${RM==='rate'?'RS 評分':'RS 線'} ⇄</button>`}
+ const z=B.at(-1)||{},u={d:'日',w:'週',m:'月',y:'年'}[P];$('#ma').innerHTML=mas().map(([n,c])=>`<button type="button" data-m="${n}" style="--c:${c}" class="${ON.has(n)?'on':''}" aria-pressed="${ON.has(n)}">${n}${u} ${z['m'+n]==null?(done?'資料不足':'…'):pr(z['m'+n])}</button>`).join('')+`<button type="button" data-rm="1" class="on" style="--c:#5fd4c4" title="切換下方 RS 圖">${RM==='rate'?'RS 評分':'RS 線'} ⇄</button>`}
 $('#per').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.p){P=b.dataset.p;LS.s('p',P);agg(true)}else set(+b.dataset.g,B.length)};
 $('#ma').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.rm){RM=RM==='rate'?'line':'rate';LS.s('rm',RM);bars();draw();return}const m=+b.dataset.m;ON.has(m)?ON.delete(m):ON.add(m);LS.s('ma',[...ON]);bars();draw()};
 const MIN=15;function set(sp,end){const N=B.length;if(!N)return;sp=Math.max(Math.min(MIN,N),Math.min(N,Math.round(sp)));end=Math.max(sp,Math.min(N,Math.round(end)));view=[end-sp,end];draw()}
@@ -164,7 +166,7 @@ const cv=$('#cv'),g=cv.getContext('2d');let G={};
 function fit(c){const r=c.getBoundingClientRect(),k=devicePixelRatio||1;if(c.width!==Math.round(r.width*k)||c.height!==Math.round(r.height*k)){c.width=Math.round(r.width*k);c.height=Math.round(r.height*k)}const x=c.getContext('2d');x.setTransform(k,0,0,k,0,0);x.clearRect(0,0,r.width,r.height);return r}
 function draw(){const r=fit(cv),W=r.width,H=r.height;if(!W)return;g.font='11px "Noto Sans TC",system-ui';if(!B.length)return;
  const [a,b]=view,n=b-a,PR=50,ax=18,h1=Math.round((H-ax)*.6),h2=Math.round((H-ax)*.16),y2=h1+16,y3=y2+h2+16,h3=H-ax-y3,bw=(W-PR)/n,X=i=>(i-a+.5)*bw,S=B.slice(a,b);G={a,bw,PR,W};
- let lo=Math.min(...S.map(x=>x.l)),hi=Math.max(...S.map(x=>x.h));const lo0=lo,hi0=hi,sp=hi-lo||hi*.02;for(const [m] of MAS)if(ON.has(m))for(const x of S){const v=x['m'+m];if(v!=null&&v>lo0-sp*.35&&v<hi0+sp*.35){lo=Math.min(lo,v);hi=Math.max(hi,v)}}
+ let lo=Math.min(...S.map(x=>x.l)),hi=Math.max(...S.map(x=>x.h));const lo0=lo,hi0=hi,sp=hi-lo||hi*.02;for(const [m] of mas())if(ON.has(m))for(const x of S){const v=x['m'+m];if(v!=null&&v>lo0-sp*.35&&v<hi0+sp*.35){lo=Math.min(lo,v);hi=Math.max(hi,v)}}
  const pad=(hi-lo||hi*.02)*.05;lo-=pad;hi+=pad;const Y=v=>14+(h1-18)*(1-(v-lo)/(hi-lo));
  const line=(x1,y1,x2,y2,c,d)=>{g.strokeStyle=c;g.setLineDash(d||[]);g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();g.setLineDash([])},txt=(t,x,y,c,al='left')=>{g.fillStyle=c;g.textAlign=al;g.fillText(t,x,y)};
  g.lineWidth=1;for(let i=0;i<5;i++){const v=lo+(hi-lo)*(i+.5)/5;line(0,Y(v),W-PR,Y(v),'rgba(140,170,255,.13)');txt(pr(v),W-PR+4,Y(v)+4,'#9aa6cf')}
@@ -172,7 +174,7 @@ function draw(){const r=fit(cv),W=r.width,H=r.height;if(!W)return;g.font='11px "
  let lx=-99,k0='';S.forEach((x,i)=>{const k=n>400||P==='m'||P==='y'?x.d.slice(0,4):x.d.slice(0,7);if(k!==k0){const xx=X(a+i);if(k0&&xx-lx>46&&xx<W-PR-20){line(xx,0,xx,H-ax,'rgba(140,170,255,.08)');txt(k.length>4?k.slice(2).replace('-','/'):k,xx,H-5,'#9aa6cf','center');lx=xx}k0=k}});
  const path=(f,y,c,w=1.4,d)=>{g.strokeStyle=c;g.lineWidth=w;g.setLineDash(d||[]);g.beginPath();let on=false;for(let i=a;i<b;i++){const v=f(B[i]);if(v==null){on=false;continue}on?g.lineTo(X(i),y(v)):g.moveTo(X(i),y(v));on=true}g.stroke();g.setLineDash([]);g.lineWidth=1};
  const w=Math.max(1,Math.min(46,bw*.7));S.forEach((x,i)=>{const xx=X(a+i),u=x.c>=x.o,c=u?'#ff5a5f':'#2ecc71';g.fillStyle=c;g.fillRect(xx-.5,Y(x.h),1,Math.max(1,Y(x.l)-Y(x.h)));if(bw>2)g.fillRect(xx-w/2,Y(Math.max(x.o,x.c)),w,Math.max(1,Math.abs(Y(x.o)-Y(x.c))))});
- g.save();g.beginPath();g.rect(0,0,W-PR,h1);g.clip();for(const [m,c] of MAS)if(ON.has(m))path(x=>x['m'+m],Y,c);g.restore();
+ g.save();g.beginPath();g.rect(0,0,W-PR,h1);g.clip();for(const [m,c] of mas())if(ON.has(m))path(x=>x['m'+m],Y,c);g.restore();
  // 高低點
  const im=S.reduce((m,x,i)=>x.h>S[m].h?i:m,0),il=S.reduce((m,x,i)=>x.l<S[m].l?i:m,0),ed=(x,t)=>Math.max(g.measureText(t).width/2+2,Math.min(W-PR-g.measureText(t).width/2-2,x));{const t='高 '+pr(S[im].h);txt(t,ed(X(a+im),t),Y(S[im].h)-4,'#ff9a9d','center');const u='低 '+pr(S[il].l);txt(u,ed(X(a+il),u),Math.min(h1,Y(S[il].l)+12),'#6fe3a3','center')}
  // 量
