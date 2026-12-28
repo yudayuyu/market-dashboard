@@ -3,7 +3,9 @@
 
 規則與回測見 backtest/ 與報告；門檻集中在 RULE，改門檻只改這裡（網頁的文字也由這裡輸出）。
   過熱三燈：1 過熱（提醒）、2 費半裂痕（連續 5 天）、3 熱後轉弱
-  恐慌分數：6 項各 1 分，3 分起分三批（20／30／50）
+  恐慌分數：6 項各 1 分，3 分起分三批（20／30／50），各批要拉開間距：
+    第 2 批＝比第 1 批低 10%，或隔 20 個交易日且止跌（站上 10 日線、站上月線家數回升 10 點）
+    第 3 批＝第 2 批後再隔 20 個交易日，且站回季線 1%
   突破名單：首次突破一年高＋2 倍量，且同產業同一天至少 2 檔
 當天的維持率與廣度要到晚上才公布；還沒有的項目不計分，列在 wait。
 """
@@ -14,7 +16,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FEED = os.path.join(ROOT, 'data', 'feed')
 STK = os.path.join(ROOT, 'data', 'stk')
 RULE = {'bias': 15, 'est': 170, 'r60': 12, 'sox': -10, 'soxback': -8, 'near': 5, 'run': 5, 'brk': 1,
-        'pest': 140, 'p60': 10, 'p20': 10, 'nl': 20, 'dd': -15, 'ld': 100, 'panic': 3, 'up20': 10, 'm60': 1,
+        'pest': 140, 'p60': 10, 'p20': 10, 'nl': 20, 'dd': -15, 'ld': 100, 'panic': 3, 'up20': 10, 'm60': 1, 'deep': 10, 'gap': 20,
         'vol': 2, 'turn': 3e7, 'peer': 2}
 SPAN = 520  # 往回看幾個交易日：批次紀錄約一年，再加一年高低點
 
@@ -183,16 +185,17 @@ def build():
     for k, x in enumerate(rows):
         if x['pn'] >= R['panic']:
             if (ev is None or ev['b'][2] or k - ev['k'] > 250) and k - last > 40:
-                ev = {'k': k, 'b': [{'d': x['d'], 't': x['t']}, None, None], 'top': 0}
+                ev = {'k': k, 'k2': k, 'b': [{'d': x['d'], 't': x['t']}, None, None], 'top': 0}  # k2：最近一批投入的那天
             last = k
             if ev:
                 ev['top'] = max(ev['top'], x['pn'])
         if not ev or ev['k'] == k:
             continue
         if not ev['b'][1]:
-            if k - last < 20 and x['t'] > x['m10'] and x['p20up'] is not None and x['p20up'] >= R['up20']:
-                ev['b'][1] = {'d': x['d'], 't': x['t']}
-        elif not ev['b'][2] and x['t'] > x['m60'] * (1 + R['m60'] / 100):
+            calm = x['t'] > x['m10'] and x['p20up'] is not None and x['p20up'] >= R['up20']
+            if x['t'] <= ev['b'][0]['t'] * (1 - R['deep'] / 100) or k - ev['k'] >= R['gap'] and calm:
+                ev['b'][1], ev['k2'] = {'d': x['d'], 't': x['t']}, k
+        elif not ev['b'][2] and k - ev['k2'] >= R['gap'] and x['t'] > x['m60'] * (1 + R['m60'] / 100):
             ev['b'][2] = {'d': x['d'], 't': x['t']}
     x = rows[-1]
     if ev and (len(rows) - 1 - ev['k'] > 250 or ev['b'][2] and ev['b'][2]['d'] < rows[-20]['d']):
@@ -204,7 +207,7 @@ def build():
            'lamps': x['L'], 'heat': [[f(x['bias']), x['heat'][0]], [f(x['est']), x['heat'][1]], [f(x['r60']), x['heat'][2]]],
            'sox': {'dd': f(x['sox']), 'run': x['run'], 'tdd': f(x['dd'])}, 'm20': f(x['m20'], 0), 'm60': f(x['m60'], 0), 'up': x['up'], 'cut': x['cut'],
            'panic': {'n': x['pn'], 'it': [[f(v), ok] for v, ok in zip((x['est'], x['p60'], x['p20'], x['nl'], x['dd'], x['ld']), x['pan'])]},
-           'ev': {'b': ev['b'], 'top': ev['top']} if ev else None,
+           'ev': {'b': ev['b'], 'top': ev['top'], 'n': len(rows) - 1 - ev['k2']} if ev else None,
            'p20up': f(x['p20up']), 'm10': f(x['m10'], 0),
            'list': [{'d': y['d'], 's': y['list']} for y in rows[-10:] if y['list'] is not None]}
     return out, rows

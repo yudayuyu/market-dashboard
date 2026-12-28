@@ -1410,7 +1410,7 @@ function renderAct(){const el=$('#rk-act'),A=S.act;if(!el)return;el.hidden=!A;if
  else r=row('持股與新進場','照原本紀律操作','var(--cold)','<div class="note">沒有過熱，也沒有轉弱訊號。</div>');
  // 左側：恐慌分批
  const W=[20,30,50],lv3=A.m60*(1+R.m60/100),nx=B?B.findIndex(x=>!x):-1,nw=B?B.map((x,i)=>x&&x.d===A.date?i:-1).filter(i=>i>=0):[];
- const RULE3=[`恐慌分數 ${R.panic} 分以上`,`站上 10 日線 ${f0(A.m10)}，且站上月線家數比 10 日低點多 ${R.up20} 個百分點（現在 ${A.p20up==null?'待公布':'+'+A.p20up.toFixed(1)}）`,`加權站上 ${f0(lv3)}（季線加 ${R.m60}%），${t>lv3?'已達到':`還差 ${((lv3/t-1)*100).toFixed(1)}%`}`];
+ const wd=B&&A.ev.n!=null?`（已隔 ${A.ev.n} 日）`:'',lv2=B?B[0].t*(1-R.deep/100):0,RULE3=[`恐慌分數 ${R.panic} 分以上`,`兩個條件達成一個：① 跌到 ${f0(lv2)}（比第 1 批低 ${R.deep}%）；② 隔 ${R.gap} 個交易日${nx===1?wd:''}且止跌：站上 10 日線 ${f0(A.m10)}，站上月線家數比 10 日低點多 ${R.up20} 個百分點（現在 ${A.p20up==null?'待公布':'+'+A.p20up.toFixed(1)}）`,`第 2 批後再隔 ${R.gap} 個交易日${nx===2?wd:''}，且加權站上 ${f0(lv3)}（季線加 ${R.m60}%，${t>lv3?'已達到':`還差 ${((lv3/t-1)*100).toFixed(1)}%`}）`];
  const l=B?row('恐慌分批資金',nw.length?`今天投入第 ${nw.map(i=>i+1).join('、')} 批（${nw.map(i=>W[i]+'%').join('、')}）`:nx<0?'三批都已完成':`等第 ${nx+1} 批（${W[nx]}%）`,nw.length?'#8b9cff':'var(--ink)',`<ul>${B.map((x,i)=>li(!!x,`第 ${i+1} 批 ${W[i]}%：${x?`${md(x.d)} 條件成立，加權 ${f0(x.t)}，至今 ${pc((t/x.t-1)*100)}`:RULE3[i]}`)).join('')}</ul>`)
   :row('恐慌分批資金','不動作','var(--ink)',`<div class="note">恐慌分數 ${P.n}／6，${R.panic} 分以上才投入第 1 批 ${W[0]}%。</div>`);
  // 突破名單
