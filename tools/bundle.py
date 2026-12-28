@@ -6,11 +6,13 @@ FEED = os.path.join(ROOT, 'data', 'feed')
 
 
 def b50():
-    """前 50 大權值股每天有幾檔跌破年線（240 日）：近期紀錄回推當天亮燈數用，留 60 天"""
+    """前 50 大權值股每天有幾檔跌破年線（240 日）：近期紀錄回推當天亮燈數用，留 60 天。
+    另存 d60／ab60／n60：每天有幾檔站上季線（60 日，收盤 ≥ 均線），權值50大分頁的曲線用，個股日 K 有多長就算多長"""
     try:
         codes = [str(x['code']) for x in json.load(open(os.path.join(FEED, 's50.json'), encoding='utf-8'))['list']]
         days = sorted(json.load(open(os.path.join(FEED, 'px-TAIEX.json'), encoding='utf-8'))['closes'])[-60:]
         lo, n = [0] * len(days), [0] * len(days)
+        q60 = {}
         for c in codes:
             p = os.path.join(FEED, 'kline', c + '.json')
             if not os.path.exists(p):
@@ -23,7 +25,16 @@ def b50():
                 if i is not None and i >= 239:
                     n[j] += 1
                     lo[j] += v[i] < sum(v[i - 239:i + 1]) / 240
-        json.dump({'d': days, 'lo': lo, 'n': n, 'upd': days[-1], 'src': '由個股日 K 計算'}, open(os.path.join(FEED, 'b50.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+            t = sum(v[:59])
+            for i in range(59, len(v)):
+                t += v[i]
+                a = q60.setdefault(cl[i][0], [0, 0])
+                a[0] += v[i] >= t / 60 - 1e-9
+                a[1] += 1
+                t -= v[i - 59]
+        # 只留多數個股都有收盤的日子（停牌的個股當天不計）
+        d60 = [d for d in sorted(q60) if q60[d][1] >= len(codes) * .9]
+        json.dump({'d': days, 'lo': lo, 'n': n, 'd60': d60, 'ab60': [q60[d][0] for d in d60], 'n60': [q60[d][1] for d in d60], 'upd': days[-1], 'src': '由個股日 K 計算'}, open(os.path.join(FEED, 'b50.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     except Exception as e:
         print('b50', e)
 
