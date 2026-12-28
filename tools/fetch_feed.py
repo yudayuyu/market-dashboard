@@ -137,16 +137,18 @@ def gh():
 
 @step('GitHub 儀表板：維持率、廣度、加權櫃買')
 def from_dashboard():
-    # 只用維持率與廣度都已算出的日子（下午那次執行時，當天融資資料還沒公布）
-    days = [r for r in gh() if r.get('est') is not None and r.get('p60') is not None]
+    # 廣度算出來就用；下午那次執行時當天融資還沒公布（est 為空），維持率欄位先不寫，晚上再補
+    days = [r for r in gh() if r.get('p60') is not None]
     recent = days[-15:]
     # 每日文件
     for r in recent:
         t = r['t']
         d = load('d-' + t, {'date': t})
-        d.update({'date': t, 'taiex': r['c'], 'otc': r['bc'], 'maint': r.get('est'), 'mcnt': r.get('cnt'), 'mtot': r.get('tot'),
-                  'maintSrc': 'yudayuyu.github.io/market-dashboard（上市櫃合併，官方融資金額）'})
-        d.pop('maintGhMiss', None)
+        d.update({'date': t, 'taiex': r['c'], 'otc': r['bc']})
+        if r.get('est') is not None:
+            d.update({'maint': r['est'], 'mcnt': r.get('cnt'), 'mtot': r.get('tot'),
+                      'maintSrc': 'yudayuyu.github.io/market-dashboard（上市櫃合併，官方融資金額）'})
+            d.pop('maintGhMiss', None)
         d.setdefault('at', 'GitHub 自動')
         save('d-' + t, d)
     # 廣度

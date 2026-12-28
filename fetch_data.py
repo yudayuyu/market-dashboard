@@ -6,6 +6,8 @@
   櫃買：  每日收盤行情、融資融券餘額、櫃買指數月資料
 
 流程：增量處理，從上次處理到的日期往後做，時間到就存檔結束，下次接著跑。
+當天收盤價先公布、融資晚上才公布：先輸出只有指數與廣度的暫定列（融資欄位為 null），
+不寫進進度檔，所以之後每次執行都會重試，融資公布後自動補成完整資料。
 """
 import argparse
 import atexit
@@ -192,22 +194,34 @@ def fetch_amounts(d):
     return [tw, tp]
 
 
+class MarginPending(RuntimeError):
+    """收盤價已公布，融資還沒公布。closes、otc 可以先拿來算廣度。"""
+
+    def __init__(self, msg, closes, otc):
+        super().__init__(msg)
+        self.closes, self.otc = closes, otc
+
+
 def fetch_day(d):
-    """抓一天的完整資料。休市日回傳 None。"""
+    """抓一天的完整資料。休市日回傳 None；只差融資時丟出 MarginPending。"""
     tc = twse_close(d)
     if tc is None:
         return None
-    tm = twse_margin(d)
     pc = tpex_close(d)
-    pm = tpex_margin(d)
     closes = dict(tc)
     closes.update(pc)
+    otc = sorted(pc.keys())
+    try:
+        tm = twse_margin(d)
+        pm = tpex_margin(d)
+    except RuntimeError as e:
+        raise MarginPending(str(e), closes, otc) from e
     margin = {}
     for src in (tm, pm):
         for code, (buy, bal) in src.items():
             if bal > 0:
                 margin[code] = [buy, bal]
-    return {"c": closes, "m": margin, "o": sorted(pc.keys())}
+    return {"c": closes, "m": margin, "o": otc}
 
 
 # ---------------------------------------------------------------- 快取（每月一個壓縮檔）
@@ -255,18 +269,11 @@ def new_state():
     return {"done": None, "cost": {}, "hist": {}}
 
 
-def process_day(state, entry, iso):
-    """處理一個交易日，更新 state，回傳當天的統計紀錄。"""
-    closes = entry["c"]
-    marg = entry["m"]
-    hist = state["hist"]
-    cost = state["cost"]
-
-    otc = set(entry.get("o") or [])
-    has_o = "o" in entry
+def breadth_day(hist, closes, otc):
+    """用收盤價更新 hist，回傳當天的廣度（漲跌家數、站上均線比例）。"""
+    otc = set(otc)
     u = [0, 0]  # [上市, 上櫃] 上漲家數
     dd = [0, 0]  # [上市, 上櫃] 下跌家數
-    up = dn = 0
     a20 = n20 = a60 = n60 = 0
     for code, c in closes.items():
         if c is None:
@@ -275,10 +282,8 @@ def process_day(state, entry, iso):
         if h:
             m = 1 if code in otc else 0
             if c > h[-1]:
-                up += 1
                 u[m] += 1
             elif c < h[-1]:
-                dn += 1
                 dd[m] += 1
         h.append(c)
         if len(h) > 60:
@@ -291,6 +296,27 @@ def process_day(state, entry, iso):
             n60 += 1
             if c > sum(h[-60:]) / 60:
                 a60 += 1
+    return {
+        "p20": round(a20 / n20 * 100, 2) if n20 else None,
+        "p60": round(a60 / n60 * 100, 2) if n60 else None,
+        "up": sum(u), "dn": sum(dd),
+        "u1": u[0], "d1": dd[0], "u2": u[1], "d2": dd[1],
+    }
+
+
+def pending_day(state, closes, otc, iso):
+    """融資還沒公布時的暫定紀錄：只有廣度，融資欄位為 None。不更動 state。"""
+    hist = {k: list(v) for k, v in state["hist"].items()}
+    return {"t": iso, "cnt": None, "tot": None, "est": None, **breadth_day(hist, closes, otc)}
+
+
+def process_day(state, entry, iso):
+    """處理一個交易日，更新 state，回傳當天的統計紀錄。"""
+    closes = entry["c"]
+    marg = entry["m"]
+    hist = state["hist"]
+    cost = state["cost"]
+    br = breadth_day(hist, closes, entry.get("o") or [])
 
     cnt = [0] * len(THRESHOLDS)
     ntot = 0
@@ -325,15 +351,15 @@ def process_day(state, entry, iso):
         "t": iso,
         "cnt": cnt,
         "tot": ntot,
-        "p20": round(a20 / n20 * 100, 2) if n20 else None,
-        "p60": round(a60 / n60 * 100, 2) if n60 else None,
-        "up": up,
-        "dn": dn,
+        "p20": br["p20"],
+        "p60": br["p60"],
+        "up": br["up"],
+        "dn": br["dn"],
         "est": round(mv / fin * 100, 2) if fin > 0 else None,  # 備用：自行推算分母
         "mv": round(mv, 1),  # 融資股票總市值（收盤價×融資餘額張數）
     }
-    if has_o:
-        rec.update({"u1": u[0], "d1": dd[0], "u2": u[1], "d2": dd[1]})
+    if "o" in entry:
+        rec.update({k: br[k] for k in ("u1", "d1", "u2", "d2")})
     return rec
 
 
@@ -448,6 +474,23 @@ def update_index(start_ym, today):
     return idx
 
 
+def fill_index_today(idx, iso):
+    """證交所、櫃買的指數月資料還沒更新到當天時，先用鉅亨網當日日 K。只補在記憶體，不存檔，之後換成官方值。"""
+    for key, sym in (("taiex", "TSE01"), ("tpex", "OTC01")):
+        if iso in idx[key]:
+            continue
+        try:
+            q = get_json("https://ws.api.cnyes.com/ws/api/v1/charting/history?resolution=D&symbol=TWS:%s:INDEX&from=%d&to=%d" % (
+                sym, int(time.time()), int(time.time()) - 10 * 86400))["data"]
+        except (RuntimeError, KeyError, TypeError) as e:
+            print("  %s 當日指數補不到：%s" % (sym, str(e)[:80]), flush=True)
+            continue
+        for ts, o, h, l, c in zip(q["t"], q["o"], q["h"], q["l"], q["c"]):
+            if datetime.fromtimestamp(ts, timezone(timedelta(hours=8))).date().isoformat() == iso and None not in (o, h, l, c):
+                idx[key][iso] = [round(x, 2) for x in (o, h, l, c)] if key == "taiex" else round(c, 2)
+                print("  %s 官方月資料還沒有 %s，先用鉅亨網收盤 %s" % (sym, iso, c), flush=True)
+
+
 def rolling_mean(dates, values, k):
     out = {}
     s = 0.0
@@ -533,6 +576,7 @@ def main():
 
     processed = 0
     stopped_early = False
+    pending = None  # 當天只有廣度、等融資公布的暫定紀錄
     while d <= today:
         if (time.time() - t0) / 60 > args.max_minutes:
             stopped_early = True
@@ -548,6 +592,13 @@ def main():
         else:
             try:
                 entry = fetch_day(d)
+            except MarginPending as e:
+                if d < today:
+                    raise
+                pending = pending_day(state, e.closes, e.otc, d.isoformat())
+                print("%s 融資還沒公布，先更新廣度｜上漲 %d 下跌 %d｜站上 20 日 %s%%、60 日 %s%%（%s）" %
+                      (d, pending["up"], pending["dn"], pending["p20"], pending["p60"], str(e)[:60]), flush=True)
+                break
             except RuntimeError as e:
                 if d >= today:  # 當天資料還沒全部公布，不算錯誤，下次再跑
                     print("%s 資料還沒全部公布，先停在這裡：%s" % (d, str(e)[:60]), flush=True)
@@ -620,7 +671,9 @@ def main():
             rec["est"] = round(rec["mv"] / (a[0] + a[1]) * 100, 2)
             rec["off"] = 1
     save_json(DAILY_FILE, daily)
-    out = build_output(daily, idx)
+    if pending:
+        fill_index_today(idx, pending["t"])
+    out = build_output(daily + ([pending] if pending else []), idx)
     save_json(OUT_FILE, out)
     print("完成：本次處理 %d 個交易日，資料到 %s，%s" %
           (processed, state["done"], "尚未全部補完，請再執行一次" if stopped_early else "已追上最新"), flush=True)

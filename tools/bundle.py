@@ -195,7 +195,7 @@ def breadth_parts():
             continue
         keys = sorted({k for x in part for k in x if k != 'cnt'})
         doc = {'kind': 'breadth', 'date': part[-1]['t'], 'n': len(part), 'f': {k: [x.get(k) for x in part] for k in keys}}
-        doc['f']['cnt'] = [','.join(map(str, x['cnt'])) for x in part]
+        doc['f']['cnt'] = [','.join(map(str, x['cnt'] or [])) for x in part]  # 融資還沒公布的那天是空字串
         r['BD-%d' % y] = doc
     return r
 
