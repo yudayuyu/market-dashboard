@@ -117,7 +117,7 @@ const TH=[130,140,150,160],MAS=[20,60,200,400,600,1000,'w12','w20','w40','M3','M
 const PMA={w12:12,w20:20,w40:40,M3:3,M12:12},maNm=k=>PMA[k]?PMA[k]+(k[0]==='w'?' 週':' 月'):k+' 日';
 const SHOW_FROM='2020-01-01';  // 2018–2019 只用來讓融資成本暖機，不顯示
 let D=[],n=0,IS_DEMO=true;
-const fx=(v,d=1)=>v==null?'—':v.toFixed(d);
+const fx=(v,d=1)=>v==null?'—':v.toFixed(d),pc2=v=>v==null?'待公布':v.toFixed(2)+'%';
 function makeDemo(){
  const A=[],OFF=[.07,.05,.03,.012],SC=[5200,6800,8200,9800],cl=v=>clamp(v,2,98);
  {let d=new Date(Date.UTC(2021,6,1)),p=16800,i=0;const end=Date.UTC(2026,11,9);
@@ -260,13 +260,13 @@ function draw(){
  if(P[1])candle(P[1],{c:'bc'},'櫃買指數（收盤）','b');
 
  // 2 低於門檻檔數
- if(P[2]){p=P[2];hi=Math.max(10,mm(s=>s.cnt[thr],Math.max))*1.08;
+ if(P[2]){p=P[2];hi=Math.max(10,mm(s=>s.cnt?s.cnt[thr]:0,Math.max))*1.08;
  frame(p,0,hi,v=>Math.round(v),'融資維持率 < '+TH[thr]+'% 檔數',C.or);Y=scale(p,0,hi);clip(p);
  const RAMP=[[34,211,238],[25,224,138],[255,214,10],[255,140,30],[255,77,94]],
   ramp=t=>{t=clamp(t,0,1)*(RAMP.length-1);const k=Math.min(RAMP.length-2,Math.floor(t)),f=t-k,a=RAMP[k],b=RAMP[k+1];
    return 'rgb('+a.map((x,m)=>Math.round(x+(b[m]-x)*f)).join(',')+')'},
   vmax=hi/1.08;
- S.forEach((s,j)=>{const v=s.cnt[thr];if(v<=0)return;cx.fillStyle=ramp(v/vmax);
+ S.forEach((s,j)=>{const v=s.cnt?s.cnt[thr]:0;if(v<=0)return;cx.fillStyle=ramp(v/vmax);
   cx.fillRect(X(i0+j)-bw/2,Y(v),bw,Y(0)-Y(v))});cx.restore();
  {const g=cx.createLinearGradient(215,0,285,0);RAMP.forEach((c,m)=>g.addColorStop(m/(RAMP.length-1),'rgb('+c.join(',')+')'));
   cx.fillStyle=g;cx.fillRect(228,p.y+8,56,6);cx.fillStyle=C.mut;cx.textBaseline='top';cx.fillText('少',214,p.y+4);cx.fillText('多',289,p.y+4)}}
@@ -326,15 +326,15 @@ function draw(){
    +'<br>櫃買 收 <b>'+s.bc.toFixed(2)+'</b>'+(MAS.some(k=>on[k]&&s['m'+k]!=null)?'<br>加權均線 '+maTip(s):'')
    +'<br>'+MKS[MKI]+'　上漲 <b style="color:#f2667a">'+gu(s)+'</b>　下跌 <b style="color:#2fd896">'+gd(s)+'</b> 家'
    +'<br>漲跌動能 <b>'+fx(s.mo?s.mo[MKI]:null,1)+'</b>'
-   +'<br>維持率 &lt; '+TH[thr]+'%：<b>'+s.cnt[thr]+'</b> 檔<br>站上 20 日線：<b>'+fx(s.p20)+'%</b>　60 日線：<b>'+fx(s.p60)+'%</b><br>推算維持率：<b>'+fx(s.est,2)+'%</b>';
+   +'<br>維持率 &lt; '+TH[thr]+'%：<b>'+(s.cnt?s.cnt[thr]+'</b> 檔':'待公布</b>')+'<br>站上 20 日線：<b>'+fx(s.p20)+'%</b>　60 日線：<b>'+fx(s.p60)+'%</b><br>推算維持率：<b>'+pc2(s.est)+'</b>';
   tip.style.display='block';const tw=tip.offsetWidth;tip.style.left=(xx>cw/2?Math.max(4,PR+xx-tw-14):PR+xx+14)+'px';
   if(MOB()){const col=chg>=0?C.up:C.dn,it=(a,b)=>'<span>'+a+' <b>'+b+'</b></span>';
    $('#info').innerHTML='<div><b>'+s.t+'</b>　收 <b style="color:'+col+'">'+f(s.c)+' ('+(chg>=0?'+':'')+chg.toFixed(2)+'%)</b>'+(isIce(s)?'　<b style="color:#8fd3ff">❄ 冰水區</b>':'')+'</div><div class="g">'
     +it('櫃買',s.bc.toFixed(2))+it('上漲','<span style="color:#f2667a">'+gu(s)+'</span>')
-    +it('下跌','<span style="color:#2fd896">'+gd(s)+'</span>')+it('&lt; '+TH[thr]+'%',s.cnt[thr]+' 檔')
+    +it('下跌','<span style="color:#2fd896">'+gd(s)+'</span>')+it('&lt; '+TH[thr]+'%',s.cnt?s.cnt[thr]+' 檔':'待公布')
     +it('漲跌動能',fx(s.mo?s.mo[MKI]:null,1))
     +it('站上20日',fx(s.p20)+'%')+it('站上60日',fx(s.p60)+'%')
-    +it('推算維持率',fx(s.est,2)+'%')+'</div>'
+    +it('推算維持率',pc2(s.est))+'</div>'
     +(MAS.some(k=>on[k]&&s['m'+k]!=null)?'<div>'+maTip(s)+'</div>':'')}
  }else{tip.style.display='none';
   if(MOB())$('#info').innerHTML='<div style="color:var(--mut)">點一下或滑過圖表，這裡會顯示當日數字</div>'}
@@ -362,8 +362,10 @@ matchMedia('(prefers-color-scheme:dark)').addEventListener('change',draw);
 function summary(){
  if(!n)return;
  const L=D[n-1],Q=D[n-2]||L,chg=(L.c/Q.c-1)*100,sg=chg>=0?'+':'',cc=chg>=0?'var(--up)':'var(--dn)';
- const f=v=>Math.round(v).toLocaleString('en-US'),H5=D.slice(-1260),c0=L.cnt[thr],TOT=L.tot||1745;
- const pct=H5.filter(s=>s.cnt[thr]<=c0).length/H5.length*100,rt=c0/TOT*100;
+ const f=v=>Math.round(v).toLocaleString('en-US'),H5=D.slice(-1260);
+ // 融資晚上才公布：當天還沒有時，維持率用最近一個已公布的交易日（F），並標出日期
+ const fi=D.findLastIndex(s=>s.cnt&&s.est!=null),F=D[fi]||L,G=D[fi-1]||F,late=F!==L,fd=late?F.t.slice(5).replace('-','/'):'',ft=late?'（'+fd+'）':'',c0=F.cnt?F.cnt[thr]:0,TOT=F.tot||1745;
+ const pct=(H=>H.filter(s=>s.cnt[thr]<=c0).length/(H.length||1)*100)(H5.filter(s=>s.cnt)),rt=c0/TOT*100;
  const ests=H5.map(s=>s.est).filter(v=>v!=null),hi5=ests.length?Math.max(...ests):null;
  const yrs=Math.min(5,H5.length/252),yl=yrs>=4.9?'5':yrs.toFixed(1);
  const o5=D[n-6]||D[0],mv=L.mo?L.mo[MKI]:null,md5=o5.mo?o5.mo[MKI]:null,mdv=mv!=null&&md5!=null?mv-md5:0,rise=mdv>=0;
@@ -373,14 +375,14 @@ function summary(){
  mom.v=mv;mom.d=mdv;
  const note=IS_DEMO?'目前為示範資料，數字為隨機生成':'資料來源：證交所、櫃買中心公開資料｜維持率為依融資成本推算，非官方公布值';
  const card=(t,v,s,col)=>'<div class="card"><small>'+t+'</small><div class="v" style="color:'+col+'">'+v+'</div><div class="s">'+s+'</div></div>';
- $('#sum').innerHTML='<div class="note">資料更新到 <b>'+L.t+'</b><i>|</i>'+note+'</div>'
- +'<div class="head"><p>最新交易日 <b>'+L.t+'</b>，加權指數收 <b>'+f(L.c)+'</b>（<span style="color:'+cc+'">'+sg+chg.toFixed(2)+'%</span>）。融資維持率跌破 <b>'+TH[thr]+'%</b> 的個股家數：</p>'
+ $('#sum').innerHTML='<div class="note">資料更新到 <b>'+L.t+'</b>'+(late?'<i>|</i>融資尚未公布，維持率為 <b>'+F.t+'</b> 的數字，晚上自動補上':'')+'<i>|</i>'+note+'</div>'
+ +'<div class="head"><p>最新交易日 <b>'+L.t+'</b>，加權指數收 <b>'+f(L.c)+'</b>（<span style="color:'+cc+'">'+sg+chg.toFixed(2)+'%</span>）。'+(late?fd+' ':'')+'融資維持率跌破 <b>'+TH[thr]+'%</b> 的個股家數：</p>'
  +'<p class="big">'+c0+' 檔</p>'
- +'<p>占全部 '+f(TOT)+' 檔有融資標的的 <b>'+rt.toFixed(1)+'%</b>，位於這 '+yl+' 年來第 <b>'+pct.toFixed(1)+'</b> 百分位（數字越高＝壓力越大）。大盤整體維持率（推算） <b>'+fx(L.est,2)+'%</b>，前一日 '+fx(Q.est,2)+'%。</p></div>'
+ +'<p>占全部 '+f(TOT)+' 檔有融資標的的 <b>'+rt.toFixed(1)+'%</b>，位於這 '+yl+' 年來第 <b>'+pct.toFixed(1)+'</b> 百分位（數字越高＝壓力越大）。大盤整體維持率（推算） <b>'+fx(F.est,2)+'%</b>，前一日 '+fx(G.est,2)+'%。</p></div>'
  +'<div class="cards">'
  +card('加權指數 TAIEX',f(L.c),sg+chg.toFixed(2)+'%　'+L.t,cc)
- +card('維持率 &lt; '+TH[thr]+'% 家數',c0,'占有融資標的 '+rt.toFixed(1)+'%　'+yl+' 年第 '+Math.round(pct)+' 百分位','var(--or)')
- +card('大盤整體維持率（推算）',fx(L.est,2)+'%',yl+' 年最高 '+fx(hi5,2)+'%','var(--cy)')
+ +card('維持率 &lt; '+TH[thr]+'% 家數'+ft,c0,'占有融資標的 '+rt.toFixed(1)+'%　'+yl+' 年第 '+Math.round(pct)+' 百分位','var(--or)')
+ +card('大盤整體維持率（推算）'+ft,fx(F.est,2)+'%',yl+' 年最高 '+fx(hi5,2)+'%','var(--cy)')
  +card('上漲 / 下跌家數（'+MKS[MKI]+'）','<span style="color:var(--up)">'+f(gu(L))+'</span> / <span style="color:var(--dn)">'+f(gd(L))+'</span>','漲家數占比 '+(gu(L)+gd(L)?(gu(L)/(gu(L)+gd(L))*100).toFixed(1):'—')+'%','var(--tx)')
  +card('漲跌動能（'+MKS[MKI]+'）',mom.t,'振盪值 '+fx(mom.v,1)+'｜5 日變化 '+(mom.d>=0?'+':'')+fx(mom.d,1),mom.c)
  +card('站上 20 日均線',fx(L.p20)+'%','60 日均線 '+fx(L.p60)+'%','var(--cy)')

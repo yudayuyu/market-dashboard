@@ -47,10 +47,10 @@ async function loadData(){
  try{
   const ys=[];for(let y=2018;y<=new Date().getFullYear();y+=2)ys.push(y);
   const parts=(await Promise.all(ys.map(y=>getDoc('BD-'+y)))).filter(Boolean),days=[];
-  for(const p of parts){const K=Object.keys(p.f);for(let i=0;i<p.n;i++){const o={};for(const k of K)o[k]=p.f[k][i];o.cnt=String(o.cnt).split(',').map(Number);days.push(o)}}
+  for(const p of parts){const K=Object.keys(p.f);for(let i=0;i<p.n;i++){const o={};for(const k of K)o[k]=p.f[k][i];o.cnt=o.cnt?String(o.cnt).split(',').map(Number):null;days.push(o)}}
   if(days.length<30)throw new Error('empty');
   at=Date.now();
-  if(n&&D[n-1].t===days[days.length-1].t)return;
+  const Z=days[days.length-1];if(n&&D[n-1].t===Z.t&&D[n-1].est===Z.est)return;
   calcMom(days);calcIce(days);calcLong(days);D=days.filter(x=>x.t>=SHOW_FROM);IS_DEMO=false;n=D.length;
   $('#mkbar').style.display=D[n-1].u1!=null?'':'none';
   $('.sub').textContent='資料至 '+D[n-1].t+'｜來源：證交所、櫃買中心公開資料（由 GitHub 版同步）';
