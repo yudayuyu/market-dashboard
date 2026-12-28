@@ -143,8 +143,8 @@ function evaluate(v){
 
 
 let KSYM=null,KNM='',KMODE='d',KV=null,KB=[];
-// 週 K、月 K 可開關的均線（用每週、每月收盤價計算），開關狀態存在瀏覽器
-const KPMA={w:[[12,'#3ee6f0'],[20,'#ff9f43'],[40,'#ff8fd0']],m:[[3,'#ff8fd0'],[12,'#3ee6f0']]},KPU={w:'週',m:'月'};
+// 日、週、月 K 可開關的均線（用各週期收盤價計算），圖上只畫這裡列的線；開關狀態存在瀏覽器
+const KPMA={d:[[20,'#f4c542'],[60,'#5aa9ff'],[240,'#c38bff']],w:[[12,'#3ee6f0'],[20,'#ff9f43'],[40,'#ff8fd0']],m:[[3,'#ff8fd0'],[12,'#3ee6f0']]},KPU={d:'日',w:'週',m:'月'};
 let KPOFF=(()=>{try{return new Set(JSON.parse(localStorage.getItem('kMaOff')||'[]'))}catch(e){return new Set()}})();
 const kpOn=()=>(KPMA[KB.per]||[]).filter(([n])=>!KPOFF.has(KB.per+n));
 const kWk=d=>{const t=new Date(d+'T00:00:00');t.setDate(t.getDate()-((t.getDay()+6)%7));return t.toISOString().slice(0,10)},kMo=d=>d.slice(0,7);
@@ -160,8 +160,8 @@ function kBars(sym,mode){
  const kf=mode==='w'?kWk:mode==='m'?kMo:null;
  if(kf){bars=[];let cur=null;day.forEach(b=>{const k=kf(b.d);if(!cur||cur.k!==k){if(cur)bars.push(cur);cur={...b,k}}else{cur.h=Math.max(cur.h,b.h);cur.l=Math.min(cur.l,b.l);cur.c=b.c;cur.d=b.d;cur.i=b.i;if(b.vl!=null)cur.vl=(cur.vl||0)+b.vl}});if(cur)bars.push(cur)}
  {const n=kf?10:20;bars.forEach((b,i)=>{b.va=null;if(i+1<n)return;let t=0;for(let j=i+1-n;j<=i;j++){if(bars[j].vl==null)return;t+=bars[j].vl}b.va=t/n})}
- // 週、月均線；加權與櫃買的日線只有約 1 年，前面不足的部分用長期收盤（feed/lead）補
- const per=kf?mode:isBK?'w':null;if(per){const pk=per==='w'?kWk:kMo,L=S.lead,q=L&&L.d&&(sym==='TAIEX'?L.tx:sym==='TPEX'?L.tp:null),pre=[];
+ // 均線；加權與櫃買的日線只有約 1 年，前面不足的部分用長期收盤（feed/lead）補
+ const per=kf?mode:isBK?'w':'d';{const pk={d:d=>d,w:kWk,m:kMo}[per],L=S.lead,q=L&&L.d&&(sym==='TAIEX'?L.tx:sym==='TPEX'?L.tp:null),pre=[];
   if(q&&bars.length){const d0=day[0].d,k1=pk(d0);let k0=null;L.d.forEach((d,i)=>{if(d>=d0||!q[i])return;const k=pk(d);if(k===k1)return;if(k===k0)pre[pre.length-1]=q[i];else{pre.push(q[i]);k0=k}})}
   const c=pre.concat(bars.map(b=>b.c)),o=pre.length;for(const [n] of KPMA[per])bars.forEach((b,i)=>{const e=o+i+1;b['p'+n]=e>=n?c.slice(e-n,e).reduce((x,y)=>x+y,0)/n:null})}
  return {bars,M,real,n:a.length,v,per};
@@ -185,12 +185,11 @@ function volSvg(B,x,bw,W,H,PL,PR,PB0,VH,FS){const gap=FS*2.7,base=H-PB0,h=VH-gap
  return `<line x1="${PL}" x2="${W-PR}" y1="${base}" y2="${base}" stroke="var(--line)"/><text x="${PL}" y="${base-h-4}" font-size="${FS}" fill="var(--mut)">${vUnit()==='張'?'成交量':'成交額'}</text><text x="${W-PR+4}" y="${base-h+FS*.8}" font-size="${FS*.92}" fill="var(--mut)">${vNum(mx).replace(' ','')}</text>`+
  B.map((b,i)=>b.vl?`<rect x="${(x(i)-bw*.36).toFixed(1)}" y="${y(b.vl).toFixed(1)}" width="${Math.max(.8,bw*.72).toFixed(1)}" height="${Math.max(.5,base-y(b.vl)).toFixed(1)}" fill="${b.c>=b.o?'#ff5a5f':'#2ecc71'}" fill-opacity=".75"/>`:'').join('')+(d?`<path d="${d}" fill="none" stroke="#ffd98a" stroke-width="1.3"/>`:'')}
 function kSvg(){
- const {bars,M}=KB,[s0,s1]=KV,B=bars.slice(s0,s1);if(!B.length)return '';
- const ml=k=>B.map(b=>M[k][b.i]);
- const all=[...B.flatMap(b=>[b.h,b.l]),...['m20','m60','m240'].flatMap(k=>ml(k).filter(x=>x!=null)),...kpOn().flatMap(([n])=>B.map(b=>b['p'+n]).filter(x=>x!=null)),...(String(KSYM).startsWith('RC')&&KMODE!=='m'?(()=>{const k=rcItem(KSYM.slice(2))||{};return [...(k.next||[]).map(n=>n.v),k.box?k.box.upper:null].filter(v=>v!=null)})():[])];
+ const {bars}=KB,[s0,s1]=KV,B=bars.slice(s0,s1);if(!B.length)return '';
+ const all=[...B.flatMap(b=>[b.h,b.l]),...kpOn().flatMap(([n])=>B.map(b=>b['p'+n]).filter(x=>x!=null)),...(String(KSYM).startsWith('RC')&&KMODE!=='m'?(()=>{const k=rcItem(KSYM.slice(2))||{};return [...(k.next||[]).map(n=>n.v),k.box?k.box.upper:null].filter(v=>v!=null)})():[])];
  const nar=innerWidth<600,FS=nar?20:11;const lo=Math.min(...all),hi=Math.max(...all),hasV=B.some(b=>b.vl),VH=hasV?(nar?170:90):0,PB0=nar?34:22,W=720,H=(nar?640:320)+VH,PL=6,PR=nar?96:58,PT=10,PB=PB0+VH,N=B.length,bw=(W-PL-PR)/N;
  const x=i=>PL+bw*(i+.5),y=q=>PT+(H-PT-PB)*(1-(q-lo)/((hi-lo)||1));
- const line=(k,col,dash)=>{let d='',pen=false;(typeof k==='string'?ml(k):k).forEach((q,i)=>{if(q==null){pen=false;return}d+=(pen?'L':'M')+x(i).toFixed(1)+' '+y(q).toFixed(1);pen=true});return d?`<path d="${d}" fill="none" stroke="${col}" stroke-width="1.4" ${dash?'stroke-dasharray="5 3"':''}/>`:''};
+ const line=(a,col)=>{let d='',pen=false;a.forEach((q,i)=>{if(q==null){pen=false;return}d+=(pen?'L':'M')+x(i).toFixed(1)+' '+y(q).toFixed(1);pen=true});return d?`<path d="${d}" fill="none" stroke="${col}" stroke-width="1.4"/>`:''};
  const ticks=[0,.25,.5,.75,1].map(t=>lo+(hi-lo)*t);
  const hiB=B.reduce((m,b,i)=>b.h>B[m].h?i:m,0),loB=B.reduce((m,b,i)=>b.l<B[m].l?i:m,0);
  const lab=B.map((b,i)=>[i,b.d.slice(0,7)]).filter((z,i,arr)=>i===0||z[1]!==arr[i-1][1]);const step=Math.ceil(lab.length/8);
@@ -200,7 +199,7 @@ function kSvg(){
  ${ticks.map(t=>`<line x1="${PL}" x2="${W-PR}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${W-PR+4}" y="${y(t)+4}" font-size="${FS}" fill="var(--mut)">${fmt(t,t<100?2:0)}</text>`).join('')}
  ${lab.filter((_,k)=>k%step===0).map(([i,m])=>`<text x="${x(i)}" y="${H-8}" font-size="${FS}" fill="var(--mut)">${m.slice(2).replace('-','/')}</text>`).join('')}
  ${B.map((b,i)=>{const up=b.c>=b.o,col=up?'#ff5a5f':'#2ecc71';return `<line x1="${x(i)}" x2="${x(i)}" y1="${y(b.h)}" y2="${y(b.l)}" stroke="${col}"/><rect x="${x(i)-bw*.36}" y="${y(Math.max(b.o,b.c))}" width="${Math.max(.8,bw*.72)}" height="${Math.max(1,Math.abs(y(b.o)-y(b.c)))}" fill="${col}"/>`}).join('')}
- ${line('m20','#f4c542')}${line('m60','#5aa9ff')}${line('m240','#c38bff',1)}${kpOn().map(([n,c])=>line(B.map(b=>b['p'+n]),c)).join('')}
+ ${kpOn().map(([n,c])=>line(B.map(b=>b['p'+n]),c)).join('')}
  ${hasV?volSvg(B,x,bw,W,H,PL,PR,PB0,VH,FS):''}
  ${KMODE==='m'?'':String(KSYM).startsWith('BK')?bbSvg(B,x,y,W,PR,PT,FS):String(KSYM).startsWith('RC')?rcSvg(B,x,y,W,H,PR,PT,PB,FS):''}
  <text x="${Math.min(x(hiB),W-PR-30)}" y="${Math.max(12,y(B[hiB].h)-4)}" font-size="${FS}" fill="#ff5a5f" text-anchor="middle">高 ${fmt(B[hiB].h,B[hiB].h<100?2:0)}</text>
@@ -219,7 +218,7 @@ function kNoteVix(){const {v,M}=KB;if(!v.length)return '<p class="note">尚無�
  if(ret)msg.push(`恐慌消退：近 20 日高點 ${hi20.toFixed(2)} 已回落 ${offPk.toFixed(0)}%，跌回月線下，左側可分批觀察進場`);
  else if(c>=30)msg.push('恐慌區：左側準備資金，等 VIX 從高點回落再分批');
  else if(!spike&&c<15)msg.push('過度樂觀：VIX 偏低，留意追高風險');
- return `<div class="note" style="display:flex;gap:12px;flex-wrap:wrap;font-size:12px;margin-top:4px"><span style="color:#ff5a5f">■ 漲（恐慌升）</span><span style="color:#2ecc71">■ 跌（恐慌降）</span><span style="color:#f4c542">── 月線</span><span style="color:#5aa9ff">── 季線</span><span style="color:#c38bff">- - 年線</span></div>
+ return `<div class="note" style="display:flex;gap:12px;flex-wrap:wrap;font-size:12px;margin-top:4px"><span style="color:#ff5a5f">■ 漲（恐慌升）</span><span style="color:#2ecc71">■ 跌（恐慌降）</span></div>
  <p style="margin:8px 0 4px"><b>恐慌程度：</b><b style="color:${lv[1]}">${lv[0]}</b>　<small class="note">${esc(vixObs(c))}</small></p>
  <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:4px 0">${cells.map(([a,b])=>`<div style="background:var(--bg2,rgba(255,255,255,.04));border-radius:6px;padding:6px 8px"><div class="note" style="font-size:12px">${a}</div><b>${b}</b></div>`).join('')}</div>
  ${msg.length?`<p style="margin:6px 0 0"><b>非常態觀察：</b>${msg.map(esc).join('；')}</p>`:''}
@@ -227,14 +226,14 @@ function kNoteVix(){const {v,M}=KB;if(!v.length)return '<p class="note">尚無�
 function kNoteRise(nm){const {v,M}=KB,c=v.at(-1),m20=M.m20.at(-1),m60=M.m60.at(-1),n=v.length,ch=n>60?c-v.at(-61):null,isY=KSYM==='TNX';
  const st=[];if(m60!=null&&c>m60&&m20!=null&&m20>m60)st.push(`站上季線且月線在季線上：${nm}走升，對股市是壓力`);else if(m60!=null&&c<m60)st.push(`跌破季線：${nm}回落，壓力減輕`);else st.push('在季線附近整理');
  if(ch!=null)st.push(isY?`60 日 ${ch>=0?'+':''}${Math.round(ch*100)} bp${ch>=0.5?'（急升，非常態）':ch>=0.3?'（明顯上升）':''}`:`60 日 ${(ch/v.at(-61)*100>=0?'+':'')}${(ch/v.at(-61)*100).toFixed(1)}%`);
- return `<div class="note" style="display:flex;gap:12px;flex-wrap:wrap;font-size:12px;margin-top:4px"><span style="color:#ff5a5f">■ 漲</span><span style="color:#2ecc71">■ 跌</span><span style="color:#f4c542">── 月線</span><span style="color:#5aa9ff">── 季線</span><span style="color:#c38bff">- - 年線</span></div><p style="margin:8px 0 0"><b>非常態觀察：</b>${st.map(esc).join('；')}</p><p class="note" style="margin:6px 0 0">這項指標「上升」才是股市的風險，所以看的是有沒有站上季線、上升得多快。開高低收為真實行情。</p>`}
+ return `<div class="note" style="display:flex;gap:12px;flex-wrap:wrap;font-size:12px;margin-top:4px"><span style="color:#ff5a5f">■ 漲</span><span style="color:#2ecc71">■ 跌</span></div><p style="margin:8px 0 0"><b>非常態觀察：</b>${st.map(esc).join('；')}</p><p class="note" style="margin:6px 0 0">這項指標「上升」才是股市的風險，所以看的是有沒有站上季線、上升得多快。開高低收為真實行情。</p>`}
 function kNote(){if(String(KSYM).startsWith('BK'))return kNoteBB();if(String(KSYM).startsWith('RC'))return kNoteRC();if(KSYM==='VIX')return kNoteVix();if(KSYM==='TNX')return kNoteRise('殖利率');if(KSYM==='DXY')return kNoteRise('美元');
  const {v,M,real,n}=KB,c=v.at(-1),m20=M.m20.at(-1),m60=M.m60.at(-1),m240=M.m240.at(-1),dd=(1-c/Math.max(...v.slice(-63)))*100,st=[];
  if(m240!=null&&c<m240)st.push('跌破年線：長期轉弱，進入非常態觀察');else if(m60!=null&&c<m60)st.push('跌破季線：中期轉弱，留意是否擴散');else if(m20!=null&&c<m20)st.push('跌破月線：短線轉弱');else st.push('站穩月、季、年線：常態');
  if(m20!=null&&m60!=null&&m240!=null&&m20<m60&&m60>m240)st.push('月線跌破季線、季線仍在年線上 → 高檔轉弱');
  if(m20!=null&&m60!=null&&m240!=null&&m20<m60&&m60<m240)st.push('空頭排列（月＜季＜年）');
  st.push(`距近 3 月高點 -${dd.toFixed(1)}%`+(dd>=20?'（熊市級跌幅，非常態）':dd>=10?'（修正）':''));
- return `<div class="note" style="display:flex;gap:12px;flex-wrap:wrap;font-size:12px;margin-top:4px"><span style="color:#ff5a5f">■ 漲</span><span style="color:#2ecc71">■ 跌</span><span style="color:#f4c542">── 月線</span><span style="color:#5aa9ff">── 季線</span><span style="color:#c38bff">- - 年線</span>${KB.bars.some(b=>b.vl)?`<span style="color:#ffd98a">── ${{w:'10 週',m:'10 個月'}[KMODE]||'20 日'}均量</span>`:''}</div>
+ return `<div class="note" style="display:flex;gap:12px;flex-wrap:wrap;font-size:12px;margin-top:4px"><span style="color:#ff5a5f">■ 漲</span><span style="color:#2ecc71">■ 跌</span>${KB.bars.some(b=>b.vl)?`<span style="color:#ffd98a">── ${{w:'10 週',m:'10 個月'}[KMODE]||'20 日'}均量</span>`:''}</div>
  <p style="margin:8px 0 0"><b>非常態觀察：</b>${st.map(esc).join('；')}</p>
  <p class="note" style="margin:6px 0 0">${real>=n*.9?`開高低收為真實行情（${KSYM==='TAIEX'?'你的 GitHub 儀表板／證交所':KSYM==='TPEX'?'鉅亨網／櫃買中心':/^[KGQ]/.test(String(KSYM))?'鉅亨網':'Yahoo Finance'}）。`:real?`其中 ${real} 天為真實開高低收，其餘以收盤價組成。`:'目前只有收盤價：開盤用前一日收盤，影線為收盤高低，沒有盤中真實高低點。'}操作：拖曳圖表左右平移；滑鼠滾輪、雙指、放大鏡或橫桿可放大縮小。</p>`;
 }
@@ -1215,7 +1214,7 @@ function bbSvg(B,x,y,W,PR,PT,FS){const code=KSYM.slice(2),ev=bbEvents(code);if(!
  return out}
 function kNoteBB(){const code=KSYM.slice(2),ev=bbEvents(code),k=S.bk[code]||{},last=KB.v.at(-1),pc=v=>v==null?'—':(v>=0?'+':'')+v.toFixed(1)+'%';
  const rows=ev.map(e=>`<tr><td>${esc(e.start.slice(0,7))}</td><td>${e.qty??'—'}</td><td>${e.bought??'—'}</td><td>${e.pct!=null?e.pct+'%':'—'}</td><td>${e.avg??'—'}</td><td>${e.avg&&last?pc((last/e.avg-1)*100):'—'}</td><td>${esc(e.status||'')}</td></tr>`).join('');
- return `<div class="note" style="display:flex;gap:12px;flex-wrap:wrap;font-size:12px;margin-top:4px"><span style="color:#ff5a5f">■ 漲</span><span style="color:#2ecc71">■ 跌</span><span style="color:#f4c542">── 13 週線（季）</span><span style="color:#5aa9ff">── 52 週線（年）</span><span style="color:#c38bff">- - 104 週線（2 年）</span><span style="color:#f4c542">┅ 庫藏股買進均價</span><span style="background:rgba(244,197,66,.25);padding:0 6px">&nbsp;</span> 買回期間</div>
+ return `<div class="note" style="display:flex;gap:12px;flex-wrap:wrap;font-size:12px;margin-top:4px"><span style="color:#ff5a5f">■ 漲</span><span style="color:#2ecc71">■ 跌</span><span style="color:#f4c542">┅ 庫藏股買進均價</span><span style="background:rgba(244,197,66,.25);padding:0 6px">&nbsp;</span> 買回期間</div>
  <div class="scroll" style="margin-top:8px"><table style="font-size:13px;width:100%"><thead><tr><th>開始</th><th>預定（張）</th><th>買進（張）</th><th>執行率</th><th>買進均價</th><th>現價 vs 均價</th><th>狀態</th></tr></thead><tbody>${rows||'<tr><td colspan="7" class="note">尚無紀錄</td></tr>'}</tbody></table></div>
  ${k.note?`<p class="note" style="margin:6px 0 0">${esc(k.note)}</p>`:''}
  <p class="note" style="margin:6px 0 0">重點：公司實施庫藏股代表認為股價被低估、而且有閒置現金，多半是財務健康的訊號；更有力的是<b>執行率</b>（真的買足）與<b>買進均價</b>（公司願意出手的價位）。現價接近或低於過去買進均價，代表回到公司自己認定的價值區。資料：${esc(k.src||'')}。</p>`}
@@ -1556,7 +1555,7 @@ function rcSvg(B,x,y,W,H,PR,PT,PB,FS){const k=rcItem(KSYM.slice(2));if(!k)return
  if(lst.length){const lh=fs*1.35,bx=8,by=vy-vb-lst.length*lh-14,wd=Math.min(R-16,Math.max(...lst.map(t=>t.length))*fs*.98+12);o+=`<rect x="${bx}" y="${by}" width="${wd}" height="${lst.length*lh+6}" rx="4" fill="rgba(11,20,51,.82)"/>`+lst.map((t,j)=>`<text x="${bx+6}" y="${by+lh*(j+1)-2}" font-size="${fs}" fill="#7CFFB2">${esc(t)}</text>`).join('')}
  return o}
 function kNoteRC(){const k=rcItem(KSYM.slice(2))||{};const [p,why]=judge(k);
- return `<div class="note" style="display:flex;gap:12px;flex-wrap:wrap;font-size:12px;margin-top:4px"><span style="color:#ffd166">- - 箱子上緣</span><span style="color:#5aa9ff">▭ 盤整區間</span><span style="color:#ff8fa3">··· 上一層箱子</span><span style="color:#7CFFB2">● 突破事件</span><span style="color:#ffb347">▮ 量 ≥2 倍 13 週均量</span><span style="color:#f4c542">── 13 週線</span><span style="color:#5aa9ff">── 52 週線</span></div>
+ return `<div class="note" style="display:flex;gap:12px;flex-wrap:wrap;font-size:12px;margin-top:4px"><span style="color:#ffd166">- - 箱子上緣</span><span style="color:#5aa9ff">▭ 盤整區間</span><span style="color:#ff8fa3">··· 上一層箱子</span><span style="color:#7CFFB2">● 突破事件</span><span style="color:#ffb347">▮ 量 ≥2 倍 13 週均量</span></div>
  <p style="margin:8px 0 4px"><b>判斷：</b>${esc(p)}　<span class="note">${esc(why)}</span></p><p class="note" style="font-size:13px;margin:0">${esc(k.reason||'')}</p><p class="note" style="font-size:12px;margin:6px 0 0">週 K 來源：鉅亨網；最後一根只含 12/14 一天。箱子上緣取該週期內的週線最高（不含最近兩週突破段）。</p>`}
 const PW={'3m':1,'6m':1.5,'1y':2,'2y':3,'5y':4,'10y':5},PN={'3m':'3 個月','6m':'6 個月','1y':'1 年','2y':'2 年','5y':'5 年','10y':'10 年'};
 function obsGroupHot(g){if(!g)return false;try{const a=obsDays().slice(-5),m={};for(const r of a)for(const it of [...r.main,...r.minor])if(it.g&&(g.includes(it.g)||it.g.includes(g)))m[it.c]=1;return Object.keys(m).length>=2}catch(e){return false}}
