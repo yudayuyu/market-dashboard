@@ -1,18 +1,68 @@
 #!/usr/bin/env python3
 """把 data/feed/*.json 合併成 data/feed/bundle.json，網頁只要讀一次。"""
-import json, os, glob, datetime
+import json, os, glob, datetime, zlib
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FEED = os.path.join(ROOT, 'data', 'feed')
 
 
+def closes(c, I, cal):
+    """股票分頁的全歷史日收盤（data/stk，已調整分割、減資、配股）：{日期: 元×100}"""
+    stk = os.path.join(ROOT, 'data', 'stk')
+    rd = lambda p: json.load(open(os.path.join(stk, p), encoding='utf-8'))
+    o = {}
+    if os.path.exists(os.path.join(stk, 'h', c + '.json')):
+        h = rd('h/%s.json' % c)
+        x, p, k, i = set(h['x']), 0, 0, h['s']
+        while k < h['n']:
+            if i not in x:
+                p += h['c'][k]
+                o[cal[i]] = p * h['f']
+                k += 1
+            i += 1
+    for y in I['y']:
+        if os.path.exists(os.path.join(stk, 'y', y, c + '.json')):
+            o.update((d, r[0]) for d, r in zip(rd('y/%s/cal.json' % y), rd('y/%s/%s.json' % (y, c))) if r)
+    sh = '%02d' % (zlib.crc32(c.encode()) % I['sh'])
+    for m in I['m']:
+        q = rd('m/%s/%s.json' % (m, sh))
+        o.update((d, r[0]) for d, r in zip(q['d'], q['s'].get(c) or []) if r)
+    for d in I['d']:
+        r = rd('d/%s.json' % d)['s'].get(c)
+        if r:
+            o[d] = r[0]
+    for t, f in I['adj'].get(c, []):
+        o = {d: v * f if d < t else v for d, v in o.items()}
+    return o
+
+
+def above(codes):
+    """每天有幾檔收盤 ≥ 季線（60 日）、年線（240 日），以及當天算得出均線的檔數；從九成個股都有年線那天開始"""
+    rd = lambda p: json.load(open(os.path.join(ROOT, 'data', 'stk', p), encoding='utf-8'))
+    I, cal = rd('idx.json'), rd('h/cal.json')
+    R = {}
+    for c in codes:
+        o = closes(c, I, cal)
+        ds = sorted(o)
+        v = [o[d] for d in ds]
+        for j, n in ((0, 60), (2, 240)):
+            t = sum(v[:n - 1])
+            for i in range(n - 1, len(v)):
+                t += v[i]
+                a = R.setdefault(ds[i], [0, 0, 0, 0])
+                a[j] += v[i] * n >= t - 1e-6
+                a[j + 1] += 1
+                t -= v[i - n + 1]
+    ds = [d for d in sorted(R) if R[d][3] >= len(codes) * .9]
+    return {'dm': ds, **{k: [R[d][i] for d in ds] for i, k in enumerate(('ab60', 'n60', 'ab240', 'n240'))}}
+
+
 def b50():
     """前 50 大權值股每天有幾檔跌破年線（240 日）：近期紀錄回推當天亮燈數用，留 60 天。
-    另存 d60／ab60／n60：每天有幾檔站上季線（60 日，收盤 ≥ 均線），權值50大分頁的曲線用，個股日 K 有多長就算多長"""
+    另存 above() 的結果：每天有幾檔站上季線、年線，權值50大分頁的比例曲線用"""
     try:
         codes = [str(x['code']) for x in json.load(open(os.path.join(FEED, 's50.json'), encoding='utf-8'))['list']]
         days = sorted(json.load(open(os.path.join(FEED, 'px-TAIEX.json'), encoding='utf-8'))['closes'])[-60:]
         lo, n = [0] * len(days), [0] * len(days)
-        q60 = {}
         for c in codes:
             p = os.path.join(FEED, 'kline', c + '.json')
             if not os.path.exists(p):
@@ -25,16 +75,12 @@ def b50():
                 if i is not None and i >= 239:
                     n[j] += 1
                     lo[j] += v[i] < sum(v[i - 239:i + 1]) / 240
-            t = sum(v[:59])
-            for i in range(59, len(v)):
-                t += v[i]
-                a = q60.setdefault(cl[i][0], [0, 0])
-                a[0] += v[i] >= t / 60 - 1e-9
-                a[1] += 1
-                t -= v[i - 59]
-        # 只留多數個股都有收盤的日子（停牌的個股當天不計）
-        d60 = [d for d in sorted(q60) if q60[d][1] >= len(codes) * .9]
-        json.dump({'d': days, 'lo': lo, 'n': n, 'd60': d60, 'ab60': [q60[d][0] for d in d60], 'n60': [q60[d][1] for d in d60], 'upd': days[-1], 'src': '由個股日 K 計算'}, open(os.path.join(FEED, 'b50.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
+        try:
+            ab = above(codes)
+        except Exception as e:
+            ab = {}
+            print('b50 站上均線比例', repr(e)[:200])
+        json.dump({'d': days, 'lo': lo, 'n': n, **ab, 'upd': days[-1], 'src': '由個股日 K 計算'}, open(os.path.join(FEED, 'b50.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     except Exception as e:
         print('b50', e)
 
@@ -97,7 +143,7 @@ print('bundle', len(docs), 'docs, upd', out['upd'])
 # 歷史包 P-NN：十幾檔股票一份，截止日（CUT）以前的 K 線，寫好就不動，半年才重做一次。
 # 近期包 M-年月-分片：截止日之後，每月分成 5 份；每天只有當月這 5 份會變。
 # BD-年份：廣度與維持率的歷史資料。IDX：代號 → [歷史包, 分片]，以及每份文件的雜湊值（同步時只寫有變的）。
-import hashlib, zlib
+import hashlib
 KP = os.path.join(FEED, 'kpack')
 PER, SHARD, LIMIT = 11, 5, 250000
 
