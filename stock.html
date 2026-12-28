@@ -68,7 +68,7 @@ input,select{background:#0b1433;border:1px solid var(--line);border-radius:8px;p
  <div id="cw"><canvas id="cv" role="img" aria-label="K 線、均線、成交量與 RS"></canvas></div>
  <div id="nv"><canvas id="nc"></canvas><div id="nw"><i class="a"></i><i class="b"></i></div></div>
  <div id="nt"><span></span><span>拖中間＝移動　拖兩端＝放大縮小</span><span></span></div>
- <p class="nt">K 線紅漲綠跌，已調整股票分割與減資，現金股利不調整。均線依目前週期計算：日 K 為 5 日、10 日…，週 K 為 5 週、12 週…60 週，月 K 為 3 月、5 月…60 月，年 K 為 5 年、10 年（從 2017 年起）；歷史不夠長時顯示資料不足。<b>RS 線</b>（藍綠）＝個股相對加權的累積漲跌，畫面最左邊為 0%，往上＝比大盤強；<b>紫色虛線</b>＝RS 線的均線（日 K 20 日、週 K 4 週、月 K 1 個月＝近 20 個交易日、年 K 3 年）；<b>綠點</b>＝RS 線一年新高。按「RS 線 ⇄」可切換成 <b>RS 評分</b>（1～99，近 5／20／60 日相對加權表現的全市場排名）。題材分類來自櫃買中心產業價值鏈資訊平台。</p>
+ <p class="nt">K 線紅漲綠跌，已調整股票分割與減資，現金股利不調整。均線依目前週期計算：日 K 為 5 日、10 日…，週 K 為 5 週、12 週…60 週，月 K 為 3 月、5 月…60 月，年 K 為 5 年、10 年（從 2017 年起）；歷史不夠長時顯示資料不足。<b>RS 線</b>（藍綠）＝個股相對加權的累積漲跌，畫面最左邊為 0%，往上＝比大盤強；<b>紫色虛線</b>＝RS 線的均線（日 K 20 日、週 K 3 週、月 K 1 個月＝近 20 個交易日、年 K 3 年）；<b>綠點</b>＝RS 線一年新高。按「RS 線 ⇄」可切換成 <b>RS 評分</b>（1～99，近 5／20／60 日相對加權表現的全市場排名）。題材分類來自櫃買中心產業價值鏈資訊平台。</p>
 </section>
 </main>
 <script>
@@ -146,7 +146,7 @@ async function open(c){const id=++seq,x=A.find(a=>a.c===c);if(!x)return;cur=c;LS
  const h=SRC.older(c),a=await SRC.recent(c);if(id!==seq)return;D=adjust(c,a);agg(true);
  const b=await h;if(id!==seq)return;D=adjust(c,b).concat(D);done=true;agg(true);if(!D.length)$('#info').textContent='這檔股票沒有 K 線資料。'}
 // ---------- 週期與均線 ----------
-const RN={d:20,w:4,m:1,y:3};let RM=LS.g('rm','line'); // RS 圖：line＝RS 線＋均線、rate＝評分
+const RN={d:20,w:3,m:1,y:3};let RM=LS.g('rm','line'); // RS 圖：line＝RS 線＋均線、rate＝評分
 function agg(reset){const key=P==='d'?null:P==='m'?d=>d.slice(0,7):P==='y'?d=>d.slice(0,4):d=>{const t=new Date(d+'T00:00:00Z');t.setUTCDate(t.getUTCDate()-(t.getUTCDay()+6)%7);return t.toISOString().slice(0,10)};
  if(!key)B=D.map(b=>({...b}));else{B=[];let g=null,k0;for(const b of D){if(P==='y'&&b.d<'2017')continue; /* 2016 只有最後幾天，不成一年 */const k=key(b.d);if(k!==k0){g={...b,s:b.d};B.push(g);k0=k}else{g.h=Math.max(g.h,b.h);g.l=Math.min(g.l,b.l);g.c=b.c;g.v+=b.v;g.d=b.d;g.r=b.r??g.r}}}
  const N=B.length;for(const [n] of mas()){let s=0;for(let i=0;i<N;i++){s+=B[i].c;if(i>=n)s-=B[i-n].c;B[i]['m'+n]=i>=n-1?s/n:null}}

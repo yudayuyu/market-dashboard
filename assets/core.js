@@ -681,7 +681,7 @@ function ldrLine(r){const L=S.rs&&S.rs.ldr;if(!L||!L.now||!r)return '';const D=L
 function taiexCloses(){const L=S.lead;if(L&&L.d&&L.tx){if(!S.__txc||S.__txc.n!==L.d.length){const o={};L.d.forEach((d,i)=>{if(L.tx[i])o[d]=L.tx[i]});S.__txc={n:L.d.length,closes:o}}return S.__txc}return S.px.TAIEX}
 function rsSeries(){const sym=String(KSYM),T=taiexCloses();if(!'KGQ'.includes(sym[0])||!T||!T.closes||!KB)return null;const td=Object.keys(T.closes).sort();
  const tAt=d=>{let lo=0,hi=td.length-1,k=-1;while(lo<=hi){const m=(lo+hi)>>1;if(td[m]<=d){k=m;lo=m+1}else hi=m-1}return k<0?null:T.closes[td[k]]};
- const v=KB.bars.map(b=>{const t=tAt(b.d);return t?b.c/t*1e4:null}),n=KMODE==='w'?4:20,hw={w:52,m:12}[KMODE]||250;
+ const v=KB.bars.map(b=>{const t=tAt(b.d);return t?b.c/t*1e4:null}),n=KMODE==='w'?3:20,hw={w:52,m:12}[KMODE]||250;
  // 月 K 用日資料算近 20 個交易日（1 個月）平均，取每月最後一天
  const day=KMODE==='m'?series(sym).map(([d,c])=>{const t=tAt(d);return [d,t?c/t*1e4:null]}):KB.bars.map((b,i)=>[b.d,v[i]]),mm={};
  day.forEach(([d],i)=>{if(i+1<n)return;const a=day.slice(i+1-n,i+1);if(a.every(x=>x[1]!=null))mm[d]=a.reduce((x,y)=>x+y[1],0)/n});
@@ -715,7 +715,7 @@ function rsBlock(){const sym=String(KSYM),kd=sym[0];if(!'KGQ'.includes(kd))retur
  return `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--line)"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><b>RS 線（相對加權）</b>${rv==null?'':kd==='K'?rsBadge(code).replace(/<span class="rsdeep"[\s\S]*$/,''):`<span class="rsb" style="color:${rsColor(rv)};border:1px solid ${rsColor(rv)}66;background:${rsColor(rv)}14" title="族群成分股 RS 評分平均">RS 均 ${rv}</span>`}<span style="color:${sig[0]};font-size:13px">${sig[1]}</span></div>
  <div style="display:flex;flex-wrap:wrap;gap:12px;font-size:13px;margin-top:4px"><span>RS5 ${sg(r5)}</span><span>RS20 ${sg(r20)}</span><span>RS60 ${sg(r60)}</span><span>綜合 ${sg(sc)}</span><span class="note">距 20 日高 ${((c/pHi-1)*100).toFixed(1)}%・距一年高 ${yh.toFixed(1)}%</span>${deepTag(+yh.toFixed(1))}</div>
  <div id="k-rs" style="margin-top:4px"></div>
- <p class="note" style="font-size:12px;margin:2px 0 0">RS5／RS20／RS60＝${who}相對加權的強度，正數＝贏大盤、負數＝輸大盤，+50＝結果是加權的 1.5 倍；綜合＝RS5×20%＋RS20×50%＋RS60×30%（資料到 ${ds[N-1]}）。圖：實線＝個股相對加權的累積漲跌（畫面最左邊那天為 0%）、虛線＝${{w:'4 週',m:'1 個月（近 20 個交易日）'}[KMODE]||'20 日'}均線、綠點＝RS 線一年新高；跟上方 K 線同步縮放、平移，移動任一張圖的指標，兩張圖會在同一天顯示日期，提示框也有當天的 RS 評分${kd==='G'?'（成分股平均）':''}。${rv==null?'':kd==='K'?`RS 評分 ${rv}＝綜合分數贏過全市場 ${rv}% 的股票。`:`RS 均 ${rv}＝成分股 RS 評分的平均。`}</p></div>`}
+ <p class="note" style="font-size:12px;margin:2px 0 0">RS5／RS20／RS60＝${who}相對加權的強度，正數＝贏大盤、負數＝輸大盤，+50＝結果是加權的 1.5 倍；綜合＝RS5×20%＋RS20×50%＋RS60×30%（資料到 ${ds[N-1]}）。圖：實線＝個股相對加權的累積漲跌（畫面最左邊那天為 0%）、虛線＝${{w:'3 週',m:'1 個月（近 20 個交易日）'}[KMODE]||'20 日'}均線、綠點＝RS 線一年新高；跟上方 K 線同步縮放、平移，移動任一張圖的指標，兩張圖會在同一天顯示日期，提示框也有當天的 RS 評分${kd==='G'?'（成分股平均）':''}。${rv==null?'':kd==='K'?`RS 評分 ${rv}＝綜合分數贏過全市場 ${rv}% 的股票。`:`RS 均 ${rv}＝成分股 RS 評分的平均。`}</p></div>`}
 function renderHot(){const el=$('#hot-list');if(!el||!el.isConnected&&!document.body.contains(el))return;const H=S.hot;
  if(!H){el.innerHTML='<p class="note">資料累積中。</p>';return}
  let th=100;try{th=+(localStorage.getItem('hotCap')??100)}catch(e){}
