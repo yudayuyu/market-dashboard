@@ -20,7 +20,7 @@ const dom = new JSDOM(html, {
 await new Promise(r => setTimeout(r, 4000));
 const out = dom.window.eval(`(()=>{
  const T=s=>{const e=document.querySelector(s);return e?e.textContent.replace(/\\s+/g,' ').trim():''};
- const x=riskCalc(),v=x.v,P=['積極','警戒','保守','留現金'][postureOf(x.score)];
+ const x=riskCalc(),v=x.v,P=postureNow(x.score,v.date||'').n;
  let cy=null;try{const L=leadSeries();cy=cyc3Arr(L.d.map((d,i)=>[d,L.tx[i]]))}catch(e){}
  let ob=null;try{ob=obsStreak()}catch(e){}
  let ol=null;try{ol=otcLight()}catch(e){}
