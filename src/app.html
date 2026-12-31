@@ -384,7 +384,7 @@ a[data-fund],.card a:not([class]),dialog a:not([class]),.card a:not([class]):vis
  <div id="ld-chart" style="margin-top:8px"></div>
  <h3 style="margin:14px 0 4px;font-size:15px">櫃買／加權相對強弱線（分歧）</h3>
  <div id="in-rs"></div>
- <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><button type="button" class="btn" data-k="TPEX" data-kn="櫃買指數">櫃買 K 線</button><button type="button" class="btn" data-k="TAIEX" data-kn="加權指數">加權 K 線</button><a class="btn" href="https://yudayuyu.github.io/yudayuyu-tw-notes/" target="_blank" rel="noopener">開啟我的 GitHub 儀表板</a></div>
+ <div class="row" style="gap:8px;flex-wrap:wrap;margin-top:6px"><button type="button" class="btn" data-k="TPEX" data-kn="櫃買指數">櫃買 K 線</button><button type="button" class="btn" data-k="TAIEX" data-kn="加權指數">加權 K 線</button><a class="btn" href="https://yudayuyu.github.io/yuyu-tw-notes/" target="_blank" rel="noopener">開啟我的 GitHub 儀表板</a></div>
  <details style="margin-top:8px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">過去的時間差紀錄（2014 年起，季線與年線）</summary><div id="ld-hist"></div></details>
  <p class="note" id="ld-note">觀察：櫃買指數（中小型股）通常先跌破長均線，加權指數（權值股撐盤）晚幾天到幾週才跟著跌破。例如櫃買 3/28 先破 2 年線，加權 4/7 才破。櫃買先破、加權還沒破的這段時間，就是大盤轉弱的提前警告：右側停止新進場、左側開始準備現金。</p>
 </div>
@@ -1657,7 +1657,7 @@ function renderLead(){try{leadLamp()}catch(e){console.error(e)}const L=leadCalc(
  ldChart(L);
  const HS=nm=>{const a=L.hist.filter(h=>h.nm===nm&&!h.live),ld=a.filter(h=>h.g!=null&&h.g>0),tf=a.filter(h=>h.g!=null&&h.g<=0),no=a.filter(h=>h.g==null);const med=ld.length?ld.map(h=>h.g).sort((x,y)=>x-y)[Math.floor(ld.length/2)]:null;return `<b>${nm}</b>：櫃買首破 ${a.length} 次，加權在 80 日內跟進 ${ld.length+tf.length} 次（其中櫃買領先 ${ld.length} 次${med!=null?'，領先天數中位數 '+med+' 日':''}；同日或加權先破 ${tf.length} 次），未應驗 ${no.length} 次。`};
  $('#ld-hist').innerHTML=`<p style="margin:6px 0">${HS('季線')}<br>${HS('年線')}</p><div class="scroll" style="max-height:420px;overflow:auto"><table style="font-size:13px;width:100%"><thead><tr><th>均線</th><th>櫃買首破</th><th>加權首破</th><th>時間差</th></tr></thead><tbody>${L.hist.map(h=>`<tr><td>${h.nm}</td><td>${h.pd.slice(2).replaceAll('-','/')}</td><td>${h.td?h.td.slice(2).replaceAll('-','/'):'—'}</td><td style="color:${h.g==null?'var(--mut)':h.g>0?'var(--hot)':'var(--ink)'}">${h.g==null?(h.live?'進行中':'未應驗'):h.g>0?'櫃買領先 '+h.g+' 日':h.g<0?'加權先破 '+(-h.g)+' 日':'同日'}</td></tr>`).join('')}</tbody></table></div><p class="note">「首破」＝收盤跌破均線，且之前在均線上方連續至少 10 個交易日；中間短暫站回不到 10 天視為同一段跌破。「未應驗」＝櫃買跌破後 80 個交易日內加權都沒跌破同一條線。資料：你 GitHub 儀表板的 2014/1 起每日收盤，只列季線與年線。</p>`;
- const gh=S.otcma;$('#ld-note').innerHTML=esc($('#ld-note').dataset.t||($('#ld-note').dataset.t=$('#ld-note').textContent))+`<br>資料來源：你的 GitHub 儀表板（yudayuyu-tw-notes 的 index.json 歷史收盤，每晚排程再接上當天收盤）。${gh&&gh.bc?`GitHub 同日櫃買 ${fmt(num(gh.bc),2)}、月線 ${fmt(num(gh.b20),2)}、季線 ${fmt(num(gh.b60),2)}，可對照本卡數字。`:''}`;
+ const gh=S.otcma;$('#ld-note').innerHTML=esc($('#ld-note').dataset.t||($('#ld-note').dataset.t=$('#ld-note').textContent))+`<br>資料來源：你的 GitHub 儀表板（yuyu-tw-notes 的 index.json 歷史收盤，每晚排程再接上當天收盤）。${gh&&gh.bc?`GitHub 同日櫃買 ${fmt(num(gh.bc),2)}、月線 ${fmt(num(gh.b20),2)}、季線 ${fmt(num(gh.b60),2)}，可對照本卡數字。`:''}`;
 }
 
 // ===== 國際領先轉弱 =====
