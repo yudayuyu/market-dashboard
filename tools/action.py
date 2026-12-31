@@ -214,7 +214,16 @@ def build():
 
 
 if __name__ == '__main__':
-    out, _ = build()
+    out, rows = build()
+    try:  # 市場強弱分數的建議姿態；算不出來時沿用上次的，不影響行動卡
+        import posture
+        out['ps'] = posture.update(rows)
+    except Exception as e:
+        print('posture', repr(e)[:200])
+        try:
+            out['ps'] = rd(FEED, 'act.json')['ps']
+        except Exception:
+            pass
     with open(os.path.join(FEED, 'act.json'), 'w', encoding='utf-8') as fp:
         json.dump(out, fp, ensure_ascii=False, separators=(',', ':'))
     print('act', out['date'], '三燈', out['lamps'], '恐慌', out['panic']['n'], '名單', [len(x['s']) for x in out['list']], '待公布', out['wait'])
