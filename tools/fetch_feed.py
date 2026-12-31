@@ -147,12 +147,12 @@ def from_dashboard():
         d.update({'date': t, 'taiex': r['c'], 'otc': r['bc']})
         if r.get('est') is not None:
             d.update({'maint': r['est'], 'mcnt': r.get('cnt'), 'mtot': r.get('tot'),
-                      'maintSrc': 'yudayuyu.github.io/market-dashboard（上市櫃合併，官方融資金額）'})
+                      'maintSrc': 'yudayuyu.github.io/yuyu-tw-notes（上市櫃合併，官方融資金額）'})
             d.pop('maintGhMiss', None)
         d.setdefault('at', 'GitHub 自動')
         save('d-' + t, d)
     # 廣度
-    b = load('breadth', {'d': [], 'p20': [], 'p60': [], 'up': [], 'dn': [], 'src': 'yudayuyu.github.io/market-dashboard'})
+    b = load('breadth', {'d': [], 'p20': [], 'p60': [], 'up': [], 'dn': [], 'src': 'yudayuyu.github.io/yuyu-tw-notes'})
     have = set(b['d'])
     for r in recent:
         if r['t'] not in have and (not b['d'] or r['t'] > b['d'][-1]):
@@ -178,7 +178,7 @@ def from_dashboard():
     # 櫃買長均線
     r = days[-1]
     save('otcma', {'date': r['t'], 'bc': r['bc'], 'b20': r.get('b20'), 'b60': r.get('b60'), 'b200': r.get('b200'), 'b400': r.get('b400'),
-                   'b600': r.get('b600'), 'b1000': r.get('b1000'), 'p20': r.get('p20'), 'p60': r.get('p60'), 'src': 'yudayuyu.github.io/market-dashboard data.json'})
+                   'b600': r.get('b600'), 'b1000': r.get('b1000'), 'p20': r.get('p20'), 'p60': r.get('p60'), 'src': 'yudayuyu.github.io/yuyu-tw-notes data.json'})
     # 加權 K 線
     px = load('px-TAIEX', {'sym': 'TAIEX', 'name': '加權指數', 'closes': {}, 'ohlc': {}})
     for r in days[-30:]:

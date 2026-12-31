@@ -1,4 +1,4 @@
-import sys;sys.path.insert(0,'/home/user/market-dashboard/tools')
+import sys;sys.path.insert(0,'/home/user/yuyu-tw-notes/tools')
 import action,pandas as pd,numpy as np
 action.SPAN=2440   # 2017 起，恐慌分數用 2019 起
 from an import *

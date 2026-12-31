@@ -1,5 +1,5 @@
 import json,gzip,numpy as np,pandas as pd
-R='/home/user/work/backtest/raw/';M='/home/user/market-dashboard/data/'
+R='/home/user/work/backtest/raw/';M='/home/user/yuyu-tw-notes/data/'
 rd=lambda n:json.load(gzip.open(R+n+'.json.gz'))
 J=lambda n:json.load(open(M+n))
 def y(n):
