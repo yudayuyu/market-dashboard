@@ -42,6 +42,7 @@ section.view{display:none}section.view.on{display:block}
 .card h3{font-size:16px;margin:12px 0 6px}
 .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr))}
 .two{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));align-items:start}
+label.f[hidden]{display:none!important}
 label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut)}
 label.f span.src{font-size:12px}
 .src.auto,.src.calc{color:var(--cold)}.src.man{color:var(--mut)}
