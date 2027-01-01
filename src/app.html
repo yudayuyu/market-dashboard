@@ -1860,25 +1860,38 @@ function renderInner(){if(!$('#t-inner'))return;const I=innerCalc();if(!I){$('#i
   $('#in-grp').innerHTML=heat(r.grpS,R,k=>k,GS)+`<details style="margin-top:6px"><summary class="note" style="cursor:pointer;font-size:13px">族群成分（${R.groups.length} 組）</summary><div class="gcomp">${R.groups.map(g=>`<div><b>${esc(g.n)}</b>${g.s.map(c=>esc(R.stk[c]?.n||c)).join('、')}</div>`).join('')}</div></details><h3 style="margin:14px 0 4px;font-size:15px">族群內個股強弱</h3>`+gIn}
 }
 // ===== 基本面卡 =====
+// 全市場財報與月營收（tools/fund.py → kpack/F-NN）：權值 50 以外的股票點開基本面卡時才讀；FX[代號]={fq,rv,k}
+const FX={},rvOf=c=>(S.rv&&S.rv[c])||(FX[c]&&FX[c].rv),FQSRC='公開資訊觀測站 綜合損益表、現金流量表彙總';
+async function loadFund(code){if(!/^[1-9]\d{3}$/.test(code))return;const x={},id='F-'+String(+code%12).padStart(2,'0');
+ await Promise.all([(async()=>{const D=window.__GH?await fetch('data/feed/kpack/'+id+'.json?v='+(window.FEED_UPD||'')).then(r=>r.ok?r.json():null):db?await kDoc(id):null,e=D&&D.s[code];if(!e)return;
+   const cut=(a,ok)=>{let i=a.findIndex(ok),j=a.length;while(j>i&&!ok(a[j-1]))j--;return i<0?[0,0]:[i,j]},nn=v=>v!=null;
+   {const[i,j]=cut(e[0].map((v,t)=>v??e[4][t]),nn),g=k=>e[k].slice(i,j);if(j-i>=4)x.fq={code,name:'',q:D.q.slice(i,j),rev:g(0),gm:g(1),om:g(2),nm:g(3),eps:g(4),op:g(5),ocf:g(6),fcf:g(0).map(()=>null),src:FQSRC,upd:D.q[j-1]}}
+   {const[i,j]=cut(e[8],nn);if(j-i>=3)x.rv={code,m:D.m.slice(i,j),rev:e[7].slice(i,j),yoy:e[8].slice(i,j)}}})(),
+  (async()=>{const o=await loadK(code);if(!o)return;const v=Object.keys(o.closes).sort().map(d=>num(o.closes[d])).filter(c=>c),c=v.at(-1),m=n=>v.length>=n?v.slice(-n).reduce((a,b)=>a+b,0)/n:null,m65=m(65),m240=m(240);
+   x.k={c,r13:v.length>65?(c/v.at(-66)-1)*100:null,above13:m65?c>=m65:null,d240:m240?(c/m240-1)*100:null}})()].map(p=>p.catch(e=>console.error('fund',code,e))));
+ if(x.fq||x.rv||x.k)FX[code]=x}
 function fundData(code){
- const q=S.fq&&S.fq[code],f=(S.f&&S.f[code])||{},li=((S.s50&&S.s50.list)||[]).find(x=>x.code===code),R=S.rot,stk=R&&R.stk&&R.stk[code];
- const name=(q&&q.name)||(li&&li.name)||(stk&&stk.n)||code;
+ const q=(S.fq&&S.fq[code])||(FX[code]&&FX[code].fq),rx=rvOf(code),f=(S.f&&S.f[code])||(rx?{revYoY:rx.yoy.at(-1),revYm:rx.m.at(-1)}:{}),li=((S.s50&&S.s50.list)||[]).find(x=>x.code===code),R=S.rot,stk=R&&R.stk&&R.stk[code];
+ const kx=FX[code]&&FX[code].k,name=(q&&q.name)||(li&&li.name)||(stk&&stk.n)||nameOf(code)||code;
  const sum=(a,i,j)=>{const v=a.slice(i,j).filter(x=>x!=null);return v.length===j-i?v.reduce((s,x)=>s+x,0):null};
  const o={code,name,q,f,li,stk};
- if(q&&q.q&&q.q.length>=8){const n=q.q.length;o.n=n;
-  o.op4=sum(q.op||[],n-4,n);o.opP4=sum(q.op||[],n-8,n-4);o.fcf4=sum(q.fcf||[],n-4,n);o.eps4=sum(q.eps||[],n-4,n);
+ if(q&&q.q&&q.q.length>=4){const n=q.q.length;o.n=n;
+  o.op4=sum(q.op||[],n-4,n);o.opP4=sum(q.op||[],n-8,n-4);o.fcf4=sum(q.fcf||[],n-4,n);o.eps4=sum(q.eps||[],n-4,n);o.ocf4=sum(q.ocf||[],n-4,n);
   o.opYoY=q.op&&q.op[n-1]!=null&&q.op[n-5]?(q.op[n-1]/q.op[n-5]-1)*100:null;
   o.revYoY=q.rev&&q.rev[n-1]!=null&&q.rev[n-5]?(q.rev[n-1]/q.rev[n-5]-1)*100:null;
   const av=a=>{const v=(a||[]).slice(-9,-1).filter(x=>x!=null);return v.length?v.reduce((s,x)=>s+x,0)/v.length:null};
   o.gmAvg=av(q.gm);o.omAvg=av(q.om);o.gm=q.gm&&q.gm[n-1];o.om=q.om&&q.om[n-1];
-  o.omPos=(q.om||[]).slice(-12).every(x=>x==null||x>0);o.omMin=Math.min(...(q.om||[]).filter(x=>x!=null))}
+  o.omN=(q.om||[]).filter(x=>x!=null).length;o.omPos=o.omN>0&&(q.om||[]).slice(-12).every(x=>x==null||x>0);o.omMin=Math.min(...(q.om||[]).filter(x=>x!=null))}
  // 價格位階
  if(li){const r=w50row(li,0);o.z=r.z;o.zt=r.z==null?null:ZONES[r.z][0];o.d240=r.d('m240');o.d480=r.d('m480');o.price=r.c;o.weak=r.z===0||r.z===1}
  else if(stk){const s=wStat(stk.c);o.price=s.c;o.r13=s.r13;o.above13=s.above;o.weak=s.above===false&&(s.r13??0)<-15}
+ else if(kx){o.price=kx.c;o.r13=kx.r13;o.above13=kx.above13;o.d240=kx.d240;o.weak=kx.above13===false&&(kx.r13??0)<-15}
+ if(kx&&o.d240==null)o.d240=kx.d240;
  return o}
 function fundVerdict(o){
- if(!o.q||o.n==null)return ['待確認','var(--mut)','還沒有季度財報歷史，排程會陸續補上。'];
- const opUp=o.op4!=null&&o.opP4!=null&&o.op4>o.opP4,prof=(o.eps4??0)>0,fcf=o.fcf4!=null?o.fcf4>0:null;
+ if(!o.q||o.n==null)return ['待確認','var(--mut)','查不到這檔的季度財報（剛上市或非一般公司）。'];
+ const opUp=o.op4!=null&&o.opP4!=null&&o.op4>o.opP4,prof=(o.eps4??0)>0,cf4=o.fcf4??o.ocf4,fcf=cf4!=null?cf4>0:null;
+ if(prof&&o.opP4==null)return ['待確認','var(--mut)','近四季有獲利，但財報不足兩年，無法比較營業利益是否成長。'];
  if(!prof||(!opUp&&fcf===false))return ['合理重估風險','var(--boil)','獲利或本業轉弱、現金流也為負：股價下跌可能是基本面重估，不是情緒錯殺。'];
  if(opUp&&fcf===false)return ['獲利成長、現金流為負','var(--hot)','本業賺錢在成長，但錢卡在存貨或應收帳款；景氣反轉時這是危險訊號，要觀察下一季現金流是否轉正。'+(o.weak?'股價已在弱勢區，可列觀察但先不重押。':'')];
  if(opUp&&o.weak)return ['情緒錯殺候選','var(--cold)','基本面（營業利益成長、現金流為正）仍在，股價卻落在弱勢區：符合「跌的是情緒、不是基本面」，可列入左側分批觀察。'];
@@ -1893,25 +1906,31 @@ function fundChart(q){const n=q.q.length,nar=innerWidth<600,W=nar?380:680,H=nar?
  return `<svg viewBox="0 0 ${W} ${H}"${hxAttr(q.q.map((t,i)=>x(i)),q.q.map((t,i)=>`${t}
 毛利率 ${q.gm&&q.gm[i]!=null?q.gm[i]+"%":"—"}
 營益率 ${q.om&&q.om[i]!=null?q.om[i]+"%":"—"}`),PT,H-PB)} style="width:100%;height:auto;display:block">${grid}${avg(q.gm||[],'#f4c542','毛利率基準')}${avg(q.om||[],'#4fc1c6','營益率基準')}${line(q.gm||[],'#f4c542')}${line(q.om||[],'#4fc1c6')}${lab}</svg><div class="note" style="font-size:12px;display:flex;gap:12px;flex-wrap:wrap"><span style="color:#f4c542">● 毛利率</span><span style="color:#4fc1c6">● 營業利益率</span><span>虛線＝前 8 季平均（歷史基準點）</span></div>`}
-function openFund(code){const o=fundData(code),q=o.q,f=o.f,[vt,vc,vs]=fundVerdict(o),pc=v=>v==null?'—':(v>=0?'+':'')+v.toFixed(1)+'%',yi=v=>v==null?'—':(v>=0?'':'')+fmt(v,1)+' 億';
+const kx_=c=>FX[c]&&FX[c].k;
+async function openFund(code){code=cleanCode(code);const show=(t,b)=>{$('#f-title').textContent=t;$('#f-body').innerHTML='<p class="note" style="padding:12px 0">'+esc(b)+'</p>';if(!$('#fdlg').open)$('#fdlg').showModal()},nm=nameOf(code)||'';
+ if(/^00/.test(code))return show(`${nm} ${code}・基本面卡`,'ETF 是一籃子股票，沒有單一公司的財報和月營收，所以沒有基本面卡。可以點 K 看走勢。');
+ if(!FX[code]&&!(S.fq&&S.fq[code]&&S.rv&&S.rv[code])){const t=`${nm} ${code}・讀取中…`;show(t,'讀取財報與月營收…');await loadFund(code);if(!$('#fdlg').open||$('#f-title').textContent!==t)return}
+ drawFund(code)}
+function drawFund(code){const o=fundData(code),q=o.q,f=o.f,[vt,vc,vs]=fundVerdict(o),pc=v=>v==null?'—':(v>=0?'+':'')+v.toFixed(1)+'%',yi=v=>v==null?'—':(v>=0?'':'')+fmt(v,1)+' 億';
  const L=(st,t,d)=>{const c={ok:['☑','var(--cold)'],warn:['◐','var(--hot)'],bad:['☒','var(--boil)'],na:['☐','var(--mut)']}[st];return `<div style="display:flex;gap:8px;margin:6px 0"><b style="color:${c[1]};min-width:1.2em">${c[0]}</b><div><b>${t}</b><div class="note" style="font-size:13px">${d}</div></div></div>`};
  const n=o.n,lastQ=q?q.q.at(-1):'';
- const profit=!q?L('na','獲利面：現在賺不賺錢','尚無季度資料'):L((o.eps4??0)>0?(o.om!=null&&o.omAvg!=null&&o.om<o.omAvg*0.7?'warn':'ok'):'bad','獲利面：現在賺不賺錢',`近四季 EPS ${o.eps4!=null?fmt(o.eps4,2):'—'} 元（${lastQ} 單季 ${q.eps?fmt(q.eps.at(-1),2):'—'} 元）・${lastQ} 毛利率 ${o.gm!=null?o.gm.toFixed(1)+'%':'—'}（基準 ${o.gmAvg!=null?o.gmAvg.toFixed(1)+'%':'—'}）、營益率 ${o.om!=null?o.om.toFixed(1)+'%':'—'}（基準 ${o.omAvg!=null?o.omAvg.toFixed(1)+'%':'—'}）、淨利率 ${q.nm?q.nm.at(-1).toFixed(1)+'%':'—'}`);
+ const profit=!q?L('na','獲利面：現在賺不賺錢','尚無季度資料'):L((o.eps4??0)>0?(o.om!=null&&o.omAvg!=null&&o.om<o.omAvg*0.7?'warn':'ok'):'bad','獲利面：現在賺不賺錢',`近四季 EPS ${o.eps4!=null?fmt(o.eps4,2):'—'} 元（${lastQ} 單季 ${q.eps?fmt(q.eps.at(-1),2):'—'} 元）・${lastQ} 毛利率 ${o.gm!=null?o.gm.toFixed(1)+'%':'—'}（基準 ${o.gmAvg!=null?o.gmAvg.toFixed(1)+'%':'—'}）、營益率 ${o.om!=null?o.om.toFixed(1)+'%':'—'}（基準 ${o.omAvg!=null?o.omAvg.toFixed(1)+'%':'—'}）、淨利率 ${q.nm&&q.nm.at(-1)!=null?q.nm.at(-1).toFixed(1)+'%':'—'}`);
  const io=insInfo(f,o.z),insTxt=io?`・公司派：${io.tag?io.tag[0]+'（'+io.tag[2]+'）':'董監持股無明顯變化'}${io.I&&io.I.pledge!=null?`・董監質押 ${io.I.pledge}%`:''}`:'';
- const cash=!q||o.fcf4==null?L('na','資金面：撐不撐得過去','自由現金流資料待補'+insTxt):L(o.fcf4>0?'ok':(q.fcf.at(-1)>0?'warn':'bad'),'資金面：撐不撐得過去',`近四季自由現金流 ${yi(o.fcf4)}（${lastQ} 單季 ${yi(q.fcf.at(-1))}）・營業現金流 ${lastQ} ${yi(q.ocf?q.ocf.at(-1):null)}${insTxt}`);
+ const cash=q&&o.fcf4==null&&o.ocf4!=null?L(o.ocf4>0?'ok':((q.ocf.at(-1)??0)>0?'warn':'bad'),'資金面：撐不撐得過去',`近四季營業現金流 ${yi(o.ocf4)}（${lastQ} 單季 ${yi(q.ocf.at(-1))}）・未扣資本支出${insTxt}`):!q||o.fcf4==null?L('na','資金面：撐不撐得過去','自由現金流資料待補'+insTxt):L(o.fcf4>0?'ok':(q.fcf.at(-1)>0?'warn':'bad'),'資金面：撐不撐得過去',`近四季自由現金流 ${yi(o.fcf4)}（${lastQ} 單季 ${yi(q.fcf.at(-1))}）・營業現金流 ${lastQ} ${yi(q.ocf?q.ocf.at(-1):null)}${insTxt}`);
  const grow=L(o.opYoY!=null||f.revYoY!=null?((o.opYoY??0)>0||(num(f.revYoY)??0)>0?'ok':'bad'):'na','成長面：未來會不會更好',`${o.revYoY!=null?`${lastQ} 營收年增 ${pc(o.revYoY)}・`:''}${o.opYoY!=null?`營業利益年增 ${pc(o.opYoY)}・`:''}${f.revYoY!=null?`最新月營收（${esc(f.revYm||'')}）年增 ${pc(num(f.revYoY))}`:''}${q&&q.grow?'・'+esc(q.grow):''}`.replace(/・$/,'')||'資料待補');
- const moat=!q?L('na','結構面：護城河在不在','資料待補'):L(o.omPos?(o.omMin>=10?'ok':'warn'):'bad','結構面：護城河在不在',`近 ${Math.min(12,n)} 季營益率${o.omPos?'都為正':'曾經轉負'}（最低 ${o.omMin.toFixed(1)}%）${q.moat?'・'+esc(q.moat):''}`);
+ const moat=!q||!o.omN?L('na','結構面：護城河在不在','資料待補'):L(o.omPos?(o.omMin>=10?'ok':'warn'):'bad','結構面：護城河在不在',`近 ${Math.min(12,n)} 季營益率${o.omPos?'都為正':'曾經轉負'}（最低 ${o.omMin.toFixed(1)}%）${q.moat?'・'+esc(q.moat):''}`);
  const c1=!q||o.op4==null||o.opP4==null?L('na','① 營業利益是否持續成長？','資料待補'):L(o.op4>o.opP4?'ok':'bad','① 營業利益是否持續成長？',`近四季合計 ${yi(o.op4)}，前四季 ${yi(o.opP4)}（${pc((o.op4/o.opP4-1)*100)}）`);
  const c2=!q||o.fcf4==null?L('na','② 自由現金流是否為正？','資料待補'):L(o.fcf4>0?'ok':'bad','② 自由現金流是否為正？',o.fcf4>0?`近四季 ${yi(o.fcf4)}，為正`:`近四季 ${yi(o.fcf4)}：帳面有獲利但現金流為負，錢卡在應收帳款或存貨`);
- const pos=o.zt?`水溫 <b>${o.zt}</b>・距年線 ${pc(o.d240)}・距 2 年線 ${pc(o.d480)}`:o.r13!=null?`週線：13 週 ${pc(o.r13)}・${o.above13?'站上':'跌破'} 13 週線`:'無價格資料';
+ const cO=q&&o.fcf4==null&&o.ocf4!=null?L(o.ocf4>0?'ok':'bad','② 營業現金流是否為正？',`近四季 ${yi(o.ocf4)}${o.ocf4>0?'，為正':'：本業沒有收進現金，錢可能卡在應收帳款或存貨'}（彙總財報沒有資本支出，無法算自由現金流）`):c2;
+ const pos=o.zt?`水溫 <b>${o.zt}</b>・距年線 ${pc(o.d240)}・距 2 年線 ${pc(o.d480)}`:kx_(code)&&o.r13!=null?`距年線 ${pc(o.d240)}・近 13 週 ${pc(o.r13)}・${o.above13?'站上':'跌破'} 13 週線`:o.r13!=null?`週線：13 週 ${pc(o.r13)}・${o.above13?'站上':'跌破'} 13 週線`:'無價格資料';
  $('#f-title').textContent=`${o.name} ${code}・基本面卡`;
  $('#f-body').innerHTML=`<div class="al" style="border-color:${vc}"><b style="color:${vc}">${vt}</b>　${vs}<div class="note" style="font-size:12px;margin-top:4px">價格位階：${pos}${o.price?`・收盤 ${fmt(o.price,o.price<100?2:0)}`:''}</div></div>
  <h3 style="font-size:15px;margin:12px 0 2px">存活率＝獲利面＋資金面</h3>${profit}${cash}
- <h3 style="font-size:15px;margin:12px 0 2px">成長率＝成長面＋結構面</h3>${grow}${S.rv&&S.rv[code]?`<div style="margin:4px 0 8px">${revChart(code,true)}</div>`:''}${moat}
+ <h3 style="font-size:15px;margin:12px 0 2px">成長率＝成長面＋結構面</h3>${grow}${rvOf(code)?`<div style="margin:4px 0 8px">${revChart(code,true)}</div>`:''}${moat}
  <h3 style="font-size:15px;margin:12px 0 2px">歷史基準點</h3>${q?fundChart(q)+(q.note?`<p class="note" style="font-size:13px;margin:4px 0 0">${esc(q.note)}</p>`:''):'<p class="note">季度三率歷史待補。</p>'}
- <h3 style="font-size:15px;margin:12px 0 2px">「跌很多」不等於「便宜」</h3>${c1}${c2}${fiveHtml(code)}
+ <h3 style="font-size:15px;margin:12px 0 2px">「跌很多」不等於「便宜」</h3>${c1}${cO}${fiveHtml(code)}
  <p class="note" style="font-size:12px;margin-top:8px">邏輯：股價大跌分兩種——基本面真的出問題（合理重估），或市場恐慌拖著好公司一起跌（情緒錯殺）。三率與 EPS 是落後指標，但用來確認「正常環境下的獲利水準」仍然有用。${q?`資料：${esc(q.src||'')}；更新 ${esc(q.upd||'')}；單位：億元。`:''}</p>`;
- $('#fdlg').showModal()}
+ if(!$('#fdlg').open)$('#fdlg').showModal()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-fund]');if(b){e.preventDefault();openFund(b.dataset.fund)}if(e.target.closest('#f-close'))$('#fdlg').close();if(e.target.closest('#f-go')){const v=($('#f-code').value||'').trim();if(v)openFund(v)}});
 
 // ===== 庫藏股 K 線 =====
@@ -1946,16 +1965,16 @@ function kNoteBB(){const code=KSYM.slice(2),ev=bbEvents(code),k=S.bk[code]||{},l
 document.addEventListener('click',e=>{const b=e.target.closest('[data-bb]');if(b){e.preventDefault();openBB(b.dataset.bb)}});
 
 // ===== 月營收 =====
-function rvStat(code){const r=S.rv&&S.rv[code];if(!r||!r.m||!r.m.length)return null;const y=r.yoy,n=y.length,last=y[n-1],a3=y.slice(-3).reduce((s,v)=>s+v,0)/Math.min(3,n);let run=0;for(let i=n-1;i>=0&&y[i]>0;i--)run++;
+function rvStat(code){const r=rvOf(code);if(!r||!r.m||!r.m.length)return null;const y=r.yoy,n=y.length,last=y[n-1],a3=y.slice(-3).reduce((s,v)=>s+v,0)/Math.min(3,n);let run=0;for(let i=n-1;i>=0&&y[i]>0;i--)run++;
  const p3=n>=6?y.slice(-6,-3).reduce((s,v)=>s+v,0)/3:null,hi=Math.max(...r.rev),isHi=r.rev[n-1]>=hi;
  const st=a3>0&&last>0?(p3!=null&&a3>p3+5?['加速成長','var(--boil)']:['年增','var(--hot)']):a3>0?['年增放緩','var(--hot)']:last>0?['回溫','var(--cold)']:['衰退','#4aa3ff'];
  return {r,m:r.m[n-1],last,a3,run,isHi,st}}
-function revChart(code,big){const r=S.rv[code],n=r.m.length,nar=innerWidth<600,W=big?(nar?380:700):300,H=big?(nar?220:240):70,PL=big?40:2,PR=big?44:2,PT=big?10:4,PB=big?24:4,bw=(W-PL-PR)/n,x=i=>PL+bw*(i+.5);
+function revChart(code,big){const r=rvOf(code),n=r.m.length,nar=innerWidth<600,W=big?(nar?380:700):300,H=big?(nar?220:240):70,PL=big?40:2,PR=big?44:2,PT=big?10:4,PB=big?24:4,bw=(W-PL-PR)/n,x=i=>PL+bw*(i+.5);
  const rmax=Math.max(...r.rev)*1.1,ymin=Math.min(-20,Math.floor(Math.min(...r.yoy)/20)*20),ymax=Math.max(40,Math.ceil(Math.max(...r.yoy)/20)*20),yr=v=>PT+(H-PT-PB)*(1-v/rmax),yy=v=>PT+(H-PT-PB)*(1-(v-ymin)/(ymax-ymin));
  const bars=r.rev.map((v,i)=>`<rect x="${x(i)-bw*.36}" y="${yr(v)}" width="${Math.max(1,bw*.72)}" height="${Math.max(0,yr(0)-yr(v))}" fill="${i===n-1?'#ffb347':'#f4a93c'}" opacity="${big?.9:.8}"/>`).join('');
  let d='';r.yoy.forEach((v,i)=>{d+=(i?'L':'M')+x(i).toFixed(1)+' '+yy(v).toFixed(1)});
  if(!big)return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">${bars}<line x1="0" x2="${W}" y1="${yy(0)}" y2="${yy(0)}" stroke="var(--line)"/><path d="${d}" fill="none" stroke="#ff5a5f" stroke-width="1.6"/></svg>`;
- const tk=[];for(let v=ymin;v<=ymax;v+=(ymax-ymin)>200?100:(ymax-ymin)>100?40:20)tk.push(v);
+ const tk=[];for(let v=ymin;v<=ymax;v+=(ymax-ymin)>800?Math.ceil((ymax-ymin)/600)*100:(ymax-ymin)>200?100:(ymax-ymin)>100?40:20)tk.push(v);
  const lab=r.m.map((m,i)=>i%(nar?6:3)===0||i===n-1?`<text x="${x(i)}" y="${H-6}" font-size="11" text-anchor="middle" fill="var(--mut)">${m.slice(2).replace('-','/')}</text>`:'').join('');
  const dots=r.yoy.map((v,i)=>`<circle cx="${x(i)}" cy="${yy(v)}" r="${i===n-1?3.5:2.2}" fill="#ff5a5f"/>`).join('');
  return `<svg viewBox="0 0 ${W} ${H}"${hxAttr(r.m.map((m,i)=>x(i)),r.m.map((m,i)=>`${m}
