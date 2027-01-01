@@ -1159,7 +1159,7 @@ function renderInner(){if(!$('#t-inner'))return;const I=innerCalc();if(!I){$('#i
 }
 // ===== 基本面卡 =====
 // 全市場財報與月營收（tools/fund.py → kpack/F-NN）：權值 50 以外的股票點開基本面卡時才讀；FX[代號]={fq,rv,k}
-const FX={},rvOf=c=>(S.rv&&S.rv[c])||(FX[c]&&FX[c].rv),FQSRC='公開資訊觀測站 綜合損益表、現金流量表彙總';
+const FX={},rvOf=c=>(S.rv&&S.rv[c])||(FX[c]&&FX[c].rv),FQSRC='公開資訊觀測站 綜合損益表、現金流量表彙總（金融業以稅前淨利代替營業利益）';
 async function loadFund(code){if(!/^[1-9]\d{3}$/.test(code))return;const x={},id='F-'+String(+code%12).padStart(2,'0');
  await Promise.all([(async()=>{const D=window.__GH?await fetch('data/feed/kpack/'+id+'.json?v='+(window.FEED_UPD||'')).then(r=>r.ok?r.json():null):db?await kDoc(id):null,e=D&&D.s[code];if(!e)return;
    const cut=(a,ok)=>{let i=a.findIndex(ok),j=a.length;while(j>i&&!ok(a[j-1]))j--;return i<0?[0,0]:[i,j]},nn=v=>v!=null;
@@ -1174,8 +1174,8 @@ function fundData(code){
  const sum=(a,i,j)=>{const v=a.slice(i,j).filter(x=>x!=null);return v.length===j-i?v.reduce((s,x)=>s+x,0):null};
  const o={code,name,q,f,li,stk};
  if(q&&q.q&&q.q.length>=4){const n=q.q.length;o.n=n;
-  o.op4=sum(q.op||[],n-4,n);o.opP4=sum(q.op||[],n-8,n-4);o.fcf4=sum(q.fcf||[],n-4,n);o.eps4=sum(q.eps||[],n-4,n);o.ocf4=sum(q.ocf||[],n-4,n);
-  o.opYoY=q.op&&q.op[n-1]!=null&&q.op[n-5]?(q.op[n-1]/q.op[n-5]-1)*100:null;
+  o.op4=sum(q.op||[],n-4,n);o.opP4=sum(q.op||[],n-8,n-4);o.fcf4=sum(q.fcf||[],n-4,n);o.eps4=sum(q.eps||[],n-4,n);o.ni4=sum((q.nm||[]).map((v,i)=>v!=null&&q.rev&&q.rev[i]!=null?v*q.rev[i]/100:null),n-4,n);o.prof=o.eps4??o.ni4??0;o.fin=q.src===FQSRC&&(q.gm||[]).every(v=>v==null);o.ocf4=o.fin?null:sum(q.ocf||[],n-4,n);
+  o.opYoY=q.op&&q.op[n-1]!=null&&q.op[n-5]>0?(q.op[n-1]/q.op[n-5]-1)*100:null;
   o.revYoY=q.rev&&q.rev[n-1]!=null&&q.rev[n-5]?(q.rev[n-1]/q.rev[n-5]-1)*100:null;
   const av=a=>{const v=(a||[]).slice(-9,-1).filter(x=>x!=null);return v.length?v.reduce((s,x)=>s+x,0)/v.length:null};
   o.gmAvg=av(q.gm);o.omAvg=av(q.om);o.gm=q.gm&&q.gm[n-1];o.om=q.om&&q.om[n-1];
@@ -1188,9 +1188,10 @@ function fundData(code){
  return o}
 function fundVerdict(o){
  if(!o.q||o.n==null)return ['待確認','var(--mut)','查不到這檔的季度財報（剛上市或非一般公司）。'];
- const opUp=o.op4!=null&&o.opP4!=null&&o.op4>o.opP4,prof=(o.eps4??0)>0,cf4=o.fcf4??o.ocf4,fcf=cf4!=null?cf4>0:null;
+ const opUp=o.op4!=null&&o.opP4!=null&&o.op4>o.opP4,prof=(o.prof??0)>0,cf4=o.fcf4??o.ocf4,fcf=cf4!=null?cf4>0:null;
  if(prof&&o.opP4==null)return ['待確認','var(--mut)','近四季有獲利，但財報不足兩年，無法比較營業利益是否成長。'];
  if(!prof||(!opUp&&fcf===false))return ['合理重估風險','var(--boil)','獲利或本業轉弱、現金流也為負：股價下跌可能是基本面重估，不是情緒錯殺。'];
+ if(opUp&&o.fin)return [o.weak?'獲利成長、股價偏弱':'獲利成長・非錯殺區','var(--cold)','近四季獲利比前四季好'+(o.weak?'，股價卻落在弱勢區，可列入觀察':'，股價也沒有落在弱勢區')+'。金融業的現金流是存放款進出，不適合拿來判斷，所以不列入。'];
  if(opUp&&fcf===false)return ['獲利成長、現金流為負','var(--hot)','本業賺錢在成長，但錢卡在存貨或應收帳款；景氣反轉時這是危險訊號，要觀察下一季現金流是否轉正。'+(o.weak?'股價已在弱勢區，可列觀察但先不重押。':'')];
  if(opUp&&o.weak)return ['情緒錯殺候選','var(--cold)','基本面（營業利益成長、現金流為正）仍在，股價卻落在弱勢區：符合「跌的是情緒、不是基本面」，可列入左側分批觀察。'];
  if(opUp)return ['基本面正常・非錯殺區','var(--cold)','基本面健康，但股價沒有被拖下水，現在不是左側撿便宜的位置。'];
@@ -1212,13 +1213,13 @@ async function openFund(code){code=cleanCode(code);const show=(t,b)=>{$('#f-titl
 function drawFund(code){const o=fundData(code),q=o.q,f=o.f,[vt,vc,vs]=fundVerdict(o),pc=v=>v==null?'—':(v>=0?'+':'')+v.toFixed(1)+'%',yi=v=>v==null?'—':(v>=0?'':'')+fmt(v,1)+' 億';
  const L=(st,t,d)=>{const c={ok:['☑','var(--cold)'],warn:['◐','var(--hot)'],bad:['☒','var(--boil)'],na:['☐','var(--mut)']}[st];return `<div style="display:flex;gap:8px;margin:6px 0"><b style="color:${c[1]};min-width:1.2em">${c[0]}</b><div><b>${t}</b><div class="note" style="font-size:13px">${d}</div></div></div>`};
  const n=o.n,lastQ=q?q.q.at(-1):'';
- const profit=!q?L('na','獲利面：現在賺不賺錢','尚無季度資料'):L((o.eps4??0)>0?(o.om!=null&&o.omAvg!=null&&o.om<o.omAvg*0.7?'warn':'ok'):'bad','獲利面：現在賺不賺錢',`近四季 EPS ${o.eps4!=null?fmt(o.eps4,2):'—'} 元（${lastQ} 單季 ${q.eps?fmt(q.eps.at(-1),2):'—'} 元）・${lastQ} 毛利率 ${o.gm!=null?o.gm.toFixed(1)+'%':'—'}（基準 ${o.gmAvg!=null?o.gmAvg.toFixed(1)+'%':'—'}）、營益率 ${o.om!=null?o.om.toFixed(1)+'%':'—'}（基準 ${o.omAvg!=null?o.omAvg.toFixed(1)+'%':'—'}）、淨利率 ${q.nm&&q.nm.at(-1)!=null?q.nm.at(-1).toFixed(1)+'%':'—'}`);
+ const profit=!q?L('na','獲利面：現在賺不賺錢','尚無季度資料'):L((o.prof??0)>0?(o.om!=null&&o.omAvg!=null&&o.om<o.omAvg*0.7?'warn':'ok'):'bad','獲利面：現在賺不賺錢',`近四季 EPS ${o.eps4!=null?fmt(o.eps4,2):'—'} 元（${lastQ} 單季 ${q.eps?fmt(q.eps.at(-1),2):'—'} 元）・${lastQ} 毛利率 ${o.gm!=null?o.gm.toFixed(1)+'%':'—'}（基準 ${o.gmAvg!=null?o.gmAvg.toFixed(1)+'%':'—'}）、營益率 ${o.om!=null?o.om.toFixed(1)+'%':'—'}（基準 ${o.omAvg!=null?o.omAvg.toFixed(1)+'%':'—'}）、淨利率 ${q.nm&&q.nm.at(-1)!=null?q.nm.at(-1).toFixed(1)+'%':'—'}`);
  const io=insInfo(f,o.z),insTxt=io?`・公司派：${io.tag?io.tag[0]+'（'+io.tag[2]+'）':'董監持股無明顯變化'}${io.I&&io.I.pledge!=null?`・董監質押 ${io.I.pledge}%`:''}`:'';
- const cash=q&&o.fcf4==null&&o.ocf4!=null?L(o.ocf4>0?'ok':((q.ocf.at(-1)??0)>0?'warn':'bad'),'資金面：撐不撐得過去',`近四季營業現金流 ${yi(o.ocf4)}（${lastQ} 單季 ${yi(q.ocf.at(-1))}）・未扣資本支出${insTxt}`):!q||o.fcf4==null?L('na','資金面：撐不撐得過去','自由現金流資料待補'+insTxt):L(o.fcf4>0?'ok':(q.fcf.at(-1)>0?'warn':'bad'),'資金面：撐不撐得過去',`近四季自由現金流 ${yi(o.fcf4)}（${lastQ} 單季 ${yi(q.fcf.at(-1))}）・營業現金流 ${lastQ} ${yi(q.ocf?q.ocf.at(-1):null)}${insTxt}`);
+ const cash=q&&o.fcf4==null&&o.ocf4!=null?L(o.ocf4>0?'ok':((q.ocf.at(-1)??0)>0?'warn':'bad'),'資金面：撐不撐得過去',`近四季營業現金流 ${yi(o.ocf4)}（${lastQ} 單季 ${yi(q.ocf.at(-1))}）・未扣資本支出${insTxt}`):!q||o.fcf4==null?L('na','資金面：撐不撐得過去',(o.fin?'金融業的現金流是存放款進出，不適用這項檢查':'自由現金流資料待補')+insTxt):L(o.fcf4>0?'ok':(q.fcf.at(-1)>0?'warn':'bad'),'資金面：撐不撐得過去',`近四季自由現金流 ${yi(o.fcf4)}（${lastQ} 單季 ${yi(q.fcf.at(-1))}）・營業現金流 ${lastQ} ${yi(q.ocf?q.ocf.at(-1):null)}${insTxt}`);
  const grow=L(o.opYoY!=null||f.revYoY!=null?((o.opYoY??0)>0||(num(f.revYoY)??0)>0?'ok':'bad'):'na','成長面：未來會不會更好',`${o.revYoY!=null?`${lastQ} 營收年增 ${pc(o.revYoY)}・`:''}${o.opYoY!=null?`營業利益年增 ${pc(o.opYoY)}・`:''}${f.revYoY!=null?`最新月營收（${esc(f.revYm||'')}）年增 ${pc(num(f.revYoY))}`:''}${q&&q.grow?'・'+esc(q.grow):''}`.replace(/・$/,'')||'資料待補');
  const moat=!q||!o.omN?L('na','結構面：護城河在不在','資料待補'):L(o.omPos?(o.omMin>=10?'ok':'warn'):'bad','結構面：護城河在不在',`近 ${Math.min(12,n)} 季營益率${o.omPos?'都為正':'曾經轉負'}（最低 ${o.omMin.toFixed(1)}%）${q.moat?'・'+esc(q.moat):''}`);
- const c1=!q||o.op4==null||o.opP4==null?L('na','① 營業利益是否持續成長？','資料待補'):L(o.op4>o.opP4?'ok':'bad','① 營業利益是否持續成長？',`近四季合計 ${yi(o.op4)}，前四季 ${yi(o.opP4)}（${pc((o.op4/o.opP4-1)*100)}）`);
- const c2=!q||o.fcf4==null?L('na','② 自由現金流是否為正？','資料待補'):L(o.fcf4>0?'ok':'bad','② 自由現金流是否為正？',o.fcf4>0?`近四季 ${yi(o.fcf4)}，為正`:`近四季 ${yi(o.fcf4)}：帳面有獲利但現金流為負，錢卡在應收帳款或存貨`);
+ const c1=!q||o.op4==null||o.opP4==null?L('na','① 營業利益是否持續成長？','資料待補'):L(o.op4>o.opP4?'ok':'bad','① 營業利益是否持續成長？',`近四季合計 ${yi(o.op4)}，前四季 ${yi(o.opP4)}（${o.opP4>0?pc((o.op4/o.opP4-1)*100):o.op4>0?'由虧轉盈':o.op4>o.opP4?'虧損縮小':'虧損擴大'}）`);
+ const c2=!q||o.fcf4==null?L('na','② 自由現金流是否為正？',o.fin?'金融業不適用':'資料待補'):L(o.fcf4>0?'ok':'bad','② 自由現金流是否為正？',o.fcf4>0?`近四季 ${yi(o.fcf4)}，為正`:`近四季 ${yi(o.fcf4)}：帳面有獲利但現金流為負，錢卡在應收帳款或存貨`);
  const cO=q&&o.fcf4==null&&o.ocf4!=null?L(o.ocf4>0?'ok':'bad','② 營業現金流是否為正？',`近四季 ${yi(o.ocf4)}${o.ocf4>0?'，為正':'：本業沒有收進現金，錢可能卡在應收帳款或存貨'}（彙總財報沒有資本支出，無法算自由現金流）`):c2;
  const pos=o.zt?`水溫 <b>${o.zt}</b>・距年線 ${pc(o.d240)}・距 2 年線 ${pc(o.d480)}`:kx_(code)&&o.r13!=null?`距年線 ${pc(o.d240)}・近 13 週 ${pc(o.r13)}・${o.above13?'站上':'跌破'} 13 週線`:o.r13!=null?`週線：13 週 ${pc(o.r13)}・${o.above13?'站上':'跌破'} 13 週線`:'無價格資料';
  $('#f-title').textContent=`${o.name} ${code}・基本面卡`;

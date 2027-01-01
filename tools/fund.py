@@ -14,6 +14,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DIR = os.path.join(ROOT, 'data', 'feed', 'fund')
 TODAY = datetime.now(timezone(timedelta(hours=8))).date()
 NQ, NM, NS = 12, 36, 12
+VER = 2  # 抓法改了就加一，季報會整批重抓
 BASE = 'https://mopsov.twse.com.tw'
 UA = {'User-Agent': 'Mozilla/5.0'}
 # 各產業的報表欄位名稱不同；金融業沒有營業利益，用稅前淨利代替
@@ -69,6 +70,9 @@ def quarter(y, q):
             o = out.setdefault(r['公司代號'], [None] * 6)
             if page == 'ajax_t163sb04':
                 o[:5] = [pick(r, n) for n in COL]
+                if o[0] is None:  # 銀行：淨收益＝利息淨收益＋利息以外淨損益
+                    a, b_ = pick(r, ('利息淨收益',)), pick(r, ('利息以外淨損益', '利息以外淨收益'))
+                    o[0] = a + b_ if a is not None and b_ is not None else None
             else:
                 o[5] = pick(r, OCF)
     return out
@@ -108,8 +112,8 @@ def main(minutes):
     # (檔名, 抓法, 申報結束日)：申報期內每次重抓，過了就不再動。金融業、補申報較晚，留幾週緩衝
     due = {1: (0, 6, 15), 2: (0, 9, 15), 3: (0, 12, 15), 4: (1, 4, 30)}
     jobs = []
-    months = list(back(y, m, NM + 1, 12))[1:]
-    qs = list(back(y, (m - 1) // 3 + 1, NQ + 2, 4))[1:]  # 多抓一季：算第一個單季要減前一季累計
+    months = list(back(y, m, NM + 2, 12))[1:]
+    qs = list(back(y, (m - 1) // 3 + 1, NQ + 3, 4))[1:]  # 最近一季可能還沒公布，再多抓一季：算第一個單季要減前一季累計
     for (a, k) in qs:
         dy, dm, dd = due[k]
         jobs.append(('Q-%dQ%d' % (a, k), quarter, a, k, date(a + dy, dm, dd)))
@@ -119,7 +123,7 @@ def main(minutes):
     done = fail = 0
     for i, fn, a, k, last in jobs:
         old = load(i)
-        if old and old['at'] > last.isoformat():
+        if old and old['at'] > last.isoformat() and (i[0] == 'R' or old.get('v') == VER):
             continue
         if time.time() > end:
             print('時間到，下次接著抓')
@@ -136,8 +140,8 @@ def main(minutes):
         if not s or (old and len(s) < len(old['s']) * .97):
             print(i, '筆數', len(s), '，不更新')
             continue
-        if not old or old['s'] != s or TODAY > last:
-            json.dump({'at': TODAY.isoformat(), 's': s}, open(path(i), 'w', encoding='utf-8'), separators=(',', ':'))
+        if not old or old['s'] != s or old.get('v') != VER or TODAY > last:
+            json.dump({'at': TODAY.isoformat(), 'v': VER, 's': s}, open(path(i), 'w', encoding='utf-8'), separators=(',', ':'))
             done += 1
             print(i, len(s), '家')
     keep = {j[0] for j in jobs}
@@ -165,7 +169,13 @@ def parts():
         if q[-1] == '1':
             return cur
         p = Q.get(q[:5] + str(int(q[-1]) - 1), {}).get(c) or [None] * 6
-        return [a - b if a is not None and b is not None else None for a, b in zip(cur, p)]
+        v = [a - b if a is not None and b is not None else None for a, b in zip(cur, p)]
+        # 年中分割、減資時，累計 EPS 前後股數不同，相減會錯：與淨利對不上就留空
+        if v[4] is not None and v[3] is not None and cur[3]:
+            e = v[3] * cur[4] / cur[3]
+            if abs(v[4] - e) > max(.5, abs(e) * .5):
+                v[4] = None
+        return v
 
     for c in sorted({c for s in list(Q.values()) + list(R.values())[-3:] for c in s}):
         if c not in R[ms[-1]] and c not in Q[qs[-1]] and c not in Q[qs[-2]]:

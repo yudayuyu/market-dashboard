@@ -1,15 +1,8 @@
 name: probe
 on: workflow_dispatch
-permissions:
-  contents: write
 jobs:
   probe:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
-      - run: python3 -u tools/fund.py 40
-      - run: |
-          git config user.name "github-actions"
-          git config user.email "actions@users.noreply.github.com"
-          git add data/feed/fund && git commit -m "全市場財報與月營收：近 3 年" && git push
+      - run: python3 scripts/probe.py
