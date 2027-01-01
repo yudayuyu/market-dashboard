@@ -227,6 +227,13 @@ def kpack():
         for i in (old.get('h') or {}):
             if i.startswith('S-') and rd(i):
                 out[i] = rd(i)
+    try:  # 全市場基本面（基本面卡用）
+        import fund
+        F = fund.parts()
+    except Exception as e:
+        F = {}
+        print('基本面資料', repr(e)[:200])
+    out.update(F or {i: rd(i) for i in (old.get('h') or {}) if i.startswith('F-') and rd(i)})
     h = {}
     for i, o in sorted(out.items()):
         t = dump(o)
