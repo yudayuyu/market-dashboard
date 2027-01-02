@@ -432,16 +432,25 @@ def fetch_taiex_month(y, m):
 
 
 def fetch_tpex_month(y, m):
-    j = get_json("%s/aftertrading/daily_trading_index/st41_result.php?l=zh-tw&o=json&d=%d/%02d" % (TP_OLD, y - 1911, m))
+    """櫃買指數月資料（官方開高低收）：回傳 {日期: [開, 高, 低, 收]}。"""
+    j = get_json("%s/indexInfo/inx?date=%04d%%2F%02d%%2F01&response=json" % (TP_NEW, y, m))
     out = {}
     tabs = j.get("tables") or []
     if not tabs:
         return out
     for r in tabs[0].get("data", []):
-        c = num(r[4])
-        if c is not None:
-            out[roc_to_iso(r[0])] = c
+        t = r[0].replace("/", "-")
+        vals = [num(x) for x in r[1:5]]
+        if t.startswith("%04d-%02d-" % (y, m)) and None not in vals:  # 月份不符就不收
+            out[t] = vals
     return out
+
+
+def add_tpex(idx, rows):
+    """收盤放 tpex（算均線用），開高低放 tpex_ohl。"""
+    for t, (o, h, l, c) in rows.items():
+        idx["tpex"][t] = c
+        idx.setdefault("tpex_ohl", {})[t] = [o, h, l]
 
 
 def update_index(start_ym, today):
@@ -463,7 +472,7 @@ def update_index(start_ym, today):
         if key in idx["done"] and (y, m) not in recent:
             continue
         idx["taiex"].update(fetch_taiex_month(y, m))
-        idx["tpex"].update(fetch_tpex_month(y, m))
+        add_tpex(idx, fetch_tpex_month(y, m))
         if key not in idx["done"]:
             idx["done"].append(key)
         n += 1
@@ -487,7 +496,11 @@ def fill_index_today(idx, iso):
             continue
         for ts, o, h, l, c in zip(q["t"], q["o"], q["h"], q["l"], q["c"]):
             if datetime.fromtimestamp(ts, timezone(timedelta(hours=8))).date().isoformat() == iso and None not in (o, h, l, c):
-                idx[key][iso] = [round(x, 2) for x in (o, h, l, c)] if key == "taiex" else round(c, 2)
+                vals = [round(x, 2) for x in (o, h, l, c)]
+                if key == "taiex":
+                    idx[key][iso] = vals
+                else:
+                    add_tpex(idx, {iso: vals})
                 print("  %s 官方月資料還沒有 %s，先用鉅亨網收盤 %s" % (sym, iso, c), flush=True)
 
 
@@ -519,6 +532,7 @@ def build_output(daily, idx):
             continue
         row = {k: v for k, v in rec.items() if k != "mv"}
         row.update({"o": ix[0], "h": ix[1], "l": ix[2], "c": ix[3], "bc": ox})
+        row.update(zip(("bo", "bh", "bl"), idx.get("tpex_ohl", {}).get(t) or (None,) * 3))  # 櫃買開高低；沒有官方值就留空
         for k in MA_LIST:
             row["m%d" % k] = tx_ma[k].get(t)
             row["b%d" % k] = tp_ma[k].get(t)

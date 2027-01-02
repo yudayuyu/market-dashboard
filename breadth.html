@@ -135,7 +135,7 @@ function makeDemo(){
   x.est=Math.max(119,172-dd*230+Math.sin(i/37)*3)+Math.sin(i/5)*.6+gauss()*.5;
   x.tot=1745;
   x.up=Math.round(1657*clamp(.5+(x.c/(i?A[i-1].c:x.o)-1)*30+gauss()*.07,.04,.96));x.dn=1657-x.up});
- let bp=190;A.forEach((x,i)=>{const pv=i?A[i-1].c:x.o;bp*=1+(x.c/pv-1)*1.15+gauss()*.004;x.bc=bp});
+ let bp=190;A.forEach((x,i)=>{const pv=i?A[i-1].c:x.o;x.bo=bp;bp*=1+(x.c/pv-1)*1.15+gauss()*.004;x.bc=bp;x.bh=Math.max(x.bo,bp)*(1+R()*.005);x.bl=Math.min(x.bo,bp)*(1-R()*.005)});
  MAS.forEach(k=>{let sm=0,sb=0;A.forEach((x,i)=>{sm+=x.c;sb+=x.bc;if(i>=k){sm-=A[i-k].c;sb-=A[i-k].bc}
   x['m'+k]=i>=k-1?sm/k:null;x['b'+k]=i>=k-1?sb/k:null})});
  return A}
@@ -235,8 +235,9 @@ function draw(){
  let p,lo,hi,Y;
  const bw=Math.max(1,cw/len*.7);
  const candle=(pp,K,title,mp)=>{
-  const lk=K.l||K.c,hk=K.h||K.c;
-  let l0=Infinity,h0=-Infinity;S.forEach(s=>{l0=Math.min(l0,s[lk]);h0=Math.max(h0,s[hk])});
+  // 開高低收都有才畫 K 棒；整段都沒有就退回收盤線
+  const ok=s=>K.o&&s[K.o]!=null&&s[K.h]!=null&&s[K.l]!=null,bar=S.some(ok);if(!bar)title+='（收盤）';
+  let l0=Infinity,h0=-Infinity;S.forEach(s=>{const q=ok(s);l0=Math.min(l0,s[q?K.l:K.c]);h0=Math.max(h0,s[q?K.h:K.c])});
   const pd=(h0-l0)*.05;l0-=pd;h0+=pd;
   // 冰水區：連續的日子合成一段，只取畫面內的部分
   const bz=[];if(mp==='m')S.forEach((s,j)=>{if(!isIce(s))return;const q=bz[bz.length-1];if(q&&q.e===j-1){q.e=j;if(s.l<S[q.t].l)q.t=j}else bz.push({s:j,e:j,t:j})});
@@ -244,7 +245,8 @@ function draw(){
   frame(pp,l0,h0,v=>Math.round(v),title);
   const YY=scale(pp,l0,h0);clip(pp);
   cx.fillStyle='rgba(90,180,255,.2)';bz.forEach(q=>{const a=X(i0+q.s-.5);cx.fillRect(a,pp.y,Math.max(1,X(i0+q.e+.5)-a),pp.h)});
-  if(K.o){S.forEach((s,j)=>{const xx=X(i0+j),col=s[K.c]>=s[K.o]?C.up:C.dn;cx.strokeStyle=cx.fillStyle=col;
+  if(bar){S.forEach((s,j)=>{const xx=X(i0+j);if(!ok(s)){cx.fillStyle=C.mut;cx.fillRect(xx-bw/2,YY(s[K.c])-.5,bw,1);return}
+   const col=s[K.c]>=s[K.o]?C.up:C.dn;cx.strokeStyle=cx.fillStyle=col;
    cx.beginPath();cx.moveTo(xx,YY(s[K.h]));cx.lineTo(xx,YY(s[K.l]));cx.stroke();
    const t=YY(Math.max(s[K.o],s[K.c]));cx.fillRect(xx-bw/2,t,bw,Math.max(1,YY(Math.min(s[K.o],s[K.c]))-t))})}
   else{cx.strokeStyle=C.cy;cx.lineWidth=1.6;cx.beginPath();S.forEach((s,j)=>{const xx=X(i0+j),yy=YY(s[K.c]);j?cx.lineTo(xx,yy):cx.moveTo(xx,yy)});cx.stroke()}
@@ -257,7 +259,7 @@ function draw(){
   MAS.forEach((k,m)=>{if(!on[k])return;cx.fillStyle=MC[m];const tx='● '+(PMA[k]?maNm(k):k);cx.fillText(tx,lx,pp.y+4);lx+=cx.measureText(tx).width+10});
   if(mp==='m'){flake(lx+5,pp.y+9,.75);cx.fillStyle='#8fd3ff';cx.fillText('冰水區',lx+15,pp.y+4)}};
  candle(P[0],{o:'o',h:'h',l:'l',c:'c'},'加權指數','m');
- if(P[1])candle(P[1],{c:'bc'},'櫃買指數（收盤）','b');
+ if(P[1])candle(P[1],{o:'bo',h:'bh',l:'bl',c:'bc'},'櫃買指數','b');
 
  // 2 低於門檻檔數
  if(P[2]){p=P[2];hi=Math.max(10,mm(s=>s.cnt?s.cnt[thr]:0,Math.max))*1.08;
@@ -323,7 +325,7 @@ function draw(){
   const pv=D[hover-1]||s,chg=(s.c/pv.c-1)*100,f=v=>v.toFixed(0);
   tip.innerHTML='<b>'+s.t+'</b><br>收 <b style="color:'+(chg>=0?C.up:C.dn)+'">'+f(s.c)+' ('+(chg>=0?'+':'')+chg.toFixed(2)+'%)</b>　開 '+f(s.o)+'<br>高 '+f(s.h)+'　低 '+f(s.l)
    +(isIce(s)?'<br><b style="color:#8fd3ff">❄ 冰水區</b>　低於 10 月線 '+fx(-s.gp)+'%':'')
-   +'<br>櫃買 收 <b>'+s.bc.toFixed(2)+'</b>'+(MAS.some(k=>on[k]&&s['m'+k]!=null)?'<br>加權均線 '+maTip(s):'')
+   +'<br>櫃買 收 <b>'+s.bc.toFixed(2)+'</b>'+(s.bo!=null?'　開 '+fx(s.bo,2)+'<br>高 '+fx(s.bh,2)+'　低 '+fx(s.bl,2):'')+(MAS.some(k=>on[k]&&s['m'+k]!=null)?'<br>加權均線 '+maTip(s):'')
    +'<br>'+MKS[MKI]+'　上漲 <b style="color:#f2667a">'+gu(s)+'</b>　下跌 <b style="color:#2fd896">'+gd(s)+'</b> 家'
    +'<br>漲跌動能 <b>'+fx(s.mo?s.mo[MKI]:null,1)+'</b>'
    +'<br>維持率 &lt; '+TH[thr]+'%：<b>'+(s.cnt?s.cnt[thr]+'</b> 檔':'待公布</b>')+'<br>站上 20 日線：<b>'+fx(s.p20)+'%</b>　60 日線：<b>'+fx(s.p60)+'%</b><br>推算維持率：<b>'+pc2(s.est)+'</b>';
