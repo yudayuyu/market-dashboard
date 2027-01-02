@@ -26,7 +26,7 @@ const out = dom.window.eval(`(()=>{
  let ol=null;try{ol=otcLight()}catch(e){}
  let tg=[];try{tg=topGroups(5).map(t=>({n:t.g.n,hot:!!(t.o.sig&&t.o.sig.hot),c:RCAT[t.o.c][0],r4:t.o.r4}))}catch(e){}
  let br=null;try{const IC=innerCalc();br=IC&&IC.br?{y:!!IC.br.ylw,r:!!IC.br.red}:null}catch(e){}
- let rp=null;try{const R=repairCalc();rp={stage:R.stage,g:R.g.map(g=>g.up+'/'+g.n)}}catch(e){}
+ let rp=null;try{const R=repairCalc();rp={stage:R.stage,lack:R.lack,g:R.g.map(g=>g.up+'/'+g.n)}}catch(e){}
  const adv=[...document.querySelectorAll('#rk-adv li')].map(li=>li.textContent.trim());
  return {date:v.date,score:x.score,posture:P,label:riskLabel(x.score)[0],items:x.I.map(i=>[i.nm,i.sc,i.val]),
   trans:T('#tr-tag'),adv,cyc:cy?{lows:cy.lows,all:cy.all}:null,rp,br,obs:ob?ob.n:null,otc:ol?ol[1]:null,top:tg,
@@ -55,7 +55,7 @@ if (V.fund === false) warn.push('⚠ 國安基金狀態：未進場');
 L.push(`【每日市場摘要 ${out.date}】`);
 warn.forEach(w => L.push(w));
 L.push(`風險總評 ${out.score} 分（${out.label}）・建議${out.posture}${out.prev ? `（前一日 ${out.prev.score}）` : ''}`);
-if (out.rp) L.push(`修復訊號：${SN[out.rp.stage]}（止跌 ${out.rp.g[0]}・修復 ${out.rp.g[1]}・確認 ${out.rp.g[2]} 改善）`);
+if (out.rp) L.push(`修復訊號：${SN[out.rp.stage]}（止跌 ${out.rp.g[0]}・修復 ${out.rp.g[1]}・確認 ${out.rp.g[2]} 改善）${out.rp.lack.length ? `，到下一階段還差：${out.rp.lack.join('；')}` : ''}。操作以建議姿態「${out.posture}」為準`);
 L.push(`過渡帶：${out.trans || '—'}・觀察類股連續 ${out.obs ?? '—'} 天沒有`);
 L.push(`加權 ${f(V.taiex, 0)}・維持率 ${f(V.maint, 1)}%${V.cf && V.cf.maint ? '（' + V.cf.maint.slice(5).replace('-', '/') + '）' : ''}・跌停 ${V.limitDown ?? '—'}・VIX 美 ${f(V.vix, 1)}／台 ${f(V.twvix, 1)}`);
 L.push(`外資 ${V.fiNet == null ? '—' : (V.fiNet > 0 ? '買超 ' : '賣超 ') + f(Math.abs(V.fiNet), 1) + ' 億'}（連 ${Math.abs(V.fiStreak || 0)} ${V.fiStreak > 0 ? '買' : '賣'}）・期貨淨 ${f(V.fiFut)} 口`);
